@@ -218,7 +218,7 @@
         skates: { name: '빠른 스케이트', weight: 2, radius: 7, dur: 600, speedPermille: 1200 },
         snowman: { name: '눈사람 친구', weight: 2, hp: 600, dur: 1200, size: 1.2, lure: 6 },   // lure: 적이 이 거리 안에서 이쪽을 먼저 친다
         letter: { name: '썰매 편지', weight: 2, early: 600 },
-        blizzard: { name: '눈보라 병', weight: 2, radius: 6, slow: 40, dur: 150 },
+        blizzard: { name: '눈보라 병', weight: 2, radius: 6, slow: 40, dur: 150, throwRange: 6, aim: 30, hold: 1350 },   // 집은 병사가 hold 스텝까지 들고 다니다 throwRange 칸 안에 적이 보이면 aim 스텝 겨누고 던진다
         dud: { name: '물음표 상자', weight: 1, stun: 45 }
       }
     },
@@ -494,9 +494,10 @@
       ],
       packs: [{ name: '폭탄 배달', skills: ['tickBall', 'mittenGrab'], runes: ['cleanEscape'] }],
       skills: [
-        { id: 'tickBall', name: '째깍 눈덩이', cast: 'point', who: 'one', range: 1, windup: 45, cooldown: 600,
-          p: { fuse: 150, dtype: 'impact', damage: 70, rIn: 1.5, rOut: 3.0, knock: 1.5, stun: 12, wallMult: 3,
-            friendlyNum: 1, friendlyDen: 2, lock: 90, defuse: 20, cap: 2 } },
+        { id: 'tickBall', name: '째깍 눈덩이', cast: 'point', who: 'one', range: 1, windup: 30, cooldown: 600, auto: true, autoWhen: 'backline',
+          // 저절로: 어택땅 중에만, autoRange 칸 안에 autoStill 스텝 넘게 서 있는 비싼 적(autoPrice 이상)이나 autoCount 넘게 뭉친 적에게
+          p: { fuse: 105, dtype: 'impact', damage: 90, rIn: 1.5, rOut: 3.0, knock: 1.5, stun: 12, wallMult: 3,
+            friendlyNum: 1, friendlyDen: 2, lock: 90, defuse: 20, cap: 2, autoRange: 12, autoStill: 60, autoPrice: 100, autoCount: 3 } },
         // 둘레 적의 스킬 재사용을 add 스텝(영웅은 heroAdd) 늦춘다. 당한 적은 lock 스텝 동안 다시 당하지 않는다
         { id: 'mittenGrab', name: '장갑 훔치기', use: '둘레 적의 스킬을 늦춘다. 스킬이 센 상대를 상대할 때', cast: 'instant', who: 'one', windup: 20, cooldown: 750,
           p: { radius: 2.5, add: 180, heroAdd: 90, lock: 360 } },
@@ -506,13 +507,13 @@
       ]
     },
     {
-      id: 'bomber', no: 9, name: '폭죽 눈덩이', tier: 1, price: 30, hand: 2,
+      id: 'bomber', no: 9, name: '폭죽 눈덩이', tier: 1, price: 25, hand: 2,
       body: { size: 'S', radius: 0.38, weight: 2, hp: 60, armor: 0, speed: 4.8, accel: 9, sight: 6, line: 0, slides: true },
-      attack: { kind: 'explode', dtype: 'snow', damage: 60, range: 0.3, cooldown: 0, windup: 12, backswing: 0,
+      attack: { kind: 'explode', dtype: 'snow', damage: 90, range: 0.3, cooldown: 0, windup: 12, backswing: 0,
         rIn: 0.5, rOut: 1.2, acquire: 7, prefer: 'cluster', wallMult: 3, onHit: { knock: 1.2, stun: 12 } },
       skillSlots: 1, equipped: ['lightFuse'],
       runes: [
-        { id: 'stickFire', name: '꽂히는 폭죽', use: '한 적에게만 꽂혀 크게 터진다', good: '큰 몸, 영웅, 방패지기', bad: '작은 무리', set: { 'attack.single': true, 'attack.damage': 84, 'attack.dtype': 'impact', 'attack.rIn': 1.2, 'attack.onHit.knock': 0 } }
+        { id: 'stickFire', name: '꽂히는 폭죽', use: '한 적에게만 꽂혀 크게 터진다', good: '큰 몸, 영웅, 방패지기', bad: '작은 무리', set: { 'attack.single': true, 'attack.damage': 170, 'attack.dtype': 'impact', 'attack.rIn': 1.2, 'attack.onHit.knock': 0 } }
       ],
       packs: [{ name: '큰 놈 터뜨리기', skills: ['lightFuse'], runes: ['stickFire'] }],
       skills: [
@@ -637,9 +638,11 @@
     },
     {
       id: 'dogRider', no: 15, name: '썰매개 기수', tier: 3, price: 80, hand: 3,
-      body: { size: 'M', radius: 0.50, weight: 2, hp: 70, armor: 0, speed: 4.2, accel: 6, sight: 8, line: 1, slides: true },
-      attack: { kind: 'direct', dtype: 'snow', damage: 8, range: 4.5, cooldown: 30, windup: 2, backswing: 2,
-        projSpeed: 15, moving: true, afterShotSpeed: 3.0, afterShotSteps: 20, acquire: 6, prefer: 'near', onHit: { pile: 1 } },
+      body: { size: 'M', radius: 0.50, weight: 2, hp: 95, armor: 0, speed: 4.2, accel: 6, sight: 8, line: 1, slides: true },
+      attack: { kind: 'direct', dtype: 'snow', damage: 11, range: 5, cooldown: 30, windup: 2, backswing: 2,
+        projSpeed: 15, moving: true, afterShotSpeed: 3.6, afterShotSteps: 20, acquire: 6.5, prefer: 'near', onHit: { pile: 1 },
+        // 어택땅으로 싸우는 동안 대상 둘레를 저절로 돈다. inside: 사거리 끝에서 안쪽으로 이만큼에서, away: 다른 적이 이만큼 가까우면 벌린다, front: 대상에게 이만큼 가까이 맞붙은 아군 앞줄이 있어야 돈다, step: 한 번에 보는 앞길(칸)
+        circle: { inside: 0.5, away: 2.5, step: 1.5, front: 2 } },
       skillSlots: 1, equipped: ['lap'],
       runes: [
         { id: 'strafe', name: '돌며 쏘기', use: '쏘고도 느려지지 않는다', good: '느린 근접을 끌고 다니기', bad: '사거리 긴 적, 구덩이', set: { 'attack.afterShotSteps': 0 } },

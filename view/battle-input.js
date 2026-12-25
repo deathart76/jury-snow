@@ -153,9 +153,9 @@
     const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; G.UI.dirty = true; return; }
     const main = us.filter((u) => !u.def.stealth), c = middle((main.length ? main : us).map((u) => u.id)), raw = likely(c), goal = Object.assign(raw, safe(raw)), moved = !A.goal || gapTo(goal, A.goal) > 4, war = us.filter(fighting).length * 3 > us.length;
     // 싸우는 동안에는 흔들지 않는다. 목표가 바뀌면 모두에게, 아니면 멈춰 선 사람에게만 다시 말한다
-    // 스파이는 맞붙으면 바로 쓰러지므로 앞세우지 않고 무리 뒤를 따르게 한다
-    if (main.length) { const d = Math.max(0.01, gapTo(goal, c)), k = Math.min(4, d) / d, p = inside({ x: c.x - (goal.x - c.x) * k, y: c.y - (goal.y - c.y) * k }), late = us.filter((u) => u.def.stealth && !working(u) && (first || gapTo(u, p) > 3.5)); if (late.length) G.command({ player: V.player, type: 'move', units: late.map((u) => u.id), x: p.x, y: p.y }); }
-    const list = us.filter((u) => !(main.length && u.def.stealth) && !working(u) && (first || (!fighting(u) && (u.order.type === 'idle' || (!war && moved && B().now - A.at >= 30))))); if (!list.length) return; if (!first && gapTo(goal, c) < 1.5 && goal.kind !== 'foe') return;
+    // 스파이도 싸우며 가기로 보낸다: 엔진이 무리 뒤를 따르게 하고, 틈이 보이면 저절로 눈덩이를 묻으러 다녀온다. 돌아오는 길(move)은 끊지 않는다
+    const back = (u) => !first && u.def.stealth && u.order.type === 'move';
+    const list = us.filter((u) => !back(u) && !working(u) && (first || (!fighting(u) && (u.order.type === 'idle' || (!war && moved && B().now - A.at >= 30))))); if (!list.length) return; if (!first && gapTo(goal, c) < 1.5 && goal.kind !== 'foe') return;
     G.command({ player: V.player, type: 'amove', units: list.map((u) => u.id), x: goal.x, y: goal.y }); if (first || list.length * 2 > main.length) { A.goal = goal; A.at = B().now; } if (first) { V.mark('amove', goal.x, goal.y); }
   }
   const halt = (ids) => { if (!I.advance) return; I.advance.ids = I.advance.ids.filter((id) => !ids.includes(id)); if (!I.advance.ids.length) { I.advance = null; G.UI.dirty = true; } };

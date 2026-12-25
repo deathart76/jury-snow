@@ -3,6 +3,8 @@
 //   b.items: [{ id, kind(땅에 닿기 전 null), x, y, landAt, goneAt, take: { player, from } | null }]  때는 모두 스텝
 //   사건: { k: 'item', what: 'drop'|'land'|'take'|'gone', id, kind, x, y, player }
 //   take 사건에 ids(효과를 받은 병사 번호들)와 until(끝나는 스텝)이 있으면 걸린 표시와 남은 시간도 그린다. 없으면 그 둘만 빠진다
+//   눈보라 병(규칙에 kinds.blizzard.hold 가 있는 엔진): 집은 병사가 들고 다닌다. u.flask = { until, aim(던지기까지 남은 스텝, 아니면 -1), x, y } | null
+//     사건 { k: 'flask', what: 'aim'|'burst'|'gone', id, team, x, y, r }. hold 가 없는 옛 엔진에서는 집은 자리에서 터진다
 //   b.snowmen(눈사람 친구): [{ x, y, team, hp, maxHp }]
 (function (G) {
   'use strict';
@@ -28,9 +30,10 @@
   const SHORT = { cocoa: '코코아', clock: '시계', star: '큰 별', skates: '스케이트', snowman: '눈사람', letter: '편지', blizzard: '눈보라 병', dud: '꽝!' };
   const USE = {
     cocoa: `둘레 아군이 잃은 체력의 ${K.cocoa.permille / 10}%를 되찾아요`, clock: `${sec(K.clock.dur)} 동안 내 스킬이 ${Math.round(100 / (K.clock.every + 1))}% 빨리 돌아와요`, star: `${sec(K.star.dur)} 동안 눈밭이 다 보여요`,
-    skates: `둘레 아군이 ${sec(K.skates.dur)} 동안 ${Math.round(K.skates.speedPermille / 10 - 100)}% 빨라져요`, snowman: `${sec(K.snowman.dur)} 동안 적의 눈길을 끌어 줘요`, letter: `다음 친구들이 ${sec(K.letter.early)} 빨리 와요`, blizzard: '둘레의 적이 느려져요', dud: '연 병사가 잠깐 멈춰요'
+    skates: `둘레 아군이 ${sec(K.skates.dur)} 동안 ${Math.round(K.skates.speedPermille / 10 - 100)}% 빨라져요`, snowman: `${sec(K.snowman.dur)} 동안 적의 눈길을 끌어 줘요`, letter: `다음 친구들이 ${sec(K.letter.early)} 빨리 와요`, blizzard: K.blizzard.hold ? '들고 다니다가 적이 가까우면 저절로 던져요' : '둘레의 적이 느려져요', dud: '연 병사가 잠깐 멈춰요'
   };
-  const about = (kind) => `<div><strong>${of(kind).name}</strong><p>${!kind ? '땅에 닿으면 무엇인지 보여요' : kind === 'dud' ? '열어 봐야 알아요. 좋은 것이 나오거나 꽝이에요' : USE[kind]}</p><p class="how">병사를 보내면 집어요</p></div>`;
+  const CARRY = K.blizzard.hold || 0, throws = new Map(); // CARRY: 병을 들고 다니는 스텝(옛 규칙이면 0). throws: 던지는 중인 병
+  const about = (kind) => `<div><strong>${of(kind).name}</strong><p>${!kind ? '땅에 닿으면 무엇인지 보여요' : kind === 'dud' ? '열어 봐야 알아요. 좋은 것이 나오거나 꽝이에요' : USE[kind]}</p>${kind === 'blizzard' && CARRY ? `<p>맞은 적은 ${sec(K.blizzard.dur)} 동안 느려져요. 든 병사가 쓰러지면 그 자리에서 터져요</p>` : ''}<p class="how">병사를 보내면 집어요</p></div>`;
   const GIFT = { name: '선물', hex: '#a45bff', art: p('M3 9h18v12H3z', '#a45bff') + p('M10 9h4v12h-4z', '#ffe14a', 1.2) + p('M2 6.500h20V11H2z', '#b980ff') + p('M10 6.500h4V11h-4z', '#ffe14a', 1.2) + p('M12 6.500C8 6.500 6 4.500 7.500 2.700S11 3 12 6.500C13 3 15 1 16.500 2.700S16 6.500 12 6.500z', '#ffe14a', 1.4) };
   const of = (kind) => KINDS[kind] || GIFT, svg = (k) => `<svg viewBox="-1 -1 26 26" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${k.art}</svg>`, pics = new Map();
   const pic = (kind) => { const k = of(kind); if (!pics.has(k)) { const i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(svg(k).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '))}`; pics.set(k, i); } return pics.get(k); };
@@ -71,7 +74,7 @@
     skates: (x, y) => act(0.7, (k) => round(10, (c, s) => crowd.fx('rope', x + c * (0.8 + 4 * out(k)), 0.35, y + s * (0.8 + 4 * out(k)), [1.7 * (1 - k), 0.14, 0.14], '#1fc7a8', [0, -Math.atan2(s, c) * 180 / PI, 0]))),
     snowman: (x, y) => { V.puff(x, y, 0.4, 22, 1.6, 0.4, '#ffffff', 0.7); },
     letter: (x, y) => act(1.1, (k) => { for (let i = 0; i < 6; i++) { const q = clamp(k * 1.5 - i * 0.08, 0, 1); crowd.fx('ball', x + (i % 2 - 0.5) * 0.5, 0.8 + 6 * q * q, y, 0.16 * (1 - q), '#ff5fa2'); } draw('letter', x, 6 * k * k, y, 1.2 * (1 - k * k), now); }),
-    blizzard: (x, y) => act(1.2, (k, floor) => { const r = 6 * out(Math.min(1, k * 1.8)); floor.lay(x, y, r, '#7fdcff', 0.5 * (1 - k), 0.02); round(26, (c, s, i) => { const a = i / 26 * PI * 2 + k * 3, q = r * (0.45 + (i % 4) * 0.18); crowd.fx(i % 3 ? 'puff' : 'shard', x + Math.cos(a) * q, 0.4 + (i % 5) * 0.3, y + Math.sin(a) * q, (i % 3 ? 0.3 : 0.6) * (1 - k), i % 3 ? '#ffffff' : '#7fdcff', [0, -a * 57 - 90, 0]); }); }),
+    blizzard: (x, y, R = K.blizzard.radius) => act(1.2, (k, floor) => { const r = R * out(Math.min(1, k * 1.8)); floor.lay(x, y, r, '#7fdcff', 0.5 * (1 - k), 0.02); round(26, (c, s, i) => { const a = i / 26 * PI * 2 + k * 3, q = r * (0.45 + (i % 4) * 0.18); crowd.fx(i % 3 ? 'puff' : 'shard', x + Math.cos(a) * q, 0.4 + (i % 5) * 0.3, y + Math.sin(a) * q, (i % 3 ? 0.3 : 0.6) * (1 - k), i % 3 ? '#ffffff' : '#7fdcff', [0, -a * 57 - 90, 0]); }); }),
     dud: (x, y) => { V.puff(x, y, 0.8, 26, 1.9, 0.42, '#ffffff', 0.8); act(0.9, (k) => { const h = 0.9 + 1.5 * Math.abs(Math.sin(k * PI * 1.5)) * (1 - k * 0.5); for (let i = 0; i < 9; i++) crowd.fx('ball', x + Math.sin(i * 1.6) * 0.17, 0.2 + h * i / 9, y + Math.cos(i * 1.6) * 0.17, 0.09, '#8fa3c8'); crowd.fx('ball', x, 0.3 + h, y, 0.42 * Math.min(1, (1 - k) * 4), '#ffffff'); }); }
   };
   // 효과가 가는 곳으로 그림이 날아간다: 편지는 '오는 중' 시간으로, 시계는 스킬 칸으로. 닿으면 그 칸이 튄다
@@ -93,25 +96,25 @@
   const sent = (e) => called && called.id === e.id && b.live.some((u) => u.owner === V.player && (Math.hypot(u.x - e.x, u.y - e.y) < 6 || Math.hypot((u.order.x ?? 1e9) - e.x, (u.order.y ?? 1e9) - e.y) < 6));
   const told = (e, text) => { if (!sent(e)) return; V.say(e.x, e.y, text, '#ffffff', 18, 2.2); if (!W.onScreen(W.toScreen(e.x, e.y, 1.5))) G.UI.news(`${svg(of(e.kind))}<span>${text}</span>`, 'item'); G.sound('no'); };
 
-  X.start = (battle, team) => { b = battle; me = team; boons = []; bits = []; boonKey = ''; over = -1; hinted = ''; G.Tip.point(null); called = null; mood.clear(); pops = []; hurry = -9; lured.clear(); trails.clear(); spot.hidden = true; for (const k in KINDS) pic(k); pic(null); $('cmds').classList.remove('quick'); lain.clear(); $('boons').replaceChildren(); $('boons').hidden = true; };
+  X.start = (battle, team) => { throws.clear(); b = battle; me = team; boons = []; bits = []; boonKey = ''; over = -1; hinted = ''; G.Tip.point(null); called = null; mood.clear(); pops = []; hurry = -9; lured.clear(); trails.clear(); spot.hidden = true; for (const k in KINDS) pic(k); pic(null); $('cmds').classList.remove('quick'); lain.clear(); $('boons').replaceChildren(); $('boons').hidden = true; };
   // 큰 별이 내 편을 밝히는 동안인가
   X.bright = () => b.starT[me] > b.now;
   X.event = (e) => {
-    if (e.k !== 'item') return;
+    if (e.k === 'flask') { flask(e); return; } if (e.k !== 'item') return;
     if (e.what === 'drop') { G.UI.news(`${svg(GIFT)}<span>하늘에서 선물이 내려와요</span>`, 'item'); G.sound('gift'); return; }
     if (e.what === 'land') { lain.set(e.id, e.kind); V.puff(e.x, e.y, 0.2, 14, 1.2, 0.34, '#ffffff', 0.6); if (W.onScreen(W.toScreen(e.x, e.y, 0.5))) G.sound('pick'); return; }
     if (e.what === 'gone') { V.puff(e.x, e.y, 0.4, 16, 0.8, 0.34, '#ffffff', 0.9); act(1.6, (k, floor) => { floor.lay(e.x, e.y, 0.9 + 0.5 * out(k), '#6fb4e6', 0.6 * (1 - k * k), 0.02); if (k < 0.35) draw(e.kind, e.x, -0.5 * k, e.y, MELT * (1 - k / 0.35), now); }); pop(e, false); told(e, '선물이 녹아 버렸어요'); return; } // 물웅덩이만 남는다
     if (e.what !== 'take') return;
     const who = b.players[e.player], k = of(e.kind), mine = e.player === V.player, foe = who.team !== me; if (G.tale) (G.tale.gifts = G.tale.gifts || []).push({ at: b.now, kind: e.kind, player: e.player }); const name = G.friends.nameOf(e.player), dud = e.kind === 'dud';
-    if (e.until > b.now) boons.push({ kind: e.kind, player: e.player, team: who.team, ids: e.ids || [], from: b.now, until: e.until });
+    const carry = CARRY && e.kind === 'blizzard'; if (e.until > b.now && !carry) boons.push({ kind: e.kind, player: e.player, team: who.team, ids: e.ids || [], from: b.now, until: e.until });
     if (foe) { pop(e, true); act(1.3, (q, floor) => floor.lay(e.x, e.y, 1.1 + 1.2 * out(q), hue(e.player), 0.45 * (1 - q), 0.021)); told(e, '상대가 먼저 집었어요'); }
     if (e.kind === 'star' && !foe) act(1.5, (q, floor) => floor.lay(e.x, e.y, 30 * out(q), '#fff3b0', 0.42 * (1 - q), 0.019)); // 빛이 퍼지며 안개가 걷힌다
     if (['clock', 'skates', 'cocoa'].includes(e.kind)) for (const id of e.ids || []) { const u = b.units[id], s = V.units.get(id); if (u.alive && shown(u)) { s.hop = wall + (id % 5) * 0.05; s.leap = 0.5; } } // 받은 병사는 폴짝 뛴다
     const box = dud || lain.get(e.id) === 'dud', wait = box ? OPEN : 0, { x, y } = e; lain.delete(e.id);
     if (box) act(OPEN + 0.5, (q) => { const s = q * (OPEN + 0.5); SHAPE.dud(stand(x, 0, y, 1.25 * Math.min(1, (1 - q) * 5), LEAN.dud), s < OPEN ? 0.1 + s : 1, clamp(s / OPEN, 0, 1)); }); // 덜컹거리다 뚜껑이 젖혀지고, 속의 것이 튀어나온다
-    later(wait, () => { if (mine && FLY[e.kind]) FLY[e.kind](e); if (BURST[e.kind] && !(mine && e.kind === 'letter')) BURST[e.kind](x, y); G.sound(SOUND[e.kind] || (who.team === me ? 'got' : 'found')); if (dud) return; if (box) V.puff(x, y, 1, 12, 0.9, 0.26, '#ffffff', 0.5); if (e.kind !== 'snowman' && (e.kind !== 'letter' || (box && !mine))) act(box ? 0.75 : 0.35, (q) => draw(e.kind, x, box ? 0.5 + 2 * Math.sin(Math.min(1, q * 1.4) * PI / 2) : 1.2 * out(q), y, 1.25 * Math.min(1, q * 6 + (box ? 0.3 : 1)) * (1 - q ** (box ? 6 : 2)), now)); });
+    later(wait, () => { if (mine && FLY[e.kind]) FLY[e.kind](e); if (BURST[e.kind] && !carry && !(mine && e.kind === 'letter')) BURST[e.kind](x, y); G.sound(SOUND[e.kind] || (who.team === me ? 'got' : 'found')); if (dud) return; if (box) V.puff(x, y, 1, 12, 0.9, 0.26, '#ffffff', 0.5); if (e.kind !== 'snowman' && (e.kind !== 'letter' || (box && !mine))) act(box ? 0.75 : 0.35, (q) => draw(e.kind, x, box ? 0.5 + 2 * Math.sin(Math.min(1, q * 1.4) * PI / 2) : 1.2 * out(q), y, 1.25 * Math.min(1, q * 6 + (box ? 0.3 : 1)) * (1 - q ** (box ? 6 : 2)), now)); });
     const by = `${G.friends.mark(G.hue(b, V.player, who.id))}<b>${mine ? '내가' : name ? G.friends.esc(wa(name, '이', '가')) : '상대가'}</b>`;
-    G.UI.news(mine ? `${svg(k)}<span>${G.friends.mark(G.hue(b, V.player, who.id))}<b>${box && !dud ? `상자에서 ${SHORT[e.kind]}` : SHORT[e.kind]}${dud ? '' : ':'}</b> ${USE[e.kind]}</span>` : `${svg(k)}<span>${by} ${dud ? '물음표 상자를 열었어요. 꽝!' : box ? `상자에서 ${wa(k.name, '을', '를')} 꺼냈어요` : `${wa(k.name, '을', '를')} 집었어요`}</span>`, 'item');
+    G.UI.news(mine ? `${svg(k)}<span>${G.friends.mark(G.hue(b, V.player, who.id))}<b>${box && !dud ? `상자에서 ${SHORT[e.kind]}` : SHORT[e.kind]}${dud ? '' : ':'}</b> ${USE[e.kind]}</span>` : `${svg(k)}<span>${by} ${dud ? '물음표 상자를 열었어요. 꽝!' : box ? `상자에서 ${wa(k.name, '을', '를')} 꺼냈어요` : `${wa(k.name, '을', '를')} 집었어요`}${carry ? '. 가까이 가면 던져요' : ''}</span>`, 'item');
     if (e.kind === 'letter' && mine) hurry = wall + wait + FLIGHT - 0.2; // 날아간 편지가 닿을 때까지는 시간을 줄이지 않는다
   };
 
@@ -124,7 +127,7 @@
     for (const [id, l] of trails) { while (l.length && t - l[0].t > 0.9) l.shift(); if (!l.length) trails.delete(id); for (const q of l) floor.lay(q.x, q.y, 0.17, '#1c9fc4', 0.6 * (1 - (t - q.t) / 0.9), 0.0205); }
     if (list) for (const it of list) if (W.onScreen(W.toScreen(it.x, it.y, 2), -420)) { if (step < it.landAt) fall(floor, it, clamp((it.landAt - step) / FALL, 0, 1), t); else lie(floor, it, (step - it.landAt) / SPS, (it.goneAt - step) / SPS, t); }
     if (b.snowmen) for (const q of b.snowmen) if (q.team === me || open(q.x, q.y)) { const rest = q.until ? clamp((q.until - step) / b.R.items.kinds.snowman.dur, 0, 1) : 1; lure(q, t); floor.lay(q.x, q.y, 1.05, hue(q.owner ?? b.players.find((p) => p.team === q.team).id), 0.55, 0.02); draw('snowman', q.x, -0.35 * (1 - rest), q.y, 1.05 + 0.4 * rest, t, hue(q.owner ?? b.players.find((p) => p.team === q.team).id)); }
-    for (const q of boons) marks(floor, q, t);
+    for (const q of boons) marks(floor, q, t); if (CARRY) for (const u of b.live) if (u.flask) bottle(floor, u, step, t);
   };
   // 낙하산 선물. k 는 1(하늘) → 0(땅)
   function fall(floor, it, k, t) {
@@ -137,6 +140,31 @@
   function lure(q, t) {
     for (const u of b.live) { if (u.team === q.team || u.guide || !shown(u)) continue; const key = `${q.id}/${u.id}`; if (u.act !== 'windup' || u.actWall !== q.id || lured.has(key)) continue;
       lured.set(key, t); if ([...lured.values()].filter((v) => t - v < 0.8).length <= 6) V.say(at(u).x, at(u).y, '!', '#ffffff', 26, 1); }
+  }
+  // ───────── 들고 다니는 눈보라 병 ─────────
+  const HAND = 0.42, cold = '#7fdcff'; // HAND: 던지기 시간 가운데 손에 들고 젖히는 몫. 나머지 동안 날아간다
+  const tossing = (u) => { const q = u.flask && u.flask.aim >= 0 && throws.get(u.id); return q ? clamp((now * SPS - q.from) / q.t, 0, 1) : 0; };
+  X.hoist = (u) => (CARRY && u.flask ? 1 : 0); X.toss = (u) => (CARRY && u.flask ? tossing(u) : 0);
+  function flask(e) {
+    const u = b.units[e.id], see = u.team === me || open(e.x, e.y) || (u.alive && shown(u));
+    if (e.what === 'aim') { throws.set(e.id, { from: b.now, t: e.t }); if (see) G.sound(u.team === me ? 'skill' : 'found'); return; }
+    throws.delete(e.id); if (!see) return;
+    if (e.what === 'gone') { const c = at(u), h = topOf(u); act(0.9, (k, floor) => { floor.lay(c.x, c.y, 0.35 + 0.45 * out(k), '#6fb4e6', 0.55 * (1 - k * k), 0.0205); for (let i = 0; i < 5; i++) { const q = clamp(k * 1.7 - i * 0.12, 0, 1); if (q > 0 && q < 1) crowd.fx('puff', c.x + Math.cos(i * 2.4) * 0.2, h * (1 - q * q) + 0.1, c.y + Math.sin(i * 2.4) * 0.2, 0.09, '#8fd6ff'); } }); if (u.owner === V.player && W.onScreen(W.toScreen(c.x, c.y, 1))) V.say(c.x, c.y, '병이 녹았어요', '#ffffff', 15, 1.6); return; } // 물방울로 흘러내린다. 터지는 모양과 소리는 내지 않는다
+    BURST.blizzard(e.x, e.y, e.r); V.puff(e.x, e.y, 0.5, 22, 2.2, 0.42, '#ffffff', 0.6); act(0.5, (k) => round(9, (c, s, i) => crowd.fx('block', e.x + c * (0.3 + 2 * out(k)), 0.5 + Math.sin(k * PI) * (0.6 + i % 3 * 0.4), e.y + s * (0.3 + 2 * out(k)), 0.2 * (1 - k), i % 3 ? '#8fe0ff' : '#a9713f', [i * 50, k * 300, 0]))); // 병 조각
+    G.sound('flash'); if (e.ids.length) boons.push({ kind: 'blizzard', player: u.owner, team: u.team, ids: e.ids, from: b.now, until: b.now + K.blizzard.dur });
+  }
+  const topOf = (u) => ((G.M.UNITS[u.type] || {}).top || 1.25) * (u.hero ? 1.15 : 1);
+  // 병은 머리 위로 치켜든다: 무리 속에서도 모자 위로 보인다. 발밑에는 옅은 찬 빛과 도는 눈가루
+  function bottle(floor, u, step, t) {
+    const f = u.flask, foe = u.team !== me; if (f.aim < 0) throws.delete(u.id); const k = tossing(u), see = shown(u);
+    if (f.aim >= 0 && (see || !foe || open(f.x, f.y))) { if (foe) V.doom(f.x, f.y, K.blizzard.radius, k); else { floor.lay(f.x, f.y, K.blizzard.radius, '#58c7ff', 0.26, 0.012); floor.lay(f.x, f.y, K.blizzard.radius * Math.max(0.1, k), '#58c7ff', 0.26, 0.014); } }
+    if (!see) return; const c = at(u), left = (f.until - step) / SPS, h = topOf(u), last = clamp(left / 4, 0, 1), s = 0.62 * (0.55 + 0.45 * last);
+    if (foe && f.aim < 0 && b.live.some((o) => o.team === me && Math.hypot(o.x - u.x, o.y - u.y) < K.blizzard.throwRange + 5)) V.hatch(c.x, c.y, K.blizzard.throwRange + u.r, '#ff3d1f', 0.17, 0.0115); // 이 안에 들어가면 던진다
+    if (k >= HAND) { const q = (k - HAND) / (1 - HAND), x = c.x + (f.x - c.x) * q, y = c.y + (f.y - c.y) * q, z = h * (1 - q) + 0.2 + Math.sin(q * PI) * 1.7; SHAPE.blizzard(stand(x, z, y, 0.75, 0.5 + q * 7), t); for (let i = 1; i < 5; i++) { const o = Math.max(0, q - i * 0.07); crowd.fx('puff', c.x + (f.x - c.x) * o, h * (1 - o) + 0.5 + Math.sin(o * PI) * 1.7, c.y + (f.y - c.y) * o, 0.22 - i * 0.035, '#dff6ff'); } floor.lay(x, y, 0.35, INK, 0.25, 0.02); return; }
+    const back = k > 0 ? Math.sin(k / HAND * PI / 2) : 0; floor.lay(c.x, c.y, u.r + 0.42, cold, 0.5 + 0.1 * Math.sin(t * 4), 0.0135);
+    for (let i = 0; i < 6; i++) { const a = t * 2.2 + i * PI / 3, r = u.r + 0.38; crowd.fx('puff', c.x + Math.cos(a) * r, 0.12 + (i % 2) * 0.1, c.y + Math.sin(a) * r, 0.1, '#ffffff'); }
+    draw('blizzard', c.x - u.fx * 0.35 * back, h + 0.05 + 0.04 * Math.sin(t * 5) + 0.12 * back, c.y - u.fy * 0.35 * back, s * (1 + 0.25 * back), t);
+    if (last < 1) for (let i = 0; i < 3; i++) { const q = (t * 1.1 + i / 3) % 1; crowd.fx('puff', c.x + Math.cos(i * 2.1) * 0.22, h * (1 - q * q), c.y + Math.sin(i * 2.1) * 0.22, 0.07, '#8fd6ff'); } // 마지막 4초: 녹아 작아지며 물방울이 떨어진다
   }
   // 땅에 놓인 물건. 25초에 걸쳐 녹아 작아지고, 마지막 5초는 깜박인다
   const MELT = 0.7, LIFE = G.D.RULES.items.life / SPS;
@@ -181,6 +209,7 @@
     }
     if (b.snowmen) for (const q of b.snowmen) if (q.team === me || open(q.x, q.y)) { const pt = W.toScreen(q.x, q.y, 3.5); c.fillStyle = 'rgba(16,24,52,0.92)'; c.fillRect(pt.x - 27, pt.y - 1, 54, 7); c.fillStyle = q.team === me ? '#3fdc7f' : '#ff5a3c'; c.fillRect(pt.x - 26, pt.y, 52 * clamp(q.hp / q.maxHp, 0, 1), 5);
       const x = pt.x + 40, y = pt.y + 2, k = clamp((q.until - step) / b.R.items.kinds.snowman.dur, 0, 1); c.beginPath(); c.arc(x, y, 10, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.moveTo(x, y); c.arc(x, y, 7.5, -PI / 2, -PI / 2 + PI * 2 * k); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); } // 남은 때: 줄어드는 시계판
+    if (CARRY) for (const u of b.live) if (u.flask && u.flask.aim < 0 && shown(u)) { const c0 = at(u), pt = W.toScreen(c0.x, c0.y, topOf(u) + 0.75); if (!W.onScreen(pt)) continue; const x = pt.x + 17, y = pt.y, k = clamp((u.flask.until - step) / CARRY, 0, 1); c.beginPath(); c.arc(x, y, 7, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.moveTo(x, y); c.arc(x, y, 5, -PI / 2, -PI / 2 + PI * 2 * k); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); } // 병이 녹기까지: 작은 시계판
     aside();
   };
   // ───────── 화면 밖이거나 단추에 가린 선물: 가장자리의 화살표. 누르면 그 자리를 본다(화면을 저절로 옮기지는 않는다) ─────────
@@ -208,6 +237,7 @@
   X.mini = (c, small) => {
     if (!b.items) return; unit = small;
     for (const o of b.snowmen || []) if (o.team === me) { const r = 8.5 * small, q = inset(o, r * 1.15), i = pic('snowman'); c.beginPath(); c.arc(q.x, q.y, r, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3 * small; c.strokeStyle = hue(o.owner ?? V.player); c.stroke(); if (i.complete) c.drawImage(i, q.x - r * 0.72, q.y - r * 0.72, r * 1.44, r * 1.44); } // 우리 눈사람 친구: 선물(네모)과 달리 편 색 동그라미
+    if (CARRY) for (const u of b.live) if (u.flask && shown(u)) { const r = 8 * small, q = inset(u, r * 1.15), i = pic('blizzard'); c.beginPath(); c.arc(q.x, q.y, r, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 3 * small; c.strokeStyle = hue(u.owner); c.stroke(); if (i.complete) c.drawImage(i, q.x - r * 0.75, q.y - r * 0.75, r * 1.5, r * 1.5); } // 병을 든 병사: 편 색 동그라미
     for (const o of b.items) {
       const down = b.now >= o.landAt, hop = down ? 0 : Math.abs(Math.sin(wall * 5.5)), r = (down ? 9 : 9.5 + 2 * hop) * small, k = (wall * 0.8) % 1, it = inset(o, r * 1.12); it.goneAt = o.goneAt; if (!down) { it.y = Math.max(r * 1.12, it.y - 5 * hop * small); c.beginPath(); c.arc(it.x, it.y, (8 + 13 * k) * small, 0, 7); c.lineWidth = 2.5 * small; c.strokeStyle = `rgba(150,60,240,${1 - k})`; c.stroke(); }
       if (it.goneAt - b.now < 150 && (wall * 2) % 1 < 0.35) continue; const i = pic(down ? it.kind : null), q = r * 0.86;
@@ -220,7 +250,7 @@
   };
   // 화면 위의 '오는 중' 옆: 내 부대 전체에 걸린 효과와 남은 초
   X.hud = () => {
-    const l = b.over ? [] : [{ kind: 'clock', until: b.players[V.player].clock }, { kind: 'star', until: b.starT[me] }, ...['skates', 'cocoa'].map((kind) => ({ kind, until: Math.max(0, ...boons.filter((q) => q.kind === kind && q.team === me && q.ids.some((id) => b.units[id].alive && b.units[id].owner === V.player)).map((q) => q.until)) }))].filter((q) => q.until > b.now), k = l.map((q) => `${svg(of(q.kind))}<span>${WORD[q.kind]}</span><b>${Math.ceil((q.until - b.now) / SPS)}</b>`).map((s) => `<div>${s}</div>`).join('');
+    const l = b.over ? [] : [{ kind: 'clock', until: b.players[V.player].clock }, { kind: 'star', until: b.starT[me] }, { kind: 'blizzard', until: CARRY ? Math.max(0, ...b.live.filter((u) => u.flask && u.owner === V.player).map((u) => u.flask.until)) : 0 }, ...['skates', 'cocoa'].map((kind) => ({ kind, until: Math.max(0, ...boons.filter((q) => q.kind === kind && q.team === me && q.ids.some((id) => b.units[id].alive && b.units[id].owner === V.player)).map((q) => q.until)) }))].filter((q) => q.until > b.now), k = l.map((q) => `${svg(of(q.kind))}<span>${q.kind === 'blizzard' ? '들고 있어요' : WORD[q.kind]}</span><b>${Math.ceil((q.until - b.now) / SPS)}</b>`).map((s) => `<div>${s}</div>`).join('');
     $('cmds').classList.toggle('quick', !b.over && b.players[V.player].clock > b.now);
     if (k !== boonKey) { boonKey = k; $('boons').innerHTML = k; $('boons').hidden = !k; }
   };

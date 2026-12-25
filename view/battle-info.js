@@ -41,7 +41,7 @@ window.SnowGame = window.SnowGame || {};
   };
   // 저절로 쓰는 때(엔진 AUTO 표의 뜻 그대로). 없는 것은 그냥 '저절로'
   const AUTO_SAY = {
-    big: '큰 적에게', flock: '뭉친 적에게', crowded: '적이 달라붙으면', near: '조금 떨어진 적에게', cone: '앞에 적이 모이면', clutter: '치울 것이 가까우면', pressed: '적 여럿이 달라붙으면', cover: '뒤 친구들이 맞으면', inside: '적이 코앞에 오면',
+    backline: '멈춰 선 비싼 적에게', big: '큰 적에게', flock: '뭉친 적에게', crowded: '적이 달라붙으면', near: '조금 떨어진 적에게', cone: '앞에 적이 모이면', clutter: '치울 것이 가까우면', pressed: '적 여럿이 달라붙으면', cover: '뒤 친구들이 맞으면', inside: '적이 코앞에 오면',
     prize: '크고 비싼 적에게', beaten: '크게 맞은 친구에게', precious: '크게 다친 큰 친구에게', run: '적에게 달려들 때', crowd: '가까이에 적이 모이면', rally: '친구 여럿이 적과 가까우면', gloom: '가까이에 적이 모이면', brunt: '친구 여럿이 맞으면', chased: '적이 뒤쫓아 오면', hurt: '많이 다치고 적이 가까우면',
     sprinkle: '친구 여럿이 다치면', pit: '걸으면서', bellTrap: '걸으면서', springPad: '걸으면서'
   };

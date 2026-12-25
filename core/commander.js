@@ -31,7 +31,7 @@
     idle: {}, turtle: {}, runner: {},
     amove: { push: 1, hunt: 1 },
     kite: { push: 1, hunt: 1, kite: 1 },
-    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1 }
+    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1, item: 1 }
   };
   function len(x, y) { return Math.sqrt(x * x + y * y); }
   function dist(a, b) { return len(a.x - b.x, a.y - b.y); }
@@ -182,7 +182,7 @@
       }
     }
 
-    // 맵 아이템: 다섯 넘게 모인 무리가 12초 안에 닿고 적이 더 가깝지 않으면 셋만 보낸다. 싸우는 중이면 안 보낸다
+    // 맵 아이템: 다섯 넘게 모인 무리가 12초 안에 닿고 적이 더 가깝지 않으면 한가한 한 명만 보낸다. 싸우는 중이면 안 보낸다
     fetch(v, foes, army) {
       const it = v.items[0], self = this, late = Math.max(0, it.landAt - v.now) / 30;
       const near = foes.length ? nearest(it, foes) : null;
@@ -192,7 +192,7 @@
       const head = calm[0], d = dist(head, it);
       if (near && (dist(near, it) < d || dist(near, head) < 9)) return;
       if (army.filter(function (u) { return dist(u, head) < 8; }).length <= 5) return;
-      for (const u of calm.slice(0, 3)) {
+      for (const u of calm.slice(0, 1)) {
         if (!self.free(v, u)) continue;
         if (dist(u, it) - u.r > 0.6) self.say('move', [u], { x: it.x, y: it.y });
         self.hold(v, u, 24);

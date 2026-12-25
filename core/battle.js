@@ -107,6 +107,8 @@
 //     kind: cocoa | clock | star | skates | snowman | letter | blizzard | dud. 집는 정도 = (b.now - take.from) / RULES.items.take. 적이 함께 있는 동안 from 이 한 스텝씩 밀린다
 //   b.snowmen: [{ id, x, y, owner, team, hp, maxHp, until }]. b.walls 에도 doll: true 로 들어 있다(눈벽으로 그리지 말 것)
 //   사건 { k: 'item', what: 'drop'|'land'|'take'|'gone', id, kind, x, y, player(-1 이면 없음) }. take 에는 unit(집은 병사), ids(효과를 받은 병사), until(끝나는 스텝)
+//   눈보라 병: 집은 병사가 들고 다닌다. u.flask = { until(없어지는 스텝), aim(던지기까지 남은 스텝, 안 겨누면 -1), x, y(겨눈 자리) } | null. 양쪽 관측의 유닛에 그대로 보인다
+//     사건 { k: 'flask', what: 'aim'(겨눔. t 스텝 뒤 x, y 에 r 칸) | 'burst'(터짐. ids 맞은 적, fell: 든 병사가 쓰러져 터졌나) | 'gone'(안 쓰고 없어짐), id(든 병사), team, x, y, r }
 //   효과: b.players[사람].clock(재사용이 빨라지는 끝 스텝), b.starT[편](다 보이는 끝 스텝), u.skate(빨라지는 끝 스텝)
 // ■ 골라 끼는 스킬 둘째 묶음(뛰고 밀기)
 //   제 몸을 옮기는 것: 뒤로 폴짝 backHop, 꼬리 내리고 빠지기 bail, 방패 밀기 shieldPush, 데굴데굴 tumble → { k: 'dash', kind: 스킬 id, id, x, y, dx, dy, dist, t(스텝) }. 옮겨지는 동안 pose clip 이 그 스킬 id. 벽에 닿으면 멈춘다
@@ -236,6 +238,8 @@
   function steady(u) { return u.drumT > 0 && !u.drumP.cut; }
   const DRUM = { chargeDrum: 1, dreadDrum: 1, holdDrum: 1 };   // 북으로 치는 스킬. 저절로는 한 번에 하나씩
   // 저절로 쓰는 스킬이 나가는 때(builds.md 2.1절). 쓸 대상 번호(대상이 없는 스킬은 자기 번호)나 -1 을 돌려준다
+  const FRONT = { melee: true, sweep: true, ram: true, spray: true, burst: true, hook: true };   // 앞에서 맞붙는 공격
+  const SPY_STOP = 9;   // 어택땅 중인 스파이가 적에게서 이만큼(칸) 떨어져 기다린다
   const AUTO = {
     near(b, u, sk) { const t = u.target >= 0 ? b.units[u.target] : null; if (!t || !t.alive) return -1; const d = edge(u, t); return d >= sk.p.autoMin && d <= sk.p.autoMax ? t.id : -1; },
     big(b, u, sk) { return b.autoPick(u, sk, sk.p.range, function (e) { return e.body.size === 'L' ? 1000 - edge(u, e) : 0; }); },
@@ -905,7 +909,9 @@
         b.ev({ k: 'plant', id: ball.id, x: ball.x, y: ball.y });
         b.endSabotage(u);
         const then = u.then;   // 저절로 돌아서는 것이지 사람의 새 명령이 아니다. 이어 누른 스킬은 남긴다
-        b.replaceOrder(u, { type: 'return' });
+        const o = u.order;
+        // 저절로 다녀온 스파이는 온 길을 되짚어 나와 하던 어택땅을 잇는다
+        if (job.auto) { const go = function (p) { return { type: 'move', x: p.x, y: p.y, group: null }; }, back = job.back.map(go); b.replaceOrder(u, back.shift()); u.queue.unshift.apply(u.queue, back.concat(o)); } else b.replaceOrder(u, { type: 'return' });
         u.then = then;
       }
     },
@@ -1085,7 +1091,7 @@
         pd: 0, inst: 0, ph: 0, pBy: -1, healBy: null, pStun: 0, pKnock: 0, pkx: 0, pky: 0, pSlow: 0, pSlowT: 0, pChill: 0, pReveal: 0, pPile: 0,
         ox: 0, oy: 0, ovx: 0, ovy: 0,
         // 이동
-        go: false, gx: 0, gy: 0, gstop: true, cap: 0, bnx: 0, bny: 0, bnT: -9, pgx: 0, pgy: 0, pgT: 0,
+        go: false, gx: 0, gy: 0, gstop: true, cap: 0, bnx: 0, bny: 0, bnT: -9, pgx: 0, pgy: 0, pgT: 0, ring: 0, stillT: 0, flask: null,
         // 썰매
         // 버티기, 등바람, 얼음 갑옷(10배 정수). shotT 는 직사를 맞은 때, lately 는 요 몇 초 맞은 피해(저절로 쓰는 스킬이 읽는다)
         braceT: 0, braceP: null, braceN: 0, tailT: 0, tailP: null, mittenT: 0, dug: 0, dugP: null, pop: 0, trailT: 0, trailP: null, coat: 0, coatMax: 0, coatT: 0, coatBy: -1, coatBar: 0, song: '', spinT: 0, spinP: null, flashP: null, shotT: -9999, lately: 0,
@@ -1691,6 +1697,8 @@
         if (u.coatT > 0 && --u.coatT === 0) { u.coat = 0; this.ev({ k: 'armor', what: 'end', id: u.id }); }
         if (u.lately > 0) u.lately = u.lately < 1 ? 0 : u.lately * 0.98;
         if (u.shotSlow > 0) u.shotSlow--;
+        if (u.flask) this.tickFlask(u);
+        if (len(u.vx, u.vy) > this.R.move.stopSpeed) u.stillT = now;   // 마지막으로 움직인 때
         if (u.siege && u.stun <= 0) this.tickSiege(u.siege);
         if (u.ignoreT > 0 && --u.ignoreT === 0) u.ignore = -1;
         if (u.fuse > 0) u.fuse--;
@@ -1852,7 +1860,7 @@
       }
       if (u.slot >= 0 && (this.now + u.phase) % 10 === 0) for (let i = 0; i < u.skills.length; i++) {
         if (!u.skills[i].auto || u.cds[i] > 0 || u.job || !this.autoOn(u.owner, u.slot, u.skills[i].id)) continue;
-        if (u.skills[i].autoWhen) this.autoCast(u, i); else if (SKILLS[u.skills[i].id].walk) this.autoPit(u, i); else this.autoSprinkle(u, i);
+        if (u.skills[i].autoWhen === 'backline') this.autoBall(u, i); else if (u.skills[i].autoWhen) this.autoCast(u, i); else if (SKILLS[u.skills[i].id].walk) this.autoPit(u, i); else this.autoSprinkle(u, i);
       }
       if (u.job && this.doJob(u)) return;
       if (u.order.type === 'idle' && u.queue.length) { this.finishOrder(u); return; }   // 바로 쓴 스킬 뒤에 세운 명령
@@ -1933,7 +1941,8 @@
       const o = u.order;
       if (len(o.x - u.x, o.y - u.y) <= this.R.move.arriveDist || this.stuck(u, o.x, o.y) || this.seatTaken(u, o)) { this.finishOrder(u); return; }
       if (o.group) u.cap = this.paceCap(u, o.group);
-      if ((o.type === 'amove' || o.type === 'patrol') && (u.atk.kind === 'heal' || u.type === 'drummer') && this.followLine(u)) return;
+      if ((o.type === 'amove' || o.type === 'patrol') && (u.atk.kind === 'heal' || u.type === 'drummer' || (u.stealth && !u.stealth.on)) && this.followLine(u)) return;
+      if ((o.type === 'amove' || o.type === 'patrol') && u.stealth && !u.stealth.on && this.foeNear(u, SPY_STOP)) return;   // 숨지 않은 스파이는 어택땅으로 적에게 걸어 들어가지 않는다
       if ((o.type === 'amove' || o.type === 'patrol') && u.type === 'shovel' && this.pits.length && this.fillAhead(u, o.x, o.y)) return;
       this.goTo(u, o.x, o.y, u.queue.length === 0);
     }
@@ -1944,7 +1953,7 @@
       const P = this.R.pace;
       if (g.free || this.now - u.hurtT <= P.hitSteps || u.rp !== '') return 0;
       // 펭귄 스파이와 길잡이는 발을 맞추지 않는다. 다만 몰 때는 혼자 앞서 달아나지 않게 무리를 따른다
-      if (u.stealth || u.guide) return g.off ? g.slow : 0;
+      if (u.stealth || u.guide) return g.off || (u.stealth && u.order.type === 'amove') ? g.slow : 0;
       return g.cap;
     }
     checkPace(g, team) {
@@ -2064,6 +2073,7 @@
       if (doll) { this.joinFight(u); this.hitWall(u, doll); return true; }
       if (!t) return min > 0 && mode === 'amove' && this.crowded(u, min);   // 너무 가까운 적만 있는 눈대포는 앞으로 걷지 않는다
       this.joinFight(u);
+      if (atk.circle && mode === 'amove' && d <= atk.acquire && this.fronted(u, t, atk.circle) && !this.rockBetween(u, t, atk)) { this.circle(u, t, atk, d <= reach); return true; }
       if (d <= reach && !this.rockBetween(u, t, atk)) { this.start(u, t, 'atk'); return true; }
       if (u.siege) { u.target = -1; return false; }   // 투석기는 쫓지 않는다
       if (hold) { u.target = -1; return false; }
@@ -2075,9 +2085,33 @@
       return true;
     }
 
+    // 대상과 맞붙은 아군 앞줄이 있나. 없으면 돌지 않고 서서 싸운다
+    fronted(u, t, c) { for (const o of this.bodies) if (o.team === u.team && o !== u && !o.atk.moving && FRONT[o.atk.kind] && edge(o, t) <= c.front) return true; return false; }
+    // 어택땅 중의 썰매개 기수: 대상 둘레를 돌며 쏜다. 앞길에 다른 적이나 막힌 곳이 있으면 도는 쪽을 바꾸고, 둘 다 막히면 물러난다
+    circle(u, t, atk, near) {
+      const c = atk.circle, R = atk.range - c.inside + u.r + t.r, dx = u.x - t.x, dy = u.y - t.y, d = len(dx, dy) || 1, F = this.field, b = this;
+      if (!u.ring) u.ring = u.id % 2 ? 1 : -1;
+      const foes = this.bodies.filter(function (e) { return e.team !== u.team && e !== t && Math.abs(e.x - u.x) < 8 && Math.abs(e.y - u.y) < 8 && b.visible(u.team, e); });
+      const spot = function (side) {
+        const px = dx / d * R - side * dy / d * c.step, py = dy / d * R + side * dx / d * c.step, k = R / len(px, py), x = t.x + px * k, y = t.y + py * k;
+        if (x < u.r || y < u.r || x > F.w - u.r || y > F.h - u.r) return { x: x, y: y, room: -1 };
+        for (const o of b.rocks) if (boxDist(o, x, y) < u.r) return { x: x, y: y, room: -1 };
+        let room = c.away;
+        for (const e of foes) room = Math.min(room, len(e.x - x, e.y - y) - e.r - u.r);
+        return { x: x, y: y, room: room };
+      };
+      if (this.now - u.pgT >= 15) { if (len(u.x - u.pgx, u.y - u.pgy) < 0.5) u.ring = -u.ring; u.pgx = u.x; u.pgy = u.y; u.pgT = this.now; }
+      let to = spot(u.ring);
+      if (to.room < c.away) { const back = spot(-u.ring); if (back.room > to.room + 0.3) { u.ring = -u.ring; to = back; } }
+      if (to.room < 0.5) { const e = foes.reduce(function (m, o) { return !m || len(o.x - u.x, o.y - u.y) < len(m.x - u.x, m.y - u.y) ? o : m; }, null) || t, k = len(u.x - e.x, u.y - e.y) || 1; to = { x: u.x + (u.x - e.x) / k * c.step, y: u.y + (u.y - e.y) / k * c.step }; }
+      this.goTo(u, to.x, to.y, false);
+      if (near && u.cd <= 0) { const x = u.pgx, y = u.pgy, n = u.pgT; this.start(u, t, 'atk'); u.pgx = x; u.pgy = y; u.pgT = n; }
+    }
+
     joinFight(u) { const g = u.order.group; if (g) { g.fightT = this.now; g.free = true; g.freeT = this.now; } }
     letGo(u, t) { u.ignore = t.id; u.ignoreT = this.R.engage.blockedIgnore; u.target = -1; u.spot = null; }
 
+    foeNear(u, r) { for (const e of this.bodies) if (e.team !== u.team && len(e.x - u.x, e.y - u.y) <= r && this.visible(u.team, e)) return true; return false; }
     crowded(u, min) {
       for (const e of this.bodies) if (e.team !== u.team && this.visible(u.team, e) && edge(u, e) < min) return true;
       return false;
@@ -2393,6 +2427,47 @@
       const o = this.units[t];
       u.job = { x: o.x, y: o.y, target: t === u.id ? -1 : t }; u.castI = i;
     }
+    // 스파이가 저절로 다녀오기. 어택땅 중에만 나서고, 묻고 돌아온 뒤에는 하던 어택땅을 잇는다. 한 무리에 한 명, 함께 cap 개까지
+    autoBall(u, i) {
+      const sk = u.skills[i], p = sk.p, o = u.order, b = this;
+      if (u.stun > 0 || u.forced || u.act !== '' || u.then || o.type !== 'amove' && o.type !== 'patrol') return;
+      if (!u.stealth.on && u.stealth.cd > 0) return;
+      const out = this.live.filter(function (v) { return v.owner === u.owner && v !== u && v.job && v.skills[v.castI].id === sk.id; }).map(function (v) { return v.job; });
+      let mine = out.length; for (const q of this.balls) if (q.owner === u.owner && q.kind !== 'boulder') mine++;
+      if (mine >= p.cap) return;
+      const seen = this.bodies.filter(function (e) { return e.team !== u.team && b.visible(u.team, e) && len(e.x - u.x, e.y - u.y) <= p.autoRange + p.rIn; });
+      let best = null, bs = 0;
+      for (const e of seen) {
+        if (this.now - e.stillT < p.autoStill || len(e.x - u.x, e.y - u.y) > p.autoRange || !this.ballAllowed(-1, e.x, e.y, { cap: 1 }) || out.some(function (j) { return len(j.x - e.x, j.y - e.y) <= p.rOut; })) continue;
+        let n = 0, worth = 0; for (const v of seen) if (len(v.x - e.x, v.y - e.y) - v.r <= p.rIn) { n++; worth += v.price; }
+        if (n < p.autoCount && e.price < p.autoPrice) continue;
+        worth += e.price >= p.autoPrice && e.body.line >= 1 ? 10000 + e.price * 10 : 0;   // 눈대포·투석기·북치기 같은 비싼 뒷줄 먼저
+        if (worth <= bs) continue;
+        const way = this.sneakWay(u, e, seen);
+        if (way) { bs = worth; best = way; }
+      }
+      if (best) { u.job = { x: best.x, y: best.y, target: -1, auto: true, via: best.via, back: (best.via ? [best.via] : []).concat({ x: u.x, y: u.y }) }; u.castI = i; }
+    }
+    // 숨어 다가갈 길: 대상 곁의 자리와 거기까지 곧은 길(또는 옆으로 한 번 도는 길)에서 아무 적에게도 들키지 않는 가장 짧은 것. 없으면 null
+    sneakWay(u, t, seen) {
+      const far = this.R.vision.hiddenSeeDist + u.r + 0.1, F = this.field, b = this;
+      const open = function (x0, y0, x1, y1) {
+        const dx = x1 - x0, dy = y1 - y0, q = dx * dx + dy * dy || 1;
+        for (const e of seen) { const k = Math.max(0, Math.min(1, ((e.x - x0) * dx + (e.y - y0) * dy) / q)); if (len(x0 + dx * k - e.x, y0 + dy * k - e.y) < far) return false; }
+        return b.lineClear(x0, y0, x1, y1, u.r);
+      };
+      let best = null, bl = Infinity;
+      for (let i = 0; i < 16; i += 2) {
+        const x = t.x + DIRS[i][0] * far, y = t.y + DIRS[i][1] * far, d = len(x - u.x, y - u.y) || 1;
+        if (x < 1 || y < 1 || x > F.w - 1 || y > F.h - 1 || !this.ballAllowed(-1, x, y, { cap: 1 })) continue;
+        if (d < bl && open(u.x, u.y, x, y)) { best = { x: x, y: y, via: null }; bl = d; continue; }
+        for (const s of [-7, 7]) {
+          const vx = (u.x + x) / 2 - (y - u.y) / d * s, vy = (u.y + y) / 2 + (x - u.x) / d * s, l = len(vx - u.x, vy - u.y) + len(x - vx, y - vy);
+          if (l < bl && vx > 1 && vy > 1 && vx < F.w - 1 && vy < F.h - 1 && open(u.x, u.y, vx, vy) && open(vx, vy, x, y)) { best = { x: x, y: y, via: { x: vx, y: vy } }; bl = l; }
+        }
+      }
+      return best;
+    }
     autoKey(u, sk, t) { return u.owner + ':' + u.slot + ':' + sk.id + ':' + t; }
     autoPick(u, sk, range, score) {
       let best = -1, bs = 0;
@@ -2429,6 +2504,7 @@
           job.x = t.x; job.y = t.y;
         }
         if (sk.id === 'tickBall') this.tryStealth(u);
+        if (job.via) { if (len(job.via.x - u.x, job.via.y - u.y) > 1) { this.goTo(u, job.via.x, job.via.y, false); return true; } job.via = null; }
         const reach = t ? edge(u, t) : len(job.x - u.x, job.y - u.y);
         if (reach > sk.range) { this.goTo(u, job.x, job.y, !t); return true; }   // 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
         if (rule.canStart && !rule.canStart(this, u, job, sk.p)) { if (u.stealth) this.endSabotage(u); u.job = null; return false; }
@@ -3698,7 +3774,8 @@
       const A = this.R.attack, src = this.units[s.src];
       this.ev({ k: 'boom', x: s.x, y: s.y, r: s.rOut, kind: s.kind });
       let only = null;
-      if (s.single) for (const v of this.live) if (v.team !== s.team && (!only || len(v.x - s.x, v.y - s.y) - v.r < len(only.x - s.x, only.y - s.y) - only.r)) only = v;
+      // 한 명에게만 꽂힐 때는 방금 같은 폭발을 맞아 피해를 안 받을 적을 건너뛰고 그다음 가까운 적을 고른다
+      if (s.single) for (const v of this.live) if (v.team !== s.team && v.locks[s.team * LOCK.count + s.lock] <= this.now && (!only || len(v.x - s.x, v.y - s.y) - v.r < len(only.x - s.x, only.y - s.y) - only.r)) only = v;
       for (const v of this.live) {
         const own = v.team === s.team;
         if ((own && !s.fn) || (s.single && v !== only)) continue;
@@ -3863,6 +3940,25 @@
       this.items = []; this.itemHide = null;
       this.itemAt = this.now + I.gapMin + Math.floor(this.itemRand() * (I.gapMax - I.gapMin + 1));
     }
+    // 눈보라 병을 든 병사: 보이는 적이 던질 거리에 들어오면 그 자리를 겨누고, 잠시 뒤 던진다. 멈칫하면 겨누던 것을 놓친다
+    tickFlask(u) {
+      const f = u.flask, k = this.R.items.kinds.blizzard, now = this.now;
+      if (u.stun > 0 || u.forced) { f.aim = -1; return; }
+      if (f.aim > 0) { if (--f.aim === 0) this.breakFlask(u, f.x, f.y, false); return; }
+      if (now >= f.until) { u.flask = null; this.flaskEv('gone', u, u.x, u.y); return; }
+      let best = null, bd = k.throwRange;
+      for (const e of this.bodies) { const d = e.team === u.team ? Infinity : edge(u, e); if (d <= bd && this.visible(u.team, e)) { bd = d; best = e; } }
+      if (!best) return;
+      f.aim = k.aim; f.x = best.x; f.y = best.y;
+      this.flaskEv('aim', u, f.x, f.y, { t: k.aim });
+    }
+    breakFlask(u, x, y, fell) {
+      const k = this.R.items.kinds.blizzard, hit = this.bodies.filter(function (o) { return o.team !== u.team && o.alive && len(o.x - x, o.y - y) - o.r <= k.radius; });
+      for (const o of hit) if (k.slow > o.pSlow || (k.slow === o.pSlow && k.dur > o.pSlowT)) { o.pSlow = k.slow; o.pSlowT = k.dur; }
+      u.flask = null;
+      this.flaskEv('burst', u, x, y, { ids: hit.map(function (o) { return o.id; }), fell: fell });
+    }
+    flaskEv(what, u, x, y, more) { this.ev(Object.assign({ k: 'flask', what: what, id: u.id, team: u.team, x: x, y: y, r: this.R.items.kinds.blizzard.radius }, more)); }
     itemEvent(what, it, kind, player, more) { this.ev(Object.assign({ k: 'item', what: what, id: it.id, kind: kind, x: it.x, y: it.y, player: player }, more)); }
     // 썰매 편지는 살아 있는 모든 사람에게 올 예비대가 남았을 때만
     letterOk() {
@@ -3920,8 +4016,7 @@
       else if (kind === 'snowman') { until = now + k.dur; this.addDoll(it, u, k, until); }
       else if (kind === 'letter') { p.nextCall -= k.early; p.early += k.early; }
       else if (kind === 'blizzard') {
-        until = now + k.dur; hit = this.bodies.filter(function (o) { return o.team !== u.team && near(o); });
-        for (const o of hit) if (k.slow > o.pSlow || (k.slow === o.pSlow && k.dur > o.pSlowT)) { o.pSlow = k.slow; o.pSlowT = k.dur; }
+        until = now + k.hold; hit = [u]; u.flask = { until: until, aim: -1, x: 0, y: 0 };
       } else { hit = [u]; until = now + k.stun; u.pStun = Math.max(u.pStun, k.stun); }
       this.itemEvent('take', it, kind, u.owner, { unit: u.id, ids: hit.map(function (o) { return o.id; }), until: until });
       this.itemDone();
@@ -3987,6 +4082,7 @@
       if (by && by.team !== u.team && !u.guide) this.count(by.owner, by.type, 'kills', 1);
       if (!u.guide && !u.hero) this.lastFell[u.team] = !by;
       this.ev({ k: 'die', id: u.id, by: u.pBy });
+      if (u.flask) this.breakFlask(u, u.x, u.y, true);   // 든 병사가 쓰러지면 그 자리에서 터진다
       if (u.beat > 0) this.cutBeat(u);
       if (u.braceT > 0) this.endBrace(u, true);
       if (u.spinT > 0) this.endSpin(u, true);
