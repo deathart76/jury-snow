@@ -212,13 +212,13 @@
       boxDud: 500,                      // 물음표 상자가 꽝일 몫(‰)
       // weight 는 나올 몫
       kinds: {
-        cocoa: { name: '따뜻한 코코아', weight: 2, radius: 7, permille: 350, heroPermille: 175, ticks: 4, every: 30 },
-        clock: { name: '똑딱 시계', weight: 2, dur: 1800, every: 3 },          // 이 스텝마다 스킬 재사용이 한 스텝 더 준다(3이면 25% 빨리 돌아온다)
+        cocoa: { name: '따뜻한 코코아', weight: 2, radius: 0, permille: 300, heroPermille: 150, ticks: 10, every: 30 },   // 최대 체력의 몫을 나누어 되찾는다. radius 0 이면 우리 편 모두
+        clock: { name: '똑딱 시계', weight: 2, dur: 1800, every: 2, ready: true },          // ready: 집는 순간 모든 스킬이 준비된다. 그 뒤 every 스텝마다 재사용이 한 스텝 더 준다(2면 33% 빨리 돌아온다)
         star: { name: '큰 별', weight: 2, dur: 150 },
-        skates: { name: '빠른 스케이트', weight: 2, radius: 7, dur: 600, speedPermille: 1200 },
-        snowman: { name: '눈사람 친구', weight: 2, hp: 600, dur: 1200, size: 1.2, lure: 6 },   // lure: 적이 이 거리 안에서 이쪽을 먼저 친다
-        letter: { name: '썰매 편지', weight: 2, early: 600 },
-        blizzard: { name: '눈보라 병', weight: 2, radius: 6, slow: 40, dur: 150, throwRange: 6, aim: 30, hold: 1350 },   // 집은 병사가 hold 스텝까지 들고 다니다 throwRange 칸 안에 적이 보이면 aim 스텝 겨누고 던진다
+        skates: { name: '빠른 스케이트', weight: 2, radius: 0, dur: 600, speedPermille: 1200, every: 5 },   // every 스텝마다 기본 공격의 쉬는 시간도 한 스텝 더 준다
+        snowman: { name: '눈사람 친구', weight: 2, hp: 2000, dur: 3600, size: 1.2, lure: 8, join: 14, ahead: 1.5 },   // lure: 적이 이 거리 안에서 이쪽을 먼저 친다. join: 집을 때 보이는 적과 이만큼 가까운 내 병사가 있으면 그 병사의 ahead 칸 앞에 선다
+        letter: { name: '썰매 편지', weight: 2, early: 750 },
+        blizzard: { name: '눈보라 병', weight: 2, radius: 6, slow: 60, dur: 210, stun: 45, damage: 60, throwRange: 6, aim: 30, hold: 1350 },   // 집은 병사가 hold 스텝까지 들고 다니다 throwRange 칸 안에 적이 보이면 aim 스텝 겨누고 던진다
         dud: { name: '물음표 상자', weight: 1, stun: 45 }
       }
     },

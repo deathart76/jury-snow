@@ -1,7 +1,7 @@
 // 맵 고르기의 자료: 이름, 한 줄 말, 작은 그림. 준비 화면(battle-ui.js)과 대기실(lobby.js)이 함께 쓴다. 맵은 core/maps.js 의 것이다.
 window.SnowMapPick = (function () {
   'use strict';
-  const MAPS = window.SnowMaps.MAPS, ALL = MAPS.concat(window.SnowMaps.MANY), ANY = 'any', ITEMS = false; // ITEMS: 하늘 선물(맵 아이템)의 기본값. 컴퓨터와 하기와 새 방이 함께 쓴다. 켜려면 여기만 true 로
+  const MAPS = window.SnowMaps.MAPS, ALL = MAPS.concat(window.SnowMaps.MANY), ANY = 'any', ITEMS = true; // ITEMS: 하늘 선물(맵 아이템)의 기본값. 컴퓨터와 하기와 새 방이 함께 쓴다. 켜려면 여기만 true 로
   const SAY = { any: '판마다 다른 맵이 나와요', open: '바위가 없어요. 어디로든 돌아갈 수 있어요', pass: '가운데 고개에서 부딪쳐요. 양 끝에 샛길이 있어요', forks: '얼음 벽이 앞을 막아요. 위와 아래로 길이 갈려요', stones: '바위가 흩어져 있어요. 바위 뒤에 서면 눈덩이가 안 와요', bend: '긴 통나무 벽을 돌아 S자로 만나요',
     rooms: '벽이 네 마당을 나눠요. 가운데로 나가야 만나요', mill: '가운데 광장과 바깥 샛길이 있어요. 이웃까지 모두 같은 거리예요', castle: '가운데 얼음 성에 문이 넷 있어요', trio: '세 사람 사이마다 벽이 있어요. 가운데에서 부딪쳐요', fork3: '집 앞을 얼음 벽이 막아요. 왼쪽이나 오른쪽으로 돌아가요' };
   const LOOK = { pass: '#66789f', forks: '#5fb4e0', stones: '#66789f', bend: '#9a6a45', rooms: '#66789f', mill: '#9a6a45', castle: '#5fb4e0', trio: '#66789f', fork3: '#5fb4e0' };

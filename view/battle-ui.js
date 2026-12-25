@@ -256,6 +256,8 @@
   }
   // 내 영웅이 오면 작은 지도 위에 큰 초상이 잠깐 나오고 그 카드가 반짝인다
   let heraldT = 0; const calm = () => { clearTimeout(heraldT); $('herald').hidden = true; for (const o of cards) o.c.classList.remove('king'); };
+  // 선물을 받은 병종의 카드가 한 번 빛난다. slots: 받은 칸들
+  U.glow = (slots) => { for (const o of cards) if (slots.has(o.slot)) { o.c.classList.remove('gift'); void o.c.offsetWidth; o.c.classList.add('gift'); setTimeout(() => o.c.classList.remove('gift'), 900); } };
   U.herald = (id, slot, word) => { calm(); const e = $('herald'); e.innerHTML = `${face(id)}<b>${name(id)}<br>${word}</b>`; e.hidden = false; for (const o of cards) if (o.slot === slot) o.c.classList.add('king'); heraldT = setTimeout(calm, 1700); };
   const txt = (e, s) => { s = String(s); if (e.textContent !== s) e.textContent = s; }; // 달라질 때만 고친다
   // 아래 판 밑에서 싸우면 판의 바탕을 옅게 한다. 화면을 옮기지 않고도 병사가 비친다. 마우스를 올리면 바로 짙어진다(battle.html 의 .thin)

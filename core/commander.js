@@ -59,7 +59,7 @@
       this.rand = B.mulberry32(opts && opts.seed !== undefined ? opts.seed : 101 + player);
       this.heroAim = (opts && opts.heroAim) || 'avoid';   // 상대 영웅: 'avoid' 병사부터, 약해지면 마무리 | 'only' 영웅부터(비교 시험용)
       this.heroBack = {}; this.heroSeen = false; this.weakAt = -999; this.dreadAt = -999;
-      this.memory = []; this.seenT = -1;
+      this.memory = []; this.seenT = -1; this.errand = null;
       this.every = level === 'full' || level === 'kite' ? 3 : 6;
       this.busy = {}; this.fleeing = {};
       this.goal = null; this.started = false; this.contact = 0; this.pushT = -999; this.sweep = 0; this.sweepT = 0; this.huntFrom = -1;
@@ -182,21 +182,25 @@
       }
     }
 
-    // 맵 아이템: 다섯 넘게 모인 무리가 12초 안에 닿고 적이 더 가깝지 않으면 한가한 한 명만 보낸다. 싸우는 중이면 안 보낸다
+    // 맵 아이템: 다섯 넘게 모인 무리가 12초 안에 닿고 적이 더 가깝지 않으면 한가한 한 명만 보낸다. 싸우는 중이면 안 보낸다.
+    // 나선 병사는 끝까지 간다. 적이 선물에 먼저 닿겠거나 곁(5칸)에 오면 그 선물은 포기한다
     fetch(v, foes, army) {
-      const it = v.items[0], self = this, late = Math.max(0, it.landAt - v.now) / 30;
-      const near = foes.length ? nearest(it, foes) : null;
-      const calm = army.filter(function (u) { return !u.hero && !u.siege && u.stun <= 0 && !u.job && u.target < 0 && u.act === '' && dist(u, it) / u.def.body.speed <= 12 && dist(u, it) / u.def.body.speed >= late - 3; });
-      if (!calm.length) return;
-      calm.sort(function (a, b) { return dist(a, it) - dist(b, it) || a.id - b.id; });
-      const head = calm[0], d = dist(head, it);
-      if (near && (dist(near, it) < d || dist(near, head) < 9)) return;
-      if (army.filter(function (u) { return dist(u, head) < 8; }).length <= 5) return;
-      for (const u of calm.slice(0, 1)) {
-        if (!self.free(v, u)) continue;
-        if (dist(u, it) - u.r > 0.6) self.say('move', [u], { x: it.x, y: it.y });
-        self.hold(v, u, 24);
+      const it = v.items[0], late = Math.max(0, it.landAt - v.now) / 30, near = foes.length ? nearest(it, foes) : null;
+      const beaten = function (u) { return near && dist(near, it) < dist(u, it); };
+      if (!this.errand || this.errand.item !== it.id) {
+        const calm = army.filter(function (u) { const t = dist(u, it) / u.def.body.speed; return !u.hero && !u.siege && u.stun <= 0 && !u.job && u.target < 0 && u.act === '' && t <= 12 && t >= late - 3; });
+        if (!calm.length) return;
+        calm.sort(function (a, b) { return dist(a, it) - dist(b, it) || a.id - b.id; });
+        const head = calm[0];
+        if (beaten(head) || foes.length && dist(nearest(head, foes), head) < 9) return;
+        if (army.filter(function (u) { return dist(u, head) < 8; }).length <= 5) return;
+        this.errand = { item: it.id, id: head.id };
       }
+      const id = this.errand.id, u = army.find(function (o) { return o.id === id; });
+      if (!u) return;
+      if (beaten(u) || foes.length && dist(nearest(u, foes), u) < 5) { this.errand.id = -1; return; }
+      if (dist(u, it) - u.r > 0.6) this.say('move', [u], { x: it.x, y: it.y });
+      this.hold(v, u, 24);
     }
 
     // ── 치고 빠지기 ──

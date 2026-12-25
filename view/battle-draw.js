@@ -102,6 +102,8 @@
   V.spots = []; V.note = (x, y, calm = false) => { const q = V.spots.find((o) => Math.hypot(o.x - x, o.y - y) < 8 && wall - o.t < 10); if (q) { q.t = wall; q.calm = q.calm && calm; return; } V.spots.push({ x, y, t: wall, calm }); if (V.spots.length > 6) V.spots.shift(); };
   const song = (id) => { const q = id === 'chargeDrum' || id === 'holdDrum' ? G.Input.deaf(id) : null; return q && (q.on ? `이미 가락을 듣고 있어요 (${q.sec}초 뒤)` : `방금 가락을 들었어요 (${q.sec}초 뒤)`); };
   const NONE = { dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => NONE[id] || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요' };
+  // 스파이의 은신이 풀렸을 때 할 말. 맞았거나 던졌거나 코앞(5칸)에 적이 보이면 들킨 것이고, 묻고 빠져나왔으면 돌아온 것이다. 둘 다 아니면 말하지 않는다
+  const back = (u, s) => (b.now - u.lastHurt < 3 || u.act || b.live.some((o) => o.team !== u.team && !o.guide && shown(o) && Math.hypot(o.x - u.x, o.y - u.y) < 5) ? '모습이 드러났다' : s.did ? '돌아왔다' : '');
   function event(e) {
     if (e.k === 'no') { if (e.player === V.player && NO[e.why]) { G.UI.toast(NO[e.why](e.skill)); G.sound('no'); } return; } // 엔진이 받지 않은 스킬의 까닭
     const u = e.id !== undefined && e.k !== 'heap' && e.k !== 'wall' && e.k !== 'wallHit' && e.k !== 'plant' && e.k !== 'tick' && e.k !== 'defuse' && e.k !== 'pit' && e.k !== 'rollEnd' ? b.units[e.id] : null, s = u ? V.units.get(u.id) : null, see = u ? shown(u) || (s.seen && e.k === 'die') : false, x = u ? u.x : e.x, y = u ? u.y : e.y, vol = loud(x || 0, y || 0);
@@ -144,12 +146,12 @@
       case 'ram': if (see) { V.puff(x, y, 0.5, 12, 1.1, 0.24, '#ffffff', 0.55); tell(u, '쾅!', '#fff3c4', 20, 0.7); } return;
       case 'ramStop': if (see) tell(u, '막혔다!', '#ffd0c4', 14, 0.9); return;
       case 'covered': if (see) { V.puff(x, y, 0.8, 8, 0.5, 0.16); } return;
-      case 'plant': G.sound('alarm', 0.6); V.pings.push({ x, y, t: wall }); return;
+      case 'plant': { const q = b.balls.find((o) => o.id === e.id), d = q && V.units.get(q.src); if (d) d.did = true; } G.sound('alarm', 0.6); V.pings.push({ x, y, t: wall }); return;
       case 'defuse': { const d = b.units[e.by]; if (d.team === me || shown(d)) tell(d, '째깍 해체!', '#c9ffe9', 15, 1.2); return; }
       case 'wall': if (seenAt(x, y) || G.noFog) { V.puff(x, y, 0.4, 10, 1.4, 0.2); G.sound('thump', vol); } return;
       case 'wallHit': { const w = V.walls.get(e.id); if (w && seenAt(w.x, w.y)) { V.puff(w.x + (Math.random() - 0.5) * 2 * w.ux, w.y + (Math.random() - 0.5) * 2 * w.uy, 0.6, 3, 0.4, 0.09); G.sound('hit', loud(w.x, w.y) * 0.6); } return; }
       case 'sprinkle': G.Song.event(e); return;
-      case 'stealth': if (see) { V.puff(x, y, 0.5, 8, 0.6, 0.14); if (u.owner === V.player) tell(u, e.on ? '숨었다' : '모습이 드러났다', '#dff2ff', 13, 1.1); } return;
+      case 'stealth': if (see) { V.puff(x, y, 0.5, 8, 0.6, 0.14); if (u.owner === V.player) { const w = e.on ? '숨었다' : back(u, s); if (w) tell(u, w, '#dff2ff', 13, 1.1); } if (e.on) s.did = false; } return;
       case 'flare': { const f = b.flares.find((q) => q.team === me && q.x === e.x && q.y === e.y); if (f) { const g = b.units[b.players[V.player].guide]; V.flare = { x: f.x, y: f.y, r: f.r, t: wall, till: f.until, from: { x: g.x, y: g.y }, at: wall }; } return; }
       case 'storm': if (!b.over && !G.watching && u.owner === V.player && now - (V.stormSaid || -9) > 9) { V.stormSaid = now; G.UI.toast('눈폭풍에 휩쓸리고 있어요! 원 안으로'); G.sound('alarm'); } return;
     }
@@ -236,7 +238,7 @@
       // 썰매가 지쳤거나 겨누는 중이라는 표시
       if (u.act === 'windup' && u.atk.aimLine && u.actTarget >= 0) { const q = V.units.get(u.actTarget), g = { x: q.rx ?? q.x, y: q.ry ?? q.y }, d = Math.hypot(g.x - x, g.y - y); if (d > 0.1) crowd.fx('rope', (x + g.x) / 2, 0.6, (y + g.y) / 2, [d, 0.05, 0.05], u.team === me ? '#aeeaff' : '#ff9a86', [0, Math.atan2(-(g.y - y), g.x - x) * 180 / PI, 0]); }
       if (u.hero && G.Song.sag(u) > 0.4) dreads.push([u, x, y]);
-      s.bar += (u.hp - s.bar) * (1 - Math.exp(-real * 5)); const huff = own && u.tired > 0 && !huffs.has(u.slot); if (huff) huffs.add(u.slot); const low = G.Items.warm(u) > 0 ? u.maxHp : u.maxHp * (LOOK.hurt - (u.hero ? 0 : 0.25 * busy(x, y))); if (u.hp < low || G.hover === u.id || huff || (own && hidden)) bars.push([u, s, x, y, on, huff, low]); // 막대는 꽤 다친 유닛만, 헉헉은 부대마다 하나만
+      s.bar += (u.hp - s.bar) * (1 - Math.exp(-real * 5)); const huff = own && u.tired > 0 && !huffs.has(u.slot); if (huff) huffs.add(u.slot); const low = G.Items.warm(u) > 0.5 ? u.maxHp : u.maxHp * (LOOK.hurt - (u.hero ? 0 : 0.25 * busy(x, y))); if (u.hp < low || G.hover === u.id || huff || (own && hidden)) bars.push([u, s, x, y, on, huff, low]); // 막대는 꽤 다친 유닛만, 헉헉은 부대마다 하나만
       if (u.guide && own && u.job) { V.flare = { x: u.job.x, y: u.job.y, r: u.skill.p.radius, t: wall, till: b.now + 27 }; }
     }
     for (const [x, y, r] of heads) chosen.lay(x, y, r + 0.12, '#8dffc4', 0.9, 0.0145); for (const [x, y, r] of heads) chosen.lay(x, y, r + 0.36, '#2f6cf5', 0.75, 0.0135); for (const [x, y, r] of rest) chosen.lay(x, y, r + 0.16, '#8dffc4', 0.85, 0.012); // 앞에 선 병종은 녹색 둘레에 파란 겹이 하나 더 있다. 색이 아니라 겹으로 가른다. 명령 칸의 얼굴에도 같은 겹이 있다. 먼저 깐 것이 남으므로(겹친 곳을 두 번 칠하지 않는다) 앞 병종부터 깐다

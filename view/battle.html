@@ -6,7 +6,7 @@
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v22.1">
+<link rel="stylesheet" href="lobby.css?v=v23">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -164,7 +164,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 .skill .tick{display:none;position:absolute;right:3px;bottom:3px;width:17px;height:17px;fill:#fff;stroke:#1d2a4d;stroke-width:2.6;stroke-linecap:round;z-index:1}#cmds.quick .skill:not(.none) .tick{display:block}#cmds.quick .skill .rdy{right:19px;left:18px}#cmds.quick .skill.cooling .rdy{font-size:14px}.tick path{transform-origin:12px 12px;animation:tick 1.6s linear infinite}.skill.cooling .tick path{animation-duration:.45s}@keyframes tick{to{transform:rotate(360deg)}}
 #boons div.new{animation:hurry .4s ease-in-out 2}#boons span{font-size:13px}
 #giftAt{left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(circle,#fff 17.5px,transparent 18.5px),conic-gradient(#cfc3e6 var(--p,0%),#7a35d8 0);box-shadow:0 0 0 1.5px #fff,0 2px 8px rgba(16,24,52,.4);display:grid;place-items:center}#giftPeg{left:0;top:0;width:0;height:0;visibility:hidden}.giftFly{left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:5}.giftFly svg{width:44px;height:44px;filter:drop-shadow(0 2px 3px rgba(16,24,52,.5))}#cmds .skill.hurry{animation:slotHop .3s ease-in-out 2}@keyframes slotHop{50%{transform:scale(1.12)}}#giftAt svg{width:30px;height:30px}#giftAt i{position:absolute;inset:0;transform:rotate(var(--a))}#giftAt i:before{content:"";position:absolute;left:46px;top:12px;border:10px solid transparent;border-left:13px solid #7a35d8;border-right:0}#giftAt.falling span,#giftAt span.hop{animation:giftHop .55s ease-in-out infinite}#giftAt span{display:grid}@keyframes giftHop{50%{transform:translateY(-6px) scale(1.12)}}
-#wave.hurry{animation:hurry .45s ease-in-out 4}@keyframes hurry{50%{background:#ffd65a;transform:scale(1.09)}}
+#hud .card.gift::before{content:"";position:absolute;inset:0;border-radius:10px;z-index:3;pointer-events:none;animation:gift .85s ease-out both}@keyframes gift{0%{background:var(--gift);opacity:.75}100%{background:var(--gift);opacity:0}}#squads.charged .lights{z-index:4}#squads.charged .squad:not(.scout) .lights i{animation:dotUp .5s ease-out}@keyframes dotUp{0%{transform:scale(.3)}45%{transform:scale(1.6);background:#ffc23c}}#cmds.charged .cool{transition:height .3s ease-out}#cmds.charged .skill:not(.none){animation:fillUp .55s ease-out}@keyframes fillUp{40%{transform:scale(1.12);box-shadow:0 0 0 4px #ffc23c}}#wave.hurry{animation:hurry .45s ease-in-out 4}@keyframes hurry{50%{background:#ffd65a;transform:scale(1.09)}}
 .cmd[data-k=retreat].on{background:#0b7a53;color:#fff;box-shadow:inset 0 0 0 3px #8dffc4}
 #cmds .skill.next{outline:3px dashed #1672d6;outline-offset:-3px}#cmds .skill.next .rdy{font-size:13px}#cmds .skill.far{opacity:.62}.kit small em{font-style:normal;color:#0c4a34;font-size:15px;font-weight:800}#result .kit small{font-size:14px}#result #sides .flags small{font-size:15.5px!important;font-weight:800;color:var(--ink)}#toast button{min-height:0;margin:0 -12px 0 6px;background:#fff;color:var(--ink);border-radius:99px;padding:2px 12px;font-size:14px;font-weight:800}#front.come{background:var(--go);border-radius:9px;padding:0 8px}#front.come .key{background:#fff}.kit small em i,.flags i{font-style:normal;color:var(--dim)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.cmd.breathe{box-shadow:inset 0 0 0 4px #1672d6}}
@@ -193,44 +193,44 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v22.1"></script>
-<script src="../vendor/three.min.js?v=v22.1"></script>
-<script src="../core/units.js?v=v22.1"></script>
-<script src="../core/battle.js?v=v22.1"></script>
-<script src="../core/commander.js?v=v22.1"></script>
-<script src="../core/rivals.js?v=v22.1"></script>
-<script src="../core/maps.js?v=v22.1"></script>
-<script src="../net/config.js?v=v22.1"></script>
-<script src="../net/room.js?v=v22.1"></script>
-<script src="../net/transport.js?v=v22.1"></script>
-<script src="../net/match.js?v=v22.1"></script>
-<script src="../net/session.js?v=v22.1"></script>
-<script src="maps-pick.js?v=v22.1"></script>
-<script src="armies.js?v=v22.1"></script>
-<script src="models.js?v=v22.1"></script>
-<script src="looks.js?v=v22.1"></script>
-<script src="battle-info.js?v=v22.1"></script>
-<script src="battle-runes.js?v=v22.1"></script>
-<script src="battle-faction.js?v=v22.1"></script>
-<script src="battle-box.js?v=v22.1"></script>
-<script src="battle-sound.js?v=v22.1"></script>
-<script src="battle-world.js?v=v22.1"></script>
-<script src="battle-rocks.js?v=v22.1"></script>
-<script src="battle-deeds.js?v=v22.1"></script>
-<script src="battle-sneak.js?v=v22.1"></script>
-<script src="battle-draw.js?v=v22.1"></script>
-<script src="battle-song.js?v=v22.1"></script>
-<script src="battle-moves.js?v=v22.1"></script>
-<script src="battle-runefx.js?v=v22.1"></script>
-<script src="battle-items.js?v=v22.1"></script>
-<script src="battle-ease.js?v=v22.1"></script>
-<script src="battle-input.js?v=v22.1"></script>
-<script src="battle-path.js?v=v22.1"></script>
-<script src="battle-ui.js?v=v22.1"></script>
-<script src="battle-tip.js?v=v22.1"></script>
-<script src="battle-friends.js?v=v22.1"></script>
-<script src="battle-main.js?v=v22.1"></script>
-<script src="lobby.js?v=v22.1"></script>
-<script src="lobby-battle.js?v=v22.1"></script>
-<script src="fresh.js?v=v22.1"></script>
+<script src="../net/version.js?v=v23"></script>
+<script src="../vendor/three.min.js?v=v23"></script>
+<script src="../core/units.js?v=v23"></script>
+<script src="../core/battle.js?v=v23"></script>
+<script src="../core/commander.js?v=v23"></script>
+<script src="../core/rivals.js?v=v23"></script>
+<script src="../core/maps.js?v=v23"></script>
+<script src="../net/config.js?v=v23"></script>
+<script src="../net/room.js?v=v23"></script>
+<script src="../net/transport.js?v=v23"></script>
+<script src="../net/match.js?v=v23"></script>
+<script src="../net/session.js?v=v23"></script>
+<script src="maps-pick.js?v=v23"></script>
+<script src="armies.js?v=v23"></script>
+<script src="models.js?v=v23"></script>
+<script src="looks.js?v=v23"></script>
+<script src="battle-info.js?v=v23"></script>
+<script src="battle-runes.js?v=v23"></script>
+<script src="battle-faction.js?v=v23"></script>
+<script src="battle-box.js?v=v23"></script>
+<script src="battle-sound.js?v=v23"></script>
+<script src="battle-world.js?v=v23"></script>
+<script src="battle-rocks.js?v=v23"></script>
+<script src="battle-deeds.js?v=v23"></script>
+<script src="battle-sneak.js?v=v23"></script>
+<script src="battle-draw.js?v=v23"></script>
+<script src="battle-song.js?v=v23"></script>
+<script src="battle-moves.js?v=v23"></script>
+<script src="battle-runefx.js?v=v23"></script>
+<script src="battle-items.js?v=v23"></script>
+<script src="battle-ease.js?v=v23"></script>
+<script src="battle-input.js?v=v23"></script>
+<script src="battle-path.js?v=v23"></script>
+<script src="battle-ui.js?v=v23"></script>
+<script src="battle-tip.js?v=v23"></script>
+<script src="battle-friends.js?v=v23"></script>
+<script src="battle-main.js?v=v23"></script>
+<script src="lobby.js?v=v23"></script>
+<script src="lobby-battle.js?v=v23"></script>
+<script src="fresh.js?v=v23"></script>
 </body></html>
