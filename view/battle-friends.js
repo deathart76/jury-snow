@@ -61,7 +61,7 @@
   function watch() { const e = box(); if (e) eye.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); mind(); }
   // 새로고침 없이 연다. 고르던 부대가 그대로 남는다
   function show() {
-    if (open()) return; address(true); const s = document.createElement('script'); s.src = 'lobby-battle.js'; s.onload = () => { s.remove(); watch(); }; document.body.append(s);
+    if (open()) return; address(true); const s = document.createElement('script'); s.src = 'lobby-battle.js?v=' + (window.SnowVersion || { name: '' }).name; s.onload = () => { s.remove(); watch(); }; document.body.append(s);
   }
   function close() { const e = box(); eye.disconnect(); if (e) e.remove(); G.lobby = null; $('setup').inert = false; address(false); G.UI.setup(); }
 

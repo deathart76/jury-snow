@@ -51,3 +51,4 @@ body{margin:0}
 /* 창이 좁아 넘칠 때는 단추 줄 위를 흐리게 해 아래에 더 있다는 것을 알린다 */
 #lobby .foot{margin-top:14px}#lobby .foot::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:26px;pointer-events:none;background:linear-gradient(transparent,var(--paper))}
 @media (max-width:900px){#lobby .two{grid-template-columns:minmax(0,1fr);gap:16px}}@media (max-width:560px){#lobby .two .picks{grid-template-columns:1fr}}
+#lobby .clash{display:flex;align-items:center;gap:12px;background:#ffe9cf;border-radius:14px;padding:12px 16px;margin:0 0 14px;word-break:keep-all}#lobby .clash div{flex:1}#lobby .clash b,#lobby .clash span{display:block}

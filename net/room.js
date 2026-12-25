@@ -5,6 +5,11 @@
   // 코드의 첫 글자가 기기 종류다. 그래서 PC 방과 휴대폰 방의 코드는 겹치지 않는다
   const KIND = { pc: 'P', phone: 'M' };
 
+  // 판본을 모르던 때(v22)의 battle.html 이 남아 있는데 이 파일만 새로 온 경우다. 한 번만 새로 연다
+  if (!window.SnowVersion && /^http/.test(location.protocol) && /battle\.html$/.test(location.pathname)) {
+    try { if (!sessionStorage.getItem('jury-snow-old')) { sessionStorage.setItem('jury-snow-old', '1'); location.reload(); } } catch (e) { /* 적어 둘 수 없으면 다시 열지 않는다. 방에 들어갈 때 막힌다 */ }
+  }
+
   // 휴대폰과 태블릿은 phone, 터치가 되는 노트북은 pc(brief.md "방도 따로"). 주소가 아니라 기기 자체를 본다
   function device() {
     const ua = navigator.userAgent, pad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // 아이패드는 Mac 이라고 말한다
@@ -100,8 +105,14 @@
       window.SnowBattle.create({ players: [{ slots: [{ unit: 'thrower', count: 1 }] }], events: false }).constructor;
     let h = 2166136261;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return VERSION + '-' + (h >>> 0).toString(36);
+    return (window.SnowVersion ? window.SnowVersion.name + '/' : '') + VERSION + '-' + (h >>> 0).toString(36);
+  }
+  // 상대의 build 와 견줘 누가 옛 판인가: 'me' 나, 'them' 상대, 'both' 이름은 같은데 속이 다르다(둘 다 새로 열어야 한다). 이름이 없으면 도장이 없던 때의 판이다
+  function older(theirs) {
+    const num = function (b) { const m = /^v([\d.]+)\//.exec(String(b || '')); return m ? m[1].split('.').map(Number) : [0]; }, a = num(build()), b = num(theirs);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0) ? 'me' : 'them';
+    return 'both';
   }
 
-  Object.assign(N, { MAX: MAX, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build });
+  Object.assign(N, { MAX: MAX, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
 })(window.SnowNet = window.SnowNet || {});

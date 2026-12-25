@@ -70,7 +70,7 @@
     if (window.Peer) return Promise.resolve();
     return new Promise(function (ok, no) {
       const s = document.createElement('script');
-      s.src = new URL('vendor/peerjs.min.js', HERE).href;
+      s.src = new URL('vendor/peerjs.min.js' + new URL(HERE).search, HERE).href;
       s.onload = ok; s.onerror = function () { no(fault('network', '통신 파일을 읽지 못했어요. 새로고침해 주세요.')); };
       document.head.append(s);
     });

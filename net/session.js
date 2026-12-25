@@ -1,6 +1,7 @@
 // 방 하나. 들어오고 나가고, 준비하고, 시작하고, 방장이 나가면 이어받는다. 방 정보는 방장이 정하고 모두에게 나눠 준다.
-//   const s = await SnowNet.open({ node, name, device, code(들어갈 때만), hooks, speed, rules, items(새 방의 하늘 선물 켬/끔) })
+//   const s = await SnowNet.open({ node, name, device, code(들어갈 때만), want(새 방에 쓰고 싶은 코드. 이미 있으면 kind 'taken' 오류), hooks, speed, rules, items(새 방의 하늘 선물 켬/끔) })
 //   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
+//          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
 //          army() → 내 부대. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
 //   s.setReady(참) · s.set({ size, map, level, pair, items })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
 // 방 정보: { code, device, size, map, level, pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team }], build }
@@ -35,6 +36,7 @@
     // ── 열기와 들어가기 ──
     async create() {
       let code = '';
+      if (this.o.want) { await this.node.claim(this.o.want); code = this.o.want; }
       for (let i = 0; i < 8 && !code; i++) {
         const c = N.newCode(this.o.device);
         try { await this.node.claim(c); code = c; } catch (e) { if (e.kind !== 'taken') throw e; }
@@ -48,11 +50,12 @@
       const link = await this.node.dial(this.o.code);
       await new Promise((ok, no) => {
         const t = setTimeout(() => { link.close(); no(new Error('방장이 답하지 않아요. 잠시 뒤 다시 해 주세요.')); }, 10000);
-        const fail = (msg, kind) => { clearTimeout(t); const e = new Error(msg); e.kind = kind; no(e); };
+        const fail = (msg, kind, build) => { clearTimeout(t); const e = new Error(msg); e.kind = kind; e.build = build; no(e); };
         link.onClose = () => fail('방장과 연결이 끊겼어요. 다시 해 주세요.');
         link.onData = (m) => {
-          if (m.k === 'no') { link.close(); return fail(m.msg, m.kind); }
+          if (m.k === 'no') { link.close(); return fail(m.msg, m.kind, m.build); }
           if (m.k !== 'in') return;
+          if (!m.room || m.room.build !== this.build) { link.send({ k: 'bye' }); link.close(); return fail('방장과 게임 판본이 달라요.', 'build', m.room && m.room.build); }
           clearTimeout(t); this.follow(link); this.room = N.readSides(m.room); this.hooks.room(this.room); ok();
         };
         link.send({ k: 'hi', id: this.id, name: this.o.name, device: this.o.device, build: this.build, addr: this.node.addr });
@@ -74,6 +77,7 @@
         if (m.k === 'again') { if (this.welcomeBack(link, m)) id = m.id; return; }
         if (m.k !== 'hi') return;
         const no = this.refusal(m);
+        if (no && no.kind === 'build' && this.hooks.stale) this.hooks.stale({ name: N.cleanName(m.name) || '친구', who: N.older(m.build) });
         if (no) { link.send(Object.assign({ k: 'no' }, no)); setTimeout(() => link.close(), 500); return; }
         id = m.id;
         this.links.set(id, { link: link, seen: performance.now() });
@@ -87,7 +91,7 @@
       const R = this.room;
       if (!this.host || !R) return { kind: 'missing', msg: '여기는 방장이 아니에요. 코드를 다시 확인해 주세요.' };
       if (m.device !== R.device) return { kind: 'device', msg: N.refuse(R.device) };
-      if (m.build !== this.build) return { kind: 'build', msg: '게임이 새로 바뀌었어요. 방장과 함께 새로고침한 뒤 다시 들어와 주세요.' };
+      if (m.build !== this.build) return { kind: 'build', build: this.build, msg: '친구와 게임 판본이 달라요. ' + (N.older(m.build) === 'them' ? '새로고침한 뒤 다시 들어와 주세요. 1분 뒤에도 같으면 Shift 를 누른 채 새로고침해 주세요.' : '방장과 함께 새로고침한 뒤 다시 들어와 주세요.') };   // 도장이 없던 옛 판은 이 글을 그대로 띄운다
       if (R.phase !== 'lobby' || this.asking) return { kind: 'busy', msg: '지금 싸우는 중이에요. 이 판이 끝나면 들어올 수 있어요.' };
       if (R.seats.length >= N.MAX) return { kind: 'full', msg: '방이 꽉 찼어요. 한 방에 ' + N.MAX + '명까지예요.' };
       if (typeof m.id !== 'string' || !m.id || R.seats.some((s) => s.id === m.id)) return { kind: 'twice', msg: '이미 들어와 있어요.' };
