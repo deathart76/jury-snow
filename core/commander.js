@@ -427,6 +427,8 @@
 
     // ── 스킬 ──
     skills(v, foes, army) {
+      // 눈 뭉쳐 붙이기: 다친 영웅이 한숨 돌린 틈에
+      for (const u of army) if (u.hero && u.hp < u.maxHp * 0.75 && !u.job && u.stun <= 0 && u.act === '' && v.now - u.lastHurt > 45 && !foes.some(function (e) { return gap(u, e) < 7; }) && u.skills.some(function (k, i) { return k.id === 'patchUp' && u.cds[i] <= 0; })) this.say('skill', [u], { skill: 'patchUp' });
       if (!foes.length) return;
       const by = {};
       for (const u of army) if (u.skills.length && !u.job && u.stun <= 0 && u.fuse < 0 && !(u.act === 'windup' && u.actKind === 'skill') && this.free(v, u)) for (let i = 0; i < u.skills.length; i++) if (u.cds[i] <= 0) (by[u.skills[i].id] = by[u.skills[i].id] || []).push(u);
@@ -510,6 +512,16 @@
         if (e.length >= 3) { const t = mid(e), u = nearest(t, by.throwTrap), d = dist(u, t) || 1, k = Math.min(5, d * 0.6) / d; cast('throwTrap', [u], { x: u.x + (t.x - u.x) * k, y: u.y + (t.y - u.y) * k }); }
       }
       // 적에게 붙들린 비싼 아군을 끌어온다
+      if (by.lineFence) {
+        const e = foes.filter(function (o) { return (CLOSE[o.kind] || o.kind === 'ram') && by.lineFence.some(function (u) { const d = gap(u, o); return d > 3 && d < 8; }); });
+        if (e.length >= 2) { const t = mid(e); cast('lineFence', [nearest(t, by.lineFence)], { x: t.x, y: t.y }); }
+      }
+      if (by.scatter) {
+        const guns = by.scatter.filter(function (u) { return u.siege.st === 'set'; }), p = guns.length ? this.crowdAt(foes, army, 4.5, guns, 28) : null;
+        if (p && p.value >= 150) cast('scatter', guns.filter(function (u) { const d = dist(u, p); return d > 10.5 && d < 28; }).slice(0, 1), { x: p.x, y: p.y });
+      }
+      // 물고 끌기: 뒷줄이나 비싼 적을 문 늑대가 우리 쪽으로 빼낸다
+      if (by.drag) cast('drag', by.drag.filter(function (u) { return foes.some(function (e) { return gap(u, e) < 0.6 && e.stun <= 0 && e.immune <= 0 && (e.line > 0 || e.price >= 80); }); }).slice(0, 1));
       if (by.rescue) {
         const o = army.filter(function (a) { return a.price >= 60 && a.w <= 6 && a.hp < a.maxHp * 0.45 && foes.some(function (e) { return gap(a, e) < 1.5; }); }).sort(function (a, b) { return b.price - a.price; })[0];
         const u = o && by.rescue.find(function (r) { const d = dist(r, o); return r !== o && d > 3 && d < 8; });

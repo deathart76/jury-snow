@@ -210,6 +210,7 @@
       apart: 12, rockGap: 2, border: 3, // 앞의 자리와의 거리, 바위와의 거리, 맵 끝과의 거리
       setSpread: 1.5,                   // 맵이 정한 짝자리(field.itemSets)에서 흩어지는 거리(가로세로 따로)
       stormAhead: 240,                  // 이만큼 뒤의 눈폭풍 원 안에도 들어야 한다
+      nearMin: 8, nearMax: 20, fairArmy: 5, nearTries: 20,   // 둘이 싸울 때: 두 부대 한가운데에서 이만큼 떨어진 고리에 내리고, 두 부대에서 걷는 거리의 차는 fairArmy 칸까지. 자리가 없으면 캠프로 잰다
       fairTwo: 100, fairMany: 150,      // 캠프마다 걷는 거리의 차(‰). 둘일 때 / 셋 넷일 때
       boxDud: 500,                      // 물음표 상자가 꽝일 몫(‰)
       // weight 는 나올 몫
@@ -241,6 +242,8 @@
       earliestStep: 1350,     // 첫 무리를 부르는 때(45초)
       callCooldown: 2700,     // 한 칸을 부른 뒤 90초가 지나면 다음 칸
       arriveDelay: 90,        // 부른 뒤 3초에 캠프에 나타난다
+      dangerDist: 12, dangerCount: 5,   // 캠프에서 이 거리 안에 적이 이만큼 있으면 온 무리가 안전한 옆자리에서 한꺼번에 나온다
+      sideMin: 14, sideStep: 6, sideRings: 3,   // 옆자리를 찾는 거리: 캠프에서 sideMin 칸부터 sideStep 칸씩 sideRings 번
       joinDist: 12            // 본대가 캠프에서 이보다 먼 곳에 있거나 그리로 가는 중이면 온 무리가 뒤따라 합류한다
     },
     // 눈토끼 영웅(13.8절). 영웅만 남으면 진다
@@ -344,7 +347,7 @@
       packs: [{ name: '멀리서 퍼붓기', skills: ['packed'], runes: ['longArm'] }, { name: '범벅 만들기', skills: ['packed'], runes: ['snowCaker'] }],
       skills: [
         { id: 'packed', name: '꽉 뭉쳐 던지기', cast: 'instant', who: 'all', windup: 30, cooldown: 360, auto: true, autoWhen: 'big',
-          p: { dtype: 'impact', damage: 20, range: 7, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8 } },
+          p: { dtype: 'impact', damage: 20, range: 7, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8, autoWeight: 4 } },
         // 처음 맞은 적의 둘레 hopRadius 안의 다른 적 hops 명에게 튄다. 튄 눈덩이의 피해는 falloff(‰)
         { id: 'bounce', name: '튕기는 눈덩이', use: '맞은 적 옆의 둘에게도 튄다. 뭉친 작은 적을 상대할 때', cast: 'instant', who: 'all', windup: 20, cooldown: 330, auto: true, autoWhen: 'flock',
           p: { dtype: 'snow', damage: 15, range: 7, projSpeed: 13, hops: 2, hopRadius: 2.5, falloff: 700, backswing: 8, pile: 1, autoCount: 2 } },
@@ -480,6 +483,9 @@
         // 바로 멈추며 앞 부채꼴(양옆 60도)에 눈을 끼얹는다. 지치지 않고 몸싸움으로 넘어가며, rest 스텝 동안 새로 돌격하지 않는다
         { id: 'hardBrake', name: '급정거', use: '돌격을 멈추고 앞의 적을 늦춘다. 뒷줄 한가운데에 멈춰 싸울 때', cast: 'instant', who: 'all', windup: 0, cooldown: 450,
           p: { range: 3, side: 0.5, knock: 0.8, stun: 6, slow: 40, slowDur: 60, pile: 2, rest: 60 } },
+        // 눈삽날: dur 스텝 동안 덫과 느려짐과 멈칫(밀림 포함)이 안 걸리고, 밟은 상대 구덩이를 메운다. 무거운 몸과 눈벽에는 그대로 막힌다
+        { id: 'snowBlade', name: '눈삽날', use: '잠깐 덫과 느려짐, 멈칫을 무시하고 구덩이를 메우며 달린다. 덫이나 눈보라 너머를 칠 때', cast: 'instant', who: 'all', windup: 0, cooldown: 450, auto: true, autoWhen: 'run',
+          p: { dur: 90, autoMin: 1, autoMax: 12 } },
         { id: 'drift', name: '옆으로 미끄러지기', planned: true, use: '돌격 중에 한 번 방향을 꺾는다. 흩어진 적을 상대할 때' }
       ]
     },
@@ -609,7 +615,10 @@
           p: { range: 8, projSpeed: 12, width: 0.5, dtype: 'impact', damage: 7, stun: 15, pullSteps: 15, pullMaxWeight: 4, backswing: 10 } },
         // 줄을 던져 처음 닿은 아군을 끌어온다. 무게가 pullMaxWeight 를 넘는 아군은 못 끈다
         { id: 'rescue', name: '건져 오기', use: '줄에 처음 닿은 아군을 끌어와 구한다. 비싼 아군을 지킬 때', cast: 'dir', who: 'one', windup: 15, cooldown: 600,
-          p: { range: 8, projSpeed: 14, width: 0.6, pullSteps: 15, pullMaxWeight: 6 } }
+          p: { range: 8, projSpeed: 14, width: 0.6, pullSteps: 15, pullMaxWeight: 6 } },
+        // 낚싯줄 울타리: 고른 쪽 ahead 칸 앞에 가로로 length 칸. arm 스텝 뒤부터 넘는 적이 걸려 넘어지고 trips 명이 걸리면 끊어진다
+        { id: 'lineFence', name: '낚싯줄 울타리', use: '앞에 줄을 가로로 쳐서 넘어오는 적을 넘어뜨린다. 돌격을 끊을 때', cast: 'dir', who: 'one', windup: 15, cooldown: 540,
+          p: { ahead: 3, length: 6, arm: 15, dur: 150, trips: 5, stun: 24 } }
       ]
     },
     // ── 3차 ──
@@ -657,7 +666,9 @@
         // dur 스텝 동안 뒤 back 칸 자리의 둘레 radius 에 눈을 뿌린다
         { id: 'snowTail', name: '꼬리 눈보라', use: '달리는 뒤로 눈을 뿌려 쫓아오는 적을 늦춘다. 느린 근접을 끌고 다닐 때', cast: 'instant', who: 'all', windup: 0, cooldown: 450, auto: true, autoWhen: 'chased',
           p: { dur: 90, every: 9, back: 1.2, radius: 1.2, slow: 35, slowDur: 30, pile: 1, autoNear: 3 } },
-        { id: 'jump', name: '뛰어넘기', planned: true, use: '눈벽과 눈사람을 한 번 뛰어넘는다. 길이 막혔을 때' }
+        // 뛰어넘기: 가던 쪽으로 dist 칸. 눈벽과 몸은 넘고 바위에는 막힌다
+        { id: 'jump', name: '뛰어넘기', use: '눈벽과 눈사람을 한 번 뛰어넘는다. 길이 막혔을 때', cast: 'instant', who: 'all', windup: 0, cooldown: 360, auto: true, autoWhen: 'blocked',
+          p: { dist: 4, speed: 8, autoSlow: 500, autoSee: 1.5 } }
       ]
     },
     {
@@ -677,6 +688,9 @@
         // 체력이 hpBelow(‰) 아래면 가장 가까운 적의 반대쪽으로 뛰고 hasteDur 스텝 동안 빨라진다
         { id: 'bail', name: '꼬리 내리고 빠지기', use: '많이 다친 늑대가 뒤로 빠진다. 고쳐서 다시 싸울 때', cast: 'instant', who: 'all', windup: 0, cooldown: 600, auto: true, autoWhen: 'hurt',
           p: { dist: 4, speed: 10, hpBelow: 400, haste: 1300, hasteDur: 60, autoNear: 3 } },
+        // 물고 끌기: 곁의 적 하나를 물고 뒤로 물러난다. 무거운 몸은 조금만 끌린다. 멈칫 면역이면 안 끌린다
+        { id: 'drag', name: '물고 끌기', use: '곁의 적 하나를 물고 뒤로 끌고 나온다. 뒷줄을 우리 쪽으로 빼낼 때', cast: 'instant', who: 'one', windup: 15, cooldown: 360,
+          p: { range: 0.8, dist: 2.5, heavyDist: 1.2, heavyWeight: 4, steps: 18, dtype: 'impact', damage: 8, backswing: 0 } },
         { id: 'howl', name: '울부짖기', planned: true, use: '둘레의 적이 잠깐 이쪽만 보게 한다(자동 대상이 늑대로 쏠린다). 뒷줄을 지킬 때' }
       ]
     },
@@ -698,7 +712,10 @@
           p: { minRange: 10, dtype: 'impact', damage: 40, flight: 45, flightFar: 105, rIn: 1.5, rOut: 3.2, knock: 2, stun: 18, friendlyNum: 1, friendlyDen: 2, backswing: 58 } },
         // 떨어져서 fuse 스텝 뒤에 터진다. 째깍 눈덩이처럼 길잡이와 스파이가 defuse 스텝 동안 곁에 서면 치울 수 있다
         { id: 'tickBoulder', name: '째깍 바위', use: '떨어진 뒤 3초를 기다렸다 크게 터진다. 자리 잡은 상대를 쫓아낼 때', cast: 'point', who: 'one', range: 30, windup: 38, cooldown: 1050,
-          p: { minRange: 10, dtype: 'impact', damage: 50, flight: 45, flightFar: 105, fuse: 90, rIn: 2, rOut: 4.5, knock: 3, stun: 15, wallMult: 1, friendlyNum: 1, friendlyDen: 2, lock: 90, defuse: 30, backswing: 58 } }
+          p: { minRange: 10, dtype: 'impact', damage: 50, flight: 45, flightFar: 105, fuse: 90, rIn: 2, rOut: 4.5, knock: 3, stun: 15, wallMult: 1, friendlyNum: 1, friendlyDen: 2, lock: 90, defuse: 30, backswing: 58 } },
+        // 흩뿌리기: 고른 자리 둘레 inner 와 outer 칸에 작은 눈덩이 여덟. every 스텝마다 하나씩 떨어진다
+        { id: 'scatter', name: '흩뿌리기', use: '작은 눈덩이 여덟을 넓게 흩뿌린다. 흩어져 다가오는 작은 몸 떼를 상대할 때', cast: 'point', who: 'one', range: 30, windup: 38, cooldown: 900,
+          p: { minRange: 10, dtype: 'impact', damage: 22, flight: 45, flightFar: 105, every: 3, inner: 1.3, outer: 3.6, rIn: 0.8, rOut: 1.7, knock: 0.6, stun: 8, friendlyNum: 1, friendlyDen: 2, backswing: 58 } }
       ]
     },
     // 값 비싼 단 하나의 영웅. 수치는 brief.md "눈토끼 영웅 다시 정함"의 시작값이고, 무게·가속·시야·선딜·둘레의 작은 멈칫은 새로 정했다
@@ -726,7 +743,10 @@
           p: { dtype: 'impact', damage: 20, dist: 6, heavyDist: 3, heavyWeight: 6, steps: 15, stun: 12, backswing: 8 } },
         // 제자리에서 돌며 every 스텝마다 둘레를 친다. 도는 동안 직사 피해는 directCut(‰) 만큼 덜 받는다. 이동 명령이나 멈칫에 그친다
         { id: 'earSpin', name: '빙글빙글 귀', use: '둘레의 적을 잇따라 친다. 둘러싸였을 때', cast: 'instant', who: 'one', windup: 6, cooldown: 540,
-          p: { dur: 90, every: 15, radius: 2.5, dtype: 'impact', damage: 15, knock: 0.5, directCut: 500 } }
+          p: { dur: 90, every: 15, radius: 2.5, dtype: 'impact', damage: 15, knock: 0.5, directCut: 500 } },
+        // 눈 뭉쳐 붙이기: 웅크린 dur 스텝 동안 every 스텝마다 최대 체력의 permille(‰)씩 낫는다. 피해를 받으면 바로 끊긴다
+        { id: 'patchUp', name: '눈 뭉쳐 붙이기', use: '3초 웅크려 제 체력을 채운다. 한 대만 맞아도 끊긴다. 잠깐 빠져 숨을 돌릴 때', cast: 'instant', who: 'one', windup: 6, cooldown: 900,
+          p: { dur: 90, every: 15, permille: 34 } }
       ]
     }
 

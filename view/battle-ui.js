@@ -231,10 +231,12 @@
   let spellKey = '';
   // 이 스킬이 앞의 스킬이 끝나기를 기다리나: 받아 두었거나(then) Shift 로 줄에 세운 것
   const waits = (u, sk) => (u.then && u.then.id === sk.id) || (u.job && u.skills[u.castI] === sk && u.act === 'back' && !(u.beat > 0)) || (u.order.type === 'cast' && u.order.skill === sk.id && !u.order.begun) || u.queue.some((q) => q.type === 'cast' && q.skill === sk.id);
+  // 예비대는 캠프가 막히면 옆에서 나온다. 그때 '캠프에'라고 하면 틀린 말이 된다
+  function campward(ids) { const c = G.battle.players[V.player].camp; return ids.some((id) => { const u = G.battle.units[id]; return u.alive && Math.hypot(u.x - c.x, u.y - c.y) > 10; }) ? '캠프 옆에' : '캠프에'; }
   function spellRow(b, lead) {
     const l = I.skillsOf(lead), kinds = I.kinds(), on = lead === null ? [] : I.casters(lead), id = lead === null ? '' : lead === 'guide' ? 'scout' : b.players[V.player].slots[lead].unit, come = lead === null && V.come ? V.come.filter((id) => b.units[id].alive).length : 0, key = `${come}/${lead}/${kinds.length}/${l.map((sk) => sk.id)}`;
     const worn = typeof lead === 'number' ? G.runesTaken(D.byId[id], b.players[V.player].slots[lead].runes || []) : [];
-    if (key !== spellKey) { spellKey = key; const f = $('front'); f.classList.toggle('come', come > 0); f.firstChild.innerHTML = come ? `캠프에 ${come}명이 왔어요` : lead === null ? '고른 병사가 없어요' : `${face(id)}${lead === 'guide' ? '길잡이 펭귄' : name(id) + worn.map(G.runeIcon).join('')}`; f.lastChild.innerHTML = kinds.length > 1 ? `<span class="key">Tab</span> 다음 병종 ${kinds.indexOf(lead) + 1}/${kinds.length}` : come ? '<span class="key">고르고 보기</span>' : lead === null ? `<span class="key">${I.keyName.all}</span> 모두 고르기` : ''; }
+    if (key !== spellKey) { spellKey = key; const f = $('front'); f.classList.toggle('come', come > 0); f.firstChild.innerHTML = come ? `${campward(V.come)} ${come}명이 왔어요` : lead === null ? '고른 병사가 없어요' : `${face(id)}${lead === 'guide' ? '길잡이 펭귄' : name(id) + worn.map(G.runeIcon).join('')}`; f.lastChild.innerHTML = kinds.length > 1 ? `<span class="key">Tab</span> 다음 병종 ${kinds.indexOf(lead) + 1}/${kinds.length}` : come ? '<span class="key">고르고 보기</span>' : lead === null ? `<span class="key">${I.keyName.all}</span> 모두 고르기` : ''; }
     // 때가 맞아야 듣는 룬(첫눈, 얼음 껍질, 숨 고르기, 외톨이)은 준비된 병사가 많을수록 그림이 밝다
     if (worn.length) { const own = b.bodies.filter((u) => u.owner === V.player && u.slot === lead && G.sel.has(u.id)), st = own.map((u) => b.runeState(u)); $('front').querySelectorAll('.rune').forEach((e, k) => { e.style.opacity = 0.3 + 0.7 * st.filter((q) => q.some((r) => r.id === worn[k].id && r.on)).length / Math.max(1, st.length); }); }
     spells.forEach((o, k) => {
@@ -278,7 +280,7 @@
       if (hp < o.last - 1) { const t = performance.now(); if (t - o.hurt > 3000) o.began = t; o.hurt = t; } o.last = hp; // 3초 넘게 안 맞다가 맞기 시작할 때 테두리가 한 번 반짝인다
       o.c.classList.toggle('danger', o.slot !== 'all' && o.slot !== 'guide' && on.length > 0 && hp < max * 0.3); o.c.classList.toggle('ouch', performance.now() - o.began < 450 && o.slot !== 'all');
       if (o.slot !== 'guide' && on.length) { const tally = {}; for (const u of on) { const k = u.job ? 'job' : u.target >= 0 && u.order.type !== 'move' ? 'fight' : u.order.type; tally[k] = (tally[k] || 0) + 1; } const k = Object.keys(tally).sort((x, y) => tally[y] - tally[x])[0]; o.doNow = k === 'fight' ? '싸움' : k === 'job' ? '스킬' : DO[k] || ''; if (o.slot === 'all' && !picked) o.doNow = '전체로'; } else o.doNow = o.slot === 'guide' ? (on.length ? '길잡이' : '돌아와요') : king && king.slot === o.slot ? '오는 중' : back && hero.canReturn ? '돌아와요' : '';
-      { const camp = o.slot !== 'guide' && on.length > 0 && on.every((q) => V.waiting.has(q.id)); o.c.classList.toggle('camp', camp); if (camp) o.doNow = '캠프에 있어요'; }
+      { const camp = o.slot !== 'guide' && on.length > 0 && on.every((q) => V.waiting.has(q.id)); o.c.classList.toggle('camp', camp); if (camp) o.doNow = campward(on.map((q) => q.id)) === '캠프에' ? '캠프에 있어요' : '캠프 옆이에요'; }
       txt(o.n, o.nNow); txt(o.do, o.doNow);
       if (o.dots) for (const q of o.dots) q.e.className = on.some((u) => I.ready(u, q.sk)) ? 'on' : ''; o.s.classList.toggle('front', some > 0 && o.slot === lead);
     }

@@ -101,7 +101,7 @@
 //   전장에 병사가 없으면 다음 무리 하나가 바로 온다(그다음 무리는 거기서 90초 뒤). 영웅은 나누지 않는다. slots 에 reserve 를 직접 적으면 그 수를 남긴다(시험용)
 //   b.reserves(사람) → 앞으로 올 무리 [{ wave(몇째 무리), slot, unit, count, wait(나타날 때까지 남은 스텝) }], 가까운 차례부터. 없으면 []. 상대 것은 숨은 정보이니 화면에 내지 않는다. 관측에도 reserves 로 들어 있다(자기 것만)
 //   온 무리: 본대가 캠프에서 12칸보다 먼 곳에 있거나 그리로 가는 중이면 그곳으로 어택땅, 아니면 캠프에서 기다린다. 캠프가 눈폭풍 원 밖이면 원 안으로 간다. 이 이동은 b.log 에 남지 않는다
-//   사건 { k: 'reserve', player, n(온 수), list: [{ slot, unit, count }], slot, unit(list 의 첫 줄), ids: [온 유닛 번호], join: 합류하러 갔나 }. 아직 안 온 유닛도 b.units 에 있다(alive: false, inReserve: true)
+//   사건 { k: 'reserve', player, n(온 수), list: [{ slot, unit, count }], slot, unit(list 의 첫 줄), ids: [온 유닛 번호], join: 합류하러 갔나, at: 캠프에 적이 많아 옆에서 나왔으면 그 자리 { x, y }, 아니면 null }. 아직 안 온 유닛도 b.units 에 있다(alive: false, inReserve: true)
 // ■ 맵 아이템(rules.md 15.7절, 수치는 RULES.items): jitter(전투 시드)가 있는 판에만 나온다. rules.items 로 끄고 켠다
 //   b.items: [{ id, kind(땅에 닿기 전 null, 물음표 상자는 집을 때까지 'dud'), x, y, landAt, goneAt, take: { player, from } | null }]. 한 번에 하나. 모두에게 보인다. 관측의 items 도 같다
 //     kind: cocoa | clock | star | skates | snowman | letter | blizzard | dud. 집는 정도 = (b.now - take.from) / RULES.items.take. 적이 함께 있는 동안 from 이 한 스텝씩 밀린다
@@ -138,6 +138,14 @@
 //   버팀 가락: 돌격 가락과 같은 beat 사건이고 song 으로 가린다('chargeDrum' | 'holdDrum'). 받은 유닛은 u.drumT > 0 이고 u.drumP.cut 이 있으면 버팀 가락이다
 //   빙글빙글 귀: { k: 'spin', what: 'on'(id, x, y, r, dur, every) | 'hit'(ids) | 'end'(cut) }. 지금 도나: u.spinT, pose 의 clip 'spin'. 이동 명령이나 멈칫에 그친다
 //   발 구르기: { k: 'stomp', id, x, y, r(유닛 가운데부터), ids(맞은 적) }. 예고 동안의 원은 p.radius + u.r
+//   터진 결과: boom 과 tick 사건에 by(던지거나 묻은 유닛), foes·pals(맞은 적·우리 편의 수), foeIds·palIds(그 번호들. 길잡이는 뺀다). tick 에는 player 도 있다
+// ■ 골라 끼는 스킬 넷째 묶음(가)
+//   눈삽날 snowBlade: { k: 'blade', what: 'on'(id, dur) | 'fill'(id, pit, x, y) | 'end'(id) }. u.bladeT(남은 스텝). 그동안 덫·느려짐·멈칫·밀림이 안 걸린다
+//   뛰어넘기 jump: dash 사건의 kind 'jump', pose clip 'jump'. 눈벽과 몸은 넘고 바위에 막힌다. 뜬 동안 u.air 가 참이다
+//   물고 끌기 drag: { k: 'drag', what: 'on'(id, to, dx, dy, dist, t) | 'end'(id, to, cut) | 'miss'(id) }. u.dragTo(끄는 적 또는 -1)
+//   흩뿌리기 scatter: shells 의 kind 'scatter' 여덟(open 이라 모두에게 보인다), 터지면 boom 의 kind 'scatter'
+//   눈 뭉쳐 붙이기 patchUp: { k: 'patch', what: 'on'(id, x, y, dur) | 'tick'(id, n) | 'end'(id, n, cut) }(n 은 10배 정수). u.patchT, pose clip 'patch'. 피해를 받거나 이동 명령이면 끊긴다
+//   낚싯줄 울타리 lineFence: { k: 'fence', what: 'on'(fence, id, team, x0, y0, x1, y1, dur) | 'trip'(fence, id, x, y) | 'end'(fence, why: 'time' | 'full' | 'owner' | 'cut' 눈 파헤치기에 끊김) }. b.fences(관측에도 fences) [{ id, x0, y0, x1, y1, team, armAt, until, left }]
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
 (function (root) {
   'use strict';
@@ -149,7 +157,8 @@
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
-  const LOCK = { shell: 0, bigBall: 1, bomb: 2, wind: 3, tick: 4, boulder: 5, bigBoulder: 6, leap: 7, triple: 8, count: 9 };
+  const LOCK = { shell: 0, bigBall: 1, bomb: 2, wind: 3, tick: 4, boulder: 5, bigBoulder: 6, leap: 7, triple: 8, scatter: 9, count: 10 };
+  const SPRAY8 = [4, 12, 0, 3, 5, 8, 11, 13];   // 흩뿌리기의 여덟 방향(DIRS 의 번호). 앞의 둘은 안쪽, 여섯은 바깥쪽
   const SIZE_RANK = { S: 0, M: 1, L: 2 };
   const FOE_PRINT_DIV = 4;   // 발자국이 상대에게 보이는 시간은 4분의 1(brief.md, 사용자 확정)
   // 근접이 둘러설 때 보는 열여섯 방향(삼각함수 없이 제곱근으로 만든다)
@@ -242,7 +251,8 @@
   const SPY_STOP = 9;   // 어택땅 중인 스파이가 적에게서 이만큼(칸) 떨어져 기다린다
   const AUTO = {
     near(b, u, sk) { const t = u.target >= 0 ? b.units[u.target] : null; if (!t || !t.alive) return -1; const d = edge(u, t); return d >= sk.p.autoMin && d <= sk.p.autoMax ? t.id : -1; },
-    big(b, u, sk) { return b.autoPick(u, sk, sk.p.range, function (e) { return e.body.size === 'L' ? 1000 - edge(u, e) : 0; }); },
+    // 큰 몸이 먼저, 없으면 무게가 autoWeight 이상인 몸(꽉 뭉쳐 던지기)
+    big(b, u, sk) { return b.autoPick(u, sk, sk.p.range, function (e) { return e.body.size === 'L' ? 1000 - edge(u, e) : e.w >= (sk.p.autoWeight || 99) ? 500 - edge(u, e) : 0; }); },
     prize(b, u, sk) { return b.autoPick(u, sk, sk.range, function (e) { return e.price + (e.body.size === 'L' ? 10000 : 0); }); },
     crowd(b, u, sk) { let n = 0; for (const e of b.bodies) if (e.team !== u.team && edge(u, e) <= (sk.p.autoRange || u.atk.range) && b.visible(u.team, e)) n++; return n >= sk.p.autoCount ? u.id : -1; },
     // 곁에 다른 적이 여럿 붙어 있는 적(튕기는 눈덩이). 많이 붙은 쪽부터
@@ -291,7 +301,7 @@
     // 치울 것이 둘레에 있을 때(눈 파헤치기)
     clutter(b, u, sk) {
       const r = sk.p.radius, t = u.team;
-      return b.walls.some(function (w) { return w.team !== t && !w.doll && boxDist(w, u.x, u.y) <= r; }) || b.pits.some(function (o) { return o.team !== t && len(o.x - u.x, o.y - u.y) <= r && b.pitSeen(t, o); })
+      return b.walls.some(function (w) { return w.team !== t && !w.doll && boxDist(w, u.x, u.y) <= r; }) || b.fences.some(function (o) { return o.team !== t && len((o.x0 + o.x1) / 2 - u.x, (o.y0 + o.y1) / 2 - u.y) <= r; }) || b.pits.some(function (o) { return o.team !== t && len(o.x - u.x, o.y - u.y) <= r && b.pitSeen(t, o); })
         || b.balls.some(function (o) { return o.team !== t && len(o.x - u.x, o.y - u.y) <= r; }) ? u.id : -1;
     },
     // 달리는 뒤를 붙어서 때리는 적이 쫓아올 때(꼬리 눈보라)
@@ -315,6 +325,14 @@
     rally(b, u, sk) { return u.beat <= 0 && !b.drumming(u, sk.p.radius) && b.drumFor(u, sk.p, true) >= sk.p.autoCount ? u.id : -1; },
     // 아직 한 겹도 안 걸린 적이 여럿이거나 영웅이 있을 때(저절로는 한 겹만 지킨다)
     gloom(b, u, sk) { return u.beat <= 0 && !b.drumming(u, sk.p.radius) && b.gloomFor(u, sk.p, true) >= sk.p.autoCount ? u.id : -1; },
+    // 가던 길이 눈벽이나 몸에 막혀 제 속도를 못 낼 때(뛰어넘기)
+    blocked(b, u, sk) {
+      const p = sk.p, x = u.wdx, y = u.wdy;
+      if (!(x || y) || u.vx * u.vx + u.vy * u.vy > u.body.speed * u.body.speed * p.autoSlow * p.autoSlow / 1000000) return -1;
+      const wall = b.walls.some(function (w) { return segBox(w, u.x, u.y, u.x + x * (u.r + p.autoSee), u.y + y * (u.r + p.autoSee), 0) >= 0; });
+      if (!wall && u.bnT < b.now - 1) return -1;
+      return b.jumpRoom(u, x, y, p) ? u.id : -1;
+    },
     run(b, u, sk) {
       if (u.rp !== '' || u.tired > 0 || u.ramT >= 0 || u.target < 0) return -1;
       const t = b.units[u.target], d = t.alive ? edge(u, t) : -1;
@@ -865,6 +883,60 @@
         b.strike(u, t, p.damage, p.dtype, { stun: p.stun, pull: { dist: t.w > p.heavyWeight ? p.heavyDist : p.dist, steps: p.steps, dx: dx, dy: dy, bump: { base: 0, stun: p.stun, src: u } } }, false, 1, 1);
       }
     },
+    snowBlade: { fire(b, u, job, p) { u.bladeT = p.dur; u.slow = 0; u.slowT = 0; b.ev({ k: 'blade', what: 'on', id: u.id, dur: p.dur }); } },
+    jump: {
+      fire(b, u, job, p) {
+        const go = u.wdx * u.wdx + u.wdy * u.wdy > 0.5 && u.order.type !== 'idle', x = go ? u.wdx : u.fx, y = go ? u.wdy : u.fy;
+        b.dash(u, x, y, p, 'jump', true);
+        u.forced.over = true; u.air = true;
+      }
+    },
+    drag: {
+      warn: true,
+      fit(b, u, p) { return b.draggable(u, p.range) !== null; },
+      best(b, u, p) { const t = b.draggable(u, p.range); return t ? t.price : -1; },
+      fire(b, u, job, p) {
+        const t = b.draggable(u, p.range + b.R.attack.meleeSlack);
+        b.expose(u);
+        if (!t || steady(t) || t.bladeT > 0) { b.ev({ k: 'drag', what: 'miss', id: u.id }); return 'half'; }
+        const x = u.x - t.x, y = u.y - t.y, d = len(x, y) || 1, dist = t.w > p.heavyWeight ? p.heavyDist : p.dist;
+        b.face(u, t.x, t.y);
+        b.addDamage(t, b.harm(u, t, p.damage, p.dtype, b.dmgBuff(u), false, 1, 1), u, 'skill', p.damage);
+        b.setStun(t, p.steps, false);
+        b.push(t, x, y, dist, p.steps);
+        u.forced = { kind: 'slide', name: 'drag', dx: x / d * dist / p.steps, dy: y / d * dist / p.steps, left: p.steps, total: p.steps, p: p, bump: 0, free: true, hits: [] };
+        u.vx = u.vy = 0; u.dragTo = t.id; u.dragF = t.forced; u.dragEnd = b.now + p.steps;
+        b.ev({ k: 'drag', what: 'on', id: u.id, to: t.id, dx: x / d, dy: y / d, dist: dist, t: p.steps });
+      }
+    },
+    scatter: {
+      warn: true,
+      canStart(b, u, job, p) { return len(job.x - u.x, job.y - u.y) >= p.minRange; },
+      fire(b, u, job, p, sk) {
+        const t = flightOf(p, p.minRange, sk.range, len(job.x - u.x, job.y - u.y));
+        for (let i = 0; i < SPRAY8.length; i++) {
+          const d = DIRS[SPRAY8[i]], r = i < 2 ? p.inner : p.outer, x = job.x + d[0] * r, y = job.y + d[1] * r, n = t + i * p.every;
+          b.shells.push({ id: b.nextShot++, kind: 'scatter', open: true, x: x, y: y, sx: u.x, sy: u.y, t: n, dur: n, rIn: p.rIn, rOut: p.rOut, owner: u.owner, team: u.team, src: u.id, type: u.type,
+            base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0, hit: { knock: p.knock, stun: p.stun }, lock: LOCK.scatter, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1 });
+          b.ev({ k: 'lob', id: u.id, x: x, y: y });
+        }
+        b.expose(u);
+      }
+    },
+    patchUp: {
+      warn: true,
+      fire(b, u, job, p) { u.patchT = p.dur; u.patchP = p; u.patchN = 0; u.patchAt = b.now; u.vx = u.vy = 0; b.ev({ k: 'patch', what: 'on', id: u.id, x: u.x, y: u.y, dur: p.dur }); }
+    },
+    lineFence: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.face(u, job.x, job.y);
+        const x = u.x + u.fx * p.ahead, y = u.y + u.fy * p.ahead, h = p.length / 2;
+        const f = { id: b.nextShot++, x0: x - u.fy * h, y0: y + u.fx * h, x1: x + u.fy * h, y1: y - u.fx * h, owner: u.owner, team: u.team, src: u.id, born: b.now, armAt: b.now + p.arm, until: b.now + p.dur, left: p.trips, p: p, hits: [] };
+        b.fences.push(f); b.expose(u);
+        b.ev({ k: 'fence', what: 'on', fence: f.id, id: u.id, team: u.team, x0: f.x0, y0: f.y0, x1: f.x1, y1: f.y1, dur: p.dur });
+      }
+    },
     lap: { fire(b, u, job, p) { u.spurT = p.dur; u.spurMult = p.accelMult; } },
     pounce: {
       aim(b, u, p) { return b.aimTarget(u, p.dist); },
@@ -962,7 +1034,7 @@
       this.stormFull = len(fx, fy); this.scale = fieldScale(R, this.field);
       this.rocks = this.field.rocks.map(boxOfRock);
       this.walls = []; this.shots = []; this.hopped = []; this.bracers = []; this.heaps = []; this.shells = []; this.balls = []; this.flares = []; this.prints = []; this.blasts = [];
-      this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = [];
+      this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = []; this.fences = [];
       this.nextShot = 1; this.nextWall = 1; this.nextGroup = 1;
       this.events = []; this.log = []; this.inbox = [];
       this.units = []; this.live = []; this.bodies = [];
@@ -1096,6 +1168,7 @@
         go: false, gx: 0, gy: 0, gstop: true, cap: 0, bnx: 0, bny: 0, bnT: -9, pgx: 0, pgy: 0, pgT: 0, ring: 0, stillT: 0, flask: null,
         // 썰매
         // 버티기, 등바람, 얼음 갑옷(10배 정수). shotT 는 직사를 맞은 때, lately 는 요 몇 초 맞은 피해(저절로 쓰는 스킬이 읽는다)
+        bladeT: 0, dragTo: -1, dragF: null, dragEnd: 0, patchT: 0, patchP: null, patchN: 0, patchAt: 0, wdx: 0, wdy: 0,   // 눈삽날, 물고 끌기, 눈 뭉쳐 붙이기, 가려는 쪽
         braceT: 0, braceP: null, braceN: 0, tailT: 0, tailP: null, mittenT: 0, dug: 0, dugP: null, pop: 0, trailT: 0, trailP: null, coat: 0, coatMax: 0, coatT: 0, coatBy: -1, coatBar: 0, song: '', spinT: 0, spinP: null, flashP: null, shotT: -9999, lately: 0,
         rp: '', ramT: -1, plow: false, tired: 0, tiredNext: false, noAccel: 0, ldx: 0, ldy: 0, lex: 0, ley: 0, lcx: 0, lcy: 0, rsx: 0, rsy: 0,
         hx: 0, hy: 0, hT: 0, way: null, jam: 0, noRun: 0, ramHits: def.attack.kind === 'ram' ? new Map() : null, runs: 0,
@@ -1110,12 +1183,13 @@
       return u;
     }
 
-    place(list, player, rand) {
+    place(list, player, rand, side) {
       if (!list.length) return;
-      let dx = this.field.flag[0] - player.camp.x, dy = this.field.flag[1] - player.camp.y;
+      const at = side || player.camp;
+      let dx = this.field.flag[0] - at.x, dy = this.field.flag[1] - at.y;
       const d = len(dx, dy) || 1;
       dx /= d; dy /= d;
-      const pos = this.formation(list, player.camp.x, player.camp.y, dx, dy, false);
+      const pos = this.formation(list, at.x, at.y, dx, dy, false);
       for (let i = 0; i < list.length; i++) {
         const u = list[i];
         u.x = pos[i].x; u.y = pos[i].y; u.fx = dx; u.fy = dy;
@@ -1605,6 +1679,7 @@
       if (u.dug > 0 && o.type !== 'hold' && o.type !== 'idle') this.undig(u, 'order');
       if (u.braceT > 0 && (o.type === 'move' || o.type === 'follow' || o.type === 'return')) this.endBrace(u, true);
       if (u.spinT > 0 && (o.type === 'move' || o.type === 'follow')) this.endSpin(u, true);
+      if (u.patchT > 0 && (o.type === 'move' || o.type === 'follow' || o.type === 'drive')) this.endPatch(u, true);
       u.order = o; u.target = -1; u.spot = null; u.path = null; u.rp = ''; u.way = null; u.wander = false; u.hT = 0;
       u.homeX = u.x; u.homeY = u.y; u.pgx = u.x; u.pgy = u.y; u.pgT = this.now;
     }
@@ -1645,6 +1720,7 @@
       for (const u of this.live) this.keepInside(u);
       this.applyRams(rams);
       if (this.pits.length) this.stepPits();
+      if (this.fences.length) this.stepFences();
       this.runAttacks();
       if (this.opt.storm) this.blowStorm();
       if (this.opt.items) this.stepItems();
@@ -1686,6 +1762,9 @@
         if (u.beat > 0) this.tickBeat(u);
         if (u.braceT > 0) { if (u.stun > 0 || u.forced) this.endBrace(u, true); else if (--u.braceT === 0) this.endBrace(u, false); else this.bracers.push(u); }
         if (u.spinT > 0) this.tickSpin(u);
+        if (u.patchT > 0) this.tickPatch(u);
+        if (u.bladeT > 0 && --u.bladeT === 0) this.ev({ k: 'blade', what: 'end', id: u.id });
+        if (u.dragTo >= 0 && !(u.forced && u.forced.name === 'drag')) this.letDrag(u);
         if (u.tailT > 0) u.tailT--;
         if (u.mittenT > 0) u.mittenT--;
         if (u.dug > 0) this.waitDug(u);
@@ -1856,7 +1935,7 @@
         if (good && !riding) return;
         if (!good) this.dropWindup(u, 'refund');
       }
-      if (u.braceT > 0 || u.spinT > 0) return;
+      if (u.braceT > 0 || u.spinT > 0 || u.patchT > 0) return;
       if (u.repos) {
         if (--u.repos.t <= 0 || len(u.repos.x - u.x, u.repos.y - u.y) <= this.R.move.arriveDist) u.repos = null;
         else { this.goTo(u, u.repos.x, u.repos.y, true); return; }
@@ -2257,6 +2336,56 @@
       if (u.spinT <= 0) this.endSpin(u, false);
     }
     endSpin(u, cut) { u.spinT = 0; this.ev({ k: 'spin', what: 'end', id: u.id, cut: cut }); }
+    // ───────── 눈 뭉쳐 붙이기, 물고 끌기, 뛰어넘기, 낚싯줄 울타리 ─────────
+    tickPatch(u) {
+      const p = u.patchP;
+      if (u.lastHurt >= u.patchAt || u.stun > 0 || u.forced) { this.endPatch(u, true); return; }
+      if (--u.patchT % p.every === 0) {
+        const n = u.chill > 0 ? 0 : Math.min(u.maxHp - u.hp, Math.floor(u.maxHp * p.permille / 1000));
+        if (n > 0) { u.patchN += n; this.addHeal(u, n, u); }
+        this.ev({ k: 'patch', what: 'tick', id: u.id, n: n });
+      }
+      if (u.patchT <= 0) this.endPatch(u, false);
+    }
+    endPatch(u, cut) { u.patchT = 0; this.ev({ k: 'patch', what: 'end', id: u.id, n: u.patchN, cut: cut }); }
+    // 물 수 있는 곁의 적. 겨누던 적이 먼저이고, 멈칫 중이거나 면역이면 안 물린다
+    draggable(u, r) {
+      const ok = function (e) { return !e.guide && !e.air && e.stun <= 0 && e.immune <= 0; }, t = u.target >= 0 ? this.units[u.target] : null;
+      return t && t.alive && t.team !== u.team && ok(t) && edge(u, t) <= r && this.visible(u.team, t) ? t : this.closest(u, r, ok);
+    }
+    // 끌기가 끝났거나 끌던 늑대가 멈칫하거나 쓰러졌다. 도중이면 끌리던 적도 그 자리에 선다
+    letDrag(u) {
+      const t = this.units[u.dragTo], cut = this.now < u.dragEnd;
+      if (cut && t.alive && t.forced === u.dragF) t.forced = null;
+      this.ev({ k: 'drag', what: 'end', id: u.id, to: t.id, cut: cut });
+      u.dragTo = -1; u.dragF = null;
+    }
+    // 뛰어 내릴 자리가 맵 안이고 가는 길에 바위가 없나
+    jumpRoom(u, x, y, p) {
+      const tx = u.x + x * p.dist, ty = u.y + y * p.dist, F = this.field;
+      if (tx < u.r || ty < u.r || tx > F.w - u.r || ty > F.h - u.r) return false;
+      return !this.rocks.some(function (o) { return segBox(o, u.x, u.y, tx, ty, u.r) >= 0; });
+    }
+    stepFences() {
+      for (const f of this.fences.slice()) {
+        const why = !this.units[f.src].alive ? 'owner' : this.now >= f.until ? 'time' : '';
+        if (why) { this.dropFence(f, why); continue; }
+        if (this.now < f.armAt) continue;
+        const dx = f.x1 - f.x0, dy = f.y1 - f.y0, dd = dx * dx + dy * dy, by = this.units[f.src];
+        for (const u of this.bodies) {
+          if (u.team === f.team || u.air || (u.forced && u.forced.air) || u.bladeT > 0 || u.stun > 0 || u.immune > 0 || steady(u) || f.hits.indexOf(u.id) >= 0) continue;
+          const k = Math.max(0, Math.min(1, ((u.x - f.x0) * dx + (u.y - f.y0) * dy) / dd));
+          if (len(f.x0 + dx * k - u.x, f.y0 + dy * k - u.y) > u.r) continue;
+          f.hits.push(u.id); f.left--;
+          this.haltSlide(u);
+          this.addEffects(u, { stun: f.p.stun }, 0, 0, by);
+          this.count(by.owner, by.type, 'trapped', 1);
+          this.ev({ k: 'fence', what: 'trip', fence: f.id, id: u.id, x: u.x, y: u.y });
+          if (f.left <= 0) { this.dropFence(f, 'full'); break; }
+        }
+      }
+    }
+    dropFence(f, why) { this.fences.splice(this.fences.indexOf(f), 1); this.ev({ k: 'fence', what: 'end', fence: f.id, why: why }); }
     // 멈칫 없이 밀기만 한다. 밀림은 멈칫과 함께만 걸리므로(멈칫 면역을 함께 쓴다) 가장 짧은 멈칫 하나를 붙인다
     push2(e, u, knock) { this.addEffects(e, { knock: knock, stun: 1 }, e.x - u.x, e.y - u.y, u); }
     coatable(u, p, at) {
@@ -2836,7 +2965,7 @@
       if (f.kind === 'leap') { if (f.left <= 0) this.landLeap(u, f.p); return; }   // 벽과 눈사람 위를 넘는다
       let stop = u.x < u.r || u.y < u.r || u.x > F.w - u.r || u.y > F.h - u.r;
       if (!stop) for (const o of this.rocks) if (boxDist(o, u.x, u.y) < u.r) stop = true;
-      if (!stop) for (const o of this.walls) if (boxDist(o, u.x, u.y) < u.r) stop = true;
+      if (!stop && !f.over) for (const o of this.walls) if (boxDist(o, u.x, u.y) < u.r) stop = true;
       if (stop) { u.x = x0; u.y = y0; }
       this.slid.push({ u: u, f: f, stop: stop });
     }
@@ -2849,7 +2978,7 @@
         let stop = o.stop;
         if (!stop && f.bump) stop = this.bumpFriend(u, f);
         if (!stop && f.kind === 'slide') stop = this.slideHit(u, f);
-        if ((stop || f.left <= 0) && u.forced === f) u.forced = null;
+        if ((stop || f.left <= 0) && u.forced === f) { u.forced = null; if (f.over) u.air = false; }
       }
     }
 
@@ -3420,8 +3549,14 @@
         if (this.now < o.armAt) continue;
         let fell = false, rate = 0;
         for (const u of this.bodies) {
-          if ((u.forced && u.forced.air) || (o.p.only && u.body.size !== o.p.only)) continue;
+          if (u.air || (u.forced && u.forced.air) || (o.p.only && u.body.size !== o.p.only)) continue;
           const d = len(u.x - o.x, u.y - o.y);
+          if (u.bladeT > 0) {   // 눈삽날: 밟은 상대 구덩이와 드러난 구덩이를 메우고 지나간다
+            if (d > o.r || (!o.open && u.team === o.team)) continue;
+            this.ev({ k: 'blade', what: 'fill', id: u.id, pit: o.id, x: o.x, y: o.y });
+            this.closePit(o); fell = false; rate = 0;
+            break;
+          }
           if (d > o.r) {
             if (u.pitIn === o.id) u.pitIn = -1;
             if (o.open && u.act === '' && u.stun <= 0 && d <= o.r + u.r + 0.3 && len(u.vx, u.vy) <= this.R.move.stopSpeed) rate = Math.max(rate, 1 / (u.type === 'shovel' ? o.p.fillShovel : o.p.fillOther));
@@ -3463,6 +3598,10 @@
       for (const o of this.pits.slice()) if (o.team !== t && len(o.x - u.x, o.y - u.y) <= r) { this.closePit(o); n.pits++; }
       for (const o of this.balls.slice()) if (o.team !== t && len(o.x - u.x, o.y - u.y) <= r) { this.balls.splice(this.balls.indexOf(o), 1); this.ev({ k: 'defuse', id: o.id, by: u.id }); n.balls++; }
       for (const e of this.live) if (e.dug > 0 && e.team !== t && edge(u, e) <= r) { this.undig(e, 'found'); n.found++; }
+      for (const o of this.fences.slice()) if (o.team !== t) {   // 줄에서 가장 가까운 곳까지의 거리
+        const dx = o.x1 - o.x0, dy = o.y1 - o.y0, k = Math.max(0, Math.min(1, ((u.x - o.x0) * dx + (u.y - o.y0) * dy) / (dx * dx + dy * dy)));
+        if (len(o.x0 + dx * k - u.x, o.y0 + dy * k - u.y) <= r) this.dropFence(o, 'cut');
+      }
       this.ev(Object.assign({ k: 'digOut', id: u.id, x: u.x, y: u.y, r: r }, n));
     }
     undig(u, why) { u.dug = 0; u.pop = 0; if (why === 'found') u.reveal = Math.max(u.reveal, 60); this.ev({ k: 'dig', what: 'out', id: u.id, why: why, x: u.x, y: u.y }); }
@@ -3806,7 +3945,8 @@
     // 범위 피해 한 번(8.6절)
     blast(s) {
       const A = this.R.attack, src = this.units[s.src];
-      this.ev({ k: 'boom', x: s.x, y: s.y, r: s.rOut, kind: s.kind });
+      const boom = { k: 'boom', x: s.x, y: s.y, r: s.rOut, kind: s.kind, by: s.src, foes: 0, pals: 0, foeIds: [], palIds: [] };
+      this.ev(boom);
       let only = null;
       // 한 명에게만 꽂힐 때는 방금 같은 폭발을 맞아 피해를 안 받을 적을 건너뛰고 그다음 가까운 적을 고른다
       if (s.single) for (const v of this.live) if (v.team !== s.team && v.locks[s.team * LOCK.count + s.lock] <= this.now && (!only || len(v.x - s.x, v.y - s.y) - v.r < len(only.x - s.x, only.y - s.y) - only.r)) only = v;
@@ -3825,6 +3965,7 @@
           if (!own) this.count(s.owner, src.type, 'tickDmg', real / 10);
         }
         this.addDamage(v, dmg, src, 'boom');
+        if (!v.guide) { if (own) { boom.pals++; boom.palIds.push(v.id); } else { boom.foes++; boom.foeIds.push(v.id); } }
         if (inner && s.hit) this.addEffects(v, s.hit, dx, dy);
         else if (!inner && s.edge) this.addEffects(v, s.edge, dx, dy);
       }
@@ -3833,6 +3974,7 @@
         const d = boxDist(w, s.x, s.y);
         if (d <= s.rOut) this.damageWall(w, s.base * 10 * s.wallMult / (d <= s.rIn ? 1 : A.outerDen));
       }
+      return boom;
     }
 
     tickBalls() {
@@ -3842,9 +3984,11 @@
         b.t--;
         if (this.defuse(b)) continue;
         if (b.t > 0) { keep.push(b); continue; }
-        this.ev({ k: 'tick', id: b.id, x: b.x, y: b.y });
-        this.blast({ kind: 'tick', tick: true, x: b.x, y: b.y, rIn: b.rIn, rOut: b.rOut, base: b.p.damage, dtype: b.p.dtype, buff: b.buff, team: b.team, owner: b.owner, src: b.src,
+        const tick = { k: 'tick', id: b.id, x: b.x, y: b.y, by: b.src, player: b.owner };
+        this.ev(tick);
+        const boom = this.blast({ kind: 'tick', tick: true, x: b.x, y: b.y, rIn: b.rIn, rOut: b.rOut, base: b.p.damage, dtype: b.p.dtype, buff: b.buff, team: b.team, owner: b.owner, src: b.src,
           hit: { knock: b.p.knock, stun: b.p.stun }, lock: LOCK.tick, lockSteps: b.p.lock, fn: b.p.friendlyNum, fd: b.p.friendlyDen, wallMult: b.p.wallMult, low: false });
+        tick.foes = boom.foes; tick.pals = boom.pals; tick.foeIds = boom.foeIds; tick.palIds = boom.palIds;
       }
       this.balls = keep;
     }
@@ -3880,7 +4024,7 @@
 
     // ───────── 상태 효과(10절) ─────────
     setStun(v, n, force) {
-      if (n <= 0 || (!force && (v.stun > 0 || v.immune > 0 || steady(v)))) return;
+      if (n <= 0 || (!force && (v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v)))) return;
       this.dropWindup(v, 'half');
       v.stun = n; v.stunLen = n; v.vx = v.vy = 0;
       if (v.forced && (v.forced.kind === 'slide' || v.forced.kind === 'leap')) { v.forced = null; v.air = false; }
@@ -3934,7 +4078,7 @@
       const I = this.R.items, rand = this.itemRand = mulberry32((seed ^ 0x2F6E2B1) >>> 0);
       this.itemLeft = I.countMin + Math.floor(rand() * (I.countMax - I.countMin + 1));
       this.itemAt = I.firstMin + Math.floor(rand() * (I.firstMax - I.firstMin + 1));
-      this.itemId = 1; this.itemHide = null; this.itemLast = null;   // itemHide: 아직 드러나지 않은 종류. b.items 와 관측에는 넣지 않는다
+      this.itemId = 1; this.itemTry = 0; this.itemHide = null; this.itemLast = null;   // itemHide: 아직 드러나지 않은 종류. b.items 와 관측에는 넣지 않는다
     }
     stepItems() {
       const I = this.R.items, S = this.R.storm.stages, now = this.now;
@@ -3946,7 +4090,7 @@
         const at = this.itemSpot();   // 한 스텝에 몇 자리만 보고, 못 찾으면 다음 스텝에 이어서 찾는다
         if (!at) return;
         const kind = this.itemKind();
-        this.itemHide = kind; this.itemLeft--;
+        this.itemHide = kind; this.itemLeft--; this.itemTry = 0;
         this.itemLast = { x: at.x, y: at.y, kind: kind };
         this.items.push({ id: this.itemId++, kind: null, x: at.x, y: at.y, landAt: now + I.fall, goneAt: now + I.fall + I.life, take: null });
         this.itemEvent('drop', this.items[0], null, -1);
@@ -4007,10 +4151,26 @@
       for (const k of list) { n -= K[k].weight; if (n < 0) return k; }
       return list[list.length - 1];
     }
+    // 두 부대 사이에 내릴 자리: 한가운데에서 nearMin~nearMax 칸 떨어지고 두 부대가 걷는 거리가 비슷한 곳
+    itemNear(later) {
+      const I = this.R.items, F = this.field, last = this.itemLast, s = this.storm(), b = this;
+      const mid = [0, 1].map(function (t) { const l = b.bodies.filter(function (u) { return u.team === t; }); return l.length ? b.centroid(l) : null; });
+      if (!mid[0] || !mid[1]) return null;
+      const cx = (mid[0].x + mid[1].x) / 2, cy = (mid[0].y + mid[1].y) / 2;
+      for (let k = 0; k < 6; k++) {
+        const x = cx + (this.itemRand() * 2 - 1) * I.nearMax, y = cy + (this.itemRand() * 2 - 1) * I.nearMax, d = len(x - cx, y - cy);
+        if (d < I.nearMin || d > I.nearMax || x < I.border || y < I.border || x > F.w - I.border || y > F.h - I.border || len(x - s.x, y - s.y) > later - 1) continue;
+        if (last && len(x - last.x, y - last.y) <= I.apart * this.scale) continue;
+        if (this.rocks.concat(this.walls).some(function (o) { return boxDist(o, x, y) <= I.rockGap; })) continue;
+        if (Math.abs(this.walk(mid[0].x, mid[0].y, x, y) - this.walk(mid[1].x, mid[1].y, x, y)) <= I.fairArmy) return { x: x, y: y };
+      }
+      return null;
+    }
     itemSpot() {
       const I = this.R.items, F = this.field, last = this.itemLast, s = this.storm(), later = this.opt.storm ? Math.min(s.r, this.storm(this.now + I.stormAhead).r) : Infinity;
       // 맵이 짝지은 자리(itemSets)를 주면 한 묶음에서 고르게 뽑아 조금 흩는다. 묶음 전체가 모두에게 같으므로 거리는 재지 않는다. 쓸 자리가 없으면 둘레에서 뽑는다
       const sets = F.itemSets || [], open = [];
+      if (!sets.length && this.teams === 2 && this.itemTry < I.nearTries) { this.itemTry++; return this.itemNear(later); }
       for (const set of sets) if (set.every(function (q) { return len(q[0] - s.x, q[1] - s.y) <= later - 1 - I.setSpread * 1.5; })) open.push(set);
       for (let k = 0; k < 6; k++) {
         const set = open.length ? open[Math.floor(this.itemRand() * open.length)] : null, q = set && set[Math.floor(this.itemRand() * set.length)];
@@ -4133,6 +4293,9 @@
       if (u.beat > 0) this.cutBeat(u);
       if (u.braceT > 0) this.endBrace(u, true);
       if (u.spinT > 0) this.endSpin(u, true);
+      if (u.patchT > 0) this.endPatch(u, true);
+      if (u.dragTo >= 0) this.letDrag(u);
+      u.bladeT = 0;
       if (u.coat > 0) { u.coat = 0; u.coatT = 0; this.ev({ k: 'armor', what: 'end', id: u.id }); }
       if (u.act === 'windup' && u.actKind === 'skill') this.castCut(u);
       if (u.blizT > 0) { u.blizT = 0; this.windEv(u, 'end', { cut: true }); }
@@ -4162,7 +4325,8 @@
       const mark = u.marks, was = u.slowT; u.marks = null;
       const from = u.efBy >= 0 ? u.efBy : u.pBy >= 0 && this.units[u.pBy].team !== u.team ? u.pBy : -1, slowed = u.slow * u.slowT;   // 누가 묶었나(장부용)
       u.efBy = -1;
-      if (u.tailT > 0) { u.pSlow = 0; u.pSlowT = 0; }
+      if (u.tailT > 0 || u.bladeT > 0) { u.pSlow = 0; u.pSlowT = 0; }
+      if (u.bladeT > 0) { u.pStun = 0; u.pKnock = 0; u.pPull = null; }
       if (u.pSlow) {
         if (u.pSlow > u.slow) { u.slow = u.pSlow; u.slowT = u.pSlowT; } else if (u.pSlow === u.slow && u.pSlowT > u.slowT) u.slowT = u.pSlowT;
         u.pSlow = 0; u.pSlowT = 0;
@@ -4265,7 +4429,7 @@
     freshen(g) {
       g.vx = g.vy = 0; g.stun = 0; g.immune = 0; g.forced = null;
       g.pStun = g.pKnock = g.pSlow = g.pChill = g.pPile = g.pReveal = 0; g.slow = 0; g.slowT = 0; g.reveal = 0; g.chill = 0; g.queue.length = 0;
-      g.then = null; g.pPull = null; g.pDread = null; g.dreads = []; g.dread = 0; g.dreadN = 0; g.dreadP = null; g.ratio = null; g.biteN = 0; g.drumT = 0; g.snowT = 0; g.tailT = 0; g.mittenT = 0; g.dug = 0; g.pop = 0; g.trailT = 0; g.coat = 0; g.coatT = 0; g.coatBar = 0; g.spinT = 0; g.lately = 0; g.pitIn = -1; g.pitSlow = 0; g.air = false; g.job = null; g.act = ''; g.fuse = -1; g.canReturn = false;
+      g.then = null; g.pPull = null; g.pDread = null; g.dreads = []; g.dread = 0; g.dreadN = 0; g.dreadP = null; g.ratio = null; g.biteN = 0; g.drumT = 0; g.snowT = 0; g.tailT = 0; g.mittenT = 0; g.dug = 0; g.pop = 0; g.trailT = 0; g.coat = 0; g.coatT = 0; g.coatBar = 0; g.spinT = 0; g.bladeT = 0; g.patchT = 0; g.dragTo = -1; g.dragF = null; g.lately = 0; g.pitIn = -1; g.pitSlow = 0; g.air = false; g.job = null; g.act = ''; g.fuse = -1; g.canReturn = false;
     }
 
     // ───────── 예비대(15.5절) ─────────
@@ -4294,10 +4458,11 @@
           const to = this.whereToJoin(p);
           for (const u of c.list) { if (u.again) this.wake(u); else if (V.latePermille) u.hp = Math.floor(u.maxHp * V.latePermille / 1000); }
           for (const u of c.list) { u.alive = true; u.inReserve = false; u.coming = false; }
-          this.place(c.list, p, null);
+          const side = this.sideDoor(p);
+          this.place(c.list, p, null, side);
           this.refreshLive();
           const kinds = this.bySlot(c.list);
-          this.ev({ k: 'reserve', player: p.id, n: c.list.length, list: kinds, slot: kinds[0].slot, unit: kinds[0].unit, ids: c.list.map(function (u) { return u.id; }), join: !!to, early: c.early });
+          this.ev({ k: 'reserve', player: p.id, n: c.list.length, list: kinds, slot: kinds[0].slot, unit: kinds[0].unit, ids: c.list.map(function (u) { return u.id; }), join: !!to, early: c.early, at: side });
           if (to) this.cmdGo({ type: 'amove', player: p.id, x: to.x, y: to.y }, c.list);
         }
       }
@@ -4320,6 +4485,21 @@
       if (!this.opt.storm) return null;
       const s = this.storm(), r = Math.max(0, (s.next ? s.next.r : s.r) - 3), dx = p.camp.x - s.x, dy = p.camp.y - s.y, d = len(dx, dy);
       return d <= r ? null : { x: s.x + dx / d * r, y: s.y + dy / d * r };
+    }
+    // 캠프를 적이 차지하고 있으면 온 무리가 나올 옆자리. 둘레에 적이 없고 안전한 원 안이며 우리 부대 쪽에 가까운 곳. 캠프가 괜찮거나 자리가 없으면 null
+    sideDoor(p) {
+      const V = this.R.reserve, c = p.camp, F = this.field, foes = this.bodies.filter(function (u) { return u.team !== p.team; });
+      if (foes.filter(function (e) { return len(e.x - c.x, e.y - c.y) <= V.dangerDist; }).length < V.dangerCount) return null;
+      const own = this.bodies.filter(function (u) { return u.team === p.team; }), m = own.length ? this.centroid(own) : c, s = this.storm(), safe = this.opt.storm ? (s.next ? s.next.r : s.r) - 3 : Infinity;
+      let best = null, bs = Infinity;
+      for (let k = 0; k < V.sideRings; k++) for (const q of DIRS) {
+        const r = V.sideMin + k * V.sideStep, x = c.x + q[0] * r, y = c.y + q[1] * r;
+        if (x < 4 || y < 4 || x > F.w - 4 || y > F.h - 4 || len(x - s.x, y - s.y) > safe) continue;
+        if (this.rocks.some(function (o) { return boxDist(o, x, y) < 3; }) || foes.some(function (e) { return len(e.x - x, e.y - y) <= V.dangerDist; })) continue;
+        const score = r + len(x - m.x, y - m.y) * 0.5;
+        if (score < bs - 1e-9) { bs = score; best = { x: x, y: y }; }
+      }
+      return best;
     }
     bySlot(list) {
       const out = [];
@@ -4400,6 +4580,7 @@
       if (u.fuse >= 0) return { clip: 'fuse', k: 1 - u.fuse / u.atk.windup };
       if (u.forced && u.forced.air) return { clip: 'skill-air', k: 1 - u.forced.left / u.forced.total };
       if (u.forced && u.forced.kind === 'slide' && u.forced.hits) return { clip: u.forced.name, k: 1 - u.forced.left / u.forced.total };
+      if (u.patchT > 0) return { clip: 'patch', k: 1 - u.patchT / u.patchP.dur };
       if (u.spinT > 0) return { clip: 'spin', k: 1 - u.spinT / u.spinP.dur };
       if (u.braceT > 0) return { clip: 'brace', k: 1 - u.braceT / u.braceP.dur };
       if (u.act === 'windup') return { clip: u.actKind + '-windup', k: k };
@@ -4436,6 +4617,7 @@
         now: this.now, player: player, team: team, R: this.R, own: own, allies: allies, foes: foes, ghosts: Array.from(this.ghosts[team].values()), guide: g && g.alive ? g : null,
         pits: this.pits.filter(function (o) { return self.pitSeen(team, o); }).map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, r: o.r, team: o.team, open: o.open, until: o.until }; }),
         heaps: this.heaps.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
+        fences: this.fences.filter(function (o) { return o.team === team || self.seesPoint(team, (o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2); }).map(function (o) { return { id: o.id, x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, team: o.team, until: o.until, armAt: o.armAt, left: o.left }; }),
         rollers: this.rollers.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, dx: o.dx, dy: o.dy, r: o.r, to: o.to, left: o.dist - o.gone, speed: o.speed, team: o.team }; }),
         aims: this.aims().filter(function (a) { return a.team === team || self.units[a.target].team === team; }), reserves: this.reserves(player), slams: this.slams(), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
         gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, pileLeft: this.piles[player],
@@ -4473,6 +4655,7 @@
       for (const o of this.pits) { add(o.x); add(o.y); add(o.open ? 1 : 0); }
       for (const o of this.rollers) { add(o.x); add(o.y); }
       for (const o of this.heaps) { add(o.x); add(o.y); }
+      for (const o of this.fences) { add(o.x0); add(o.y0); add(o.left); }
       for (const o of this.items) { add(o.x); add(o.y); add(o.take ? o.take.from : -1); }
       for (const o of this.snowmen) add(o.hp);
       return h >>> 0;
