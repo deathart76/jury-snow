@@ -56,7 +56,7 @@
       case 'siege': if (e.on) did(u, 'quickSet'); return;
       case 'beat': if (e.what === 'on') did(u, 'bigDrum'); return;
       case 'shot': { // 원래 닿지 않던 거리에서 맞혔나, 달리면서 쏘았나
-        if (e.to < 0) return; const v = b.units[e.to], ids = [has(u, 'longArm') && far(u, v) - u.r - v.r > G.D.byId[u.type].attack.range && 'longArm', has(u, 'strafe') && Math.hypot(u.vx, u.vy) > 1 && 'strafe'].filter(Boolean); if (ids.length) aided.set(`${u.id}/${v.id}`, ids); else aided.delete(`${u.id}/${v.id}`); for (const id of ids) note(u, id);
+        const v = e.to >= 0 && G.Ruse.any(e.to); if (!v) return; const ids = [has(u, 'longArm') && far(u, v) - u.r - v.r > G.D.byId[u.type].attack.range && 'longArm', has(u, 'strafe') && Math.hypot(u.vx, u.vy) > 1 && 'strafe'].filter(Boolean); if (ids.length) aided.set(`${u.id}/${v.id}`, ids); else aided.delete(`${u.id}/${v.id}`); for (const id of ids) note(u, id);
       }
     }
   };

@@ -145,6 +145,10 @@
 //   물고 끌기 drag: { k: 'drag', what: 'on'(id, to, dx, dy, dist, t) | 'end'(id, to, cut) | 'miss'(id) }. u.dragTo(끄는 적 또는 -1)
 //   흩뿌리기 scatter: shells 의 kind 'scatter' 여덟(open 이라 모두에게 보인다), 터지면 boom 의 kind 'scatter'
 //   눈 뭉쳐 붙이기 patchUp: { k: 'patch', what: 'on'(id, x, y, dur) | 'tick'(id, n) | 'end'(id, n, cut) }(n 은 10배 정수). u.patchT, pose clip 'patch'. 피해를 받거나 이동 명령이면 끊긴다
+//   눈가루 연막: { k: 'smoke', what: 'on'(smoke, id, team, x, y, r, dur) | 'end'(smoke, why: 'time' | 'wind' 맞바람) }. b.smokes(관측에도 smokes, 양쪽에 보인다) [{ id, x, y, r, team, until }]
+//   미끼 눈사람: { k: 'decoy', what: 'on'(decoy, id, team, x, y, look 흉내 낸 병종, dur) | 'hit'(decoy, x, y, by) | 'end'(decoy, x, y, why: 'time' | 'hit') }. b.decoys(관측에도 decoys) [{ id, x, y, team, look, until }].
+//     상대 화면에는 진짜 look 병사로 그린다. 기 꺾는 북에 닿으면 dread·dreadN 이, 엇박 북에 닿으면 muteT 가 유닛처럼 바뀐다(겉모습만). 미끼를 치는 shot 사건의 to 와 b.shots 의 target 은 미끼 번호다. 공격 명령의 target 에 미끼 번호를 그대로 넣어도 된다
+//   엇박 북: { k: 'offbeat', what: 'ready'(t) | 'on'(ids 걸린 적, cut 준비 중이던 스킬이나 가락이 끊긴 적, dur) | 'cut', id, team, x, y, r }. 걸린 유닛은 u.muteT(남은 스텝)
 //   낚싯줄 울타리 lineFence: { k: 'fence', what: 'on'(fence, id, team, x0, y0, x1, y1, dur) | 'trip'(fence, id, x, y) | 'end'(fence, why: 'time' | 'full' | 'owner' | 'cut' 눈 파헤치기에 끊김) }. b.fences(관측에도 fences) [{ id, x0, y0, x1, y1, team, armAt, until, left }]
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
 (function (root) {
@@ -157,6 +161,8 @@
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
+  const GONE = { alive: false }, NONE = [];
+  const DECOY_ID = 100000;   // 미끼 번호는 유닛 번호와 겹치지 않는다
   const LOCK = { shell: 0, bigBall: 1, bomb: 2, wind: 3, tick: 4, boulder: 5, bigBoulder: 6, leap: 7, triple: 8, scatter: 9, count: 10 };
   const SPRAY8 = [4, 12, 0, 3, 5, 8, 11, 13];   // 흩뿌리기의 여덟 방향(DIRS 의 번호). 앞의 둘은 안쪽, 여섯은 바깥쪽
   const SIZE_RANK = { S: 0, M: 1, L: 2 };
@@ -242,23 +248,24 @@
       speed(b, u, p, v) { return u.alone ? v * p.speedPermille / 1000 : v; }
     }
   };
+  const AIMED = { bigIcicle: 1, weakIcicle: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
   const SONG = { chargeDrum: 1, holdDrum: 1 };   // 가락(치는 동안 둘레 아군이 받는 것)
   // 돌격 가락을 받은 병사는 밀림·멈칫이 없다. 버팀 가락은 받는 순간 풀어 줄 뿐이다
   function steady(u) { return u.drumT > 0 && !u.drumP.cut; }
-  const DRUM = { chargeDrum: 1, dreadDrum: 1, holdDrum: 1 };   // 북으로 치는 스킬. 저절로는 한 번에 하나씩
+  const DRUM = { chargeDrum: 1, dreadDrum: 1, holdDrum: 1, offbeat: 1 };   // 북으로 치는 스킬. 저절로는 한 번에 하나씩
   // 저절로 쓰는 스킬이 나가는 때(builds.md 2.1절). 쓸 대상 번호(대상이 없는 스킬은 자기 번호)나 -1 을 돌려준다
   const FRONT = { melee: true, sweep: true, ram: true, spray: true, burst: true, hook: true };   // 앞에서 맞붙는 공격
   const SPY_STOP = 9;   // 어택땅 중인 스파이가 적에게서 이만큼(칸) 떨어져 기다린다
   const AUTO = {
-    near(b, u, sk) { const t = u.target >= 0 ? b.units[u.target] : null; if (!t || !t.alive) return -1; const d = edge(u, t); return d >= sk.p.autoMin && d <= sk.p.autoMax ? t.id : -1; },
+    near(b, u, sk) { const t = b.facing(u); if (!t || !t.alive) return -1; const d = edge(u, t); return d >= sk.p.autoMin && d <= sk.p.autoMax ? t.id : -1; },
     // 큰 몸이 먼저, 없으면 무게가 autoWeight 이상인 몸(꽉 뭉쳐 던지기)
     big(b, u, sk) { return b.autoPick(u, sk, sk.p.range, function (e) { return e.body.size === 'L' ? 1000 - edge(u, e) : e.w >= (sk.p.autoWeight || 99) ? 500 - edge(u, e) : 0; }); },
     prize(b, u, sk) { return b.autoPick(u, sk, sk.range, function (e) { return e.price + (e.body.size === 'L' ? 10000 : 0); }); },
-    crowd(b, u, sk) { let n = 0; for (const e of b.bodies) if (e.team !== u.team && edge(u, e) <= (sk.p.autoRange || u.atk.range) && b.visible(u.team, e)) n++; return n >= sk.p.autoCount ? u.id : -1; },
+    crowd(b, u, sk) { let n = b.marks(u.team).filter(function (w) { return edge(u, w) <= (sk.p.autoRange || u.atk.range); }).length; for (const e of b.bodies) if (e.team !== u.team && edge(u, e) <= (sk.p.autoRange || u.atk.range) && b.visible(u.team, e)) n++; return n >= sk.p.autoCount ? u.id : -1; },
     // 곁에 다른 적이 여럿 붙어 있는 적(튕기는 눈덩이). 많이 붙은 쪽부터
     flock(b, u, sk) {
       const p = sk.p;
-      return b.autoPick(u, sk, p.range, function (e) { let n = 0; for (const o of b.bodies) if (o !== e && o.team === e.team && edge(e, o) <= p.hopRadius && b.visible(u.team, o)) n++; return n >= p.autoCount ? n : 0; });
+      return b.autoPick(u, sk, p.range, function (e) { let n = 0; for (const o of b.bodies) if (o !== e && o.team === e.team && edge(e, o) <= p.hopRadius && b.visible(u.team, o)) n++; for (const w of b.marks(u.team)) if (w !== e && edge(e, w) <= p.hopRadius) n++; return n >= p.autoCount ? n : 0; });
     },
     // 1초 안에 직사를 맞은 둘레 아군이 여럿일 때(버티기). 적보다 앞에 나와 있어야 막아 주므로, 자기보다 적에게서 먼 아군만 센다
     cover(b, u, sk) {
@@ -294,7 +301,7 @@
     // 앞 부채꼴에 넣을 적이 모였을 때(눈 끼얹기). 가장 가까운 적 쪽으로 센다
     cone(b, u, sk) {
       const p = sk.p, t = b.closest(u, p.autoRange);
-      return t && b.fan(u, t.x - u.x, t.y - u.y, p.range, p.side).filter(function (e) { return b.visible(u.team, e); }).length >= p.autoCount ? t.id : -1;
+      return t && b.fan(u, t.x - u.x, t.y - u.y, p.range, p.side).filter(function (e) { return b.visible(u.team, e); }).length + b.fanMarks(u, t.x - u.x, t.y - u.y, p.range, p.side).length >= p.autoCount ? t.id : -1;
     },
     // 적이 코앞까지 들어왔을 때(코앞 뻥)
     inside(b, u, sk) { const e = b.closest(u, sk.p.autoRange); return e ? e.id : -1; },
@@ -313,7 +320,7 @@
     // 많이 다쳤고 적이 곁에 있을 때(꼬리 내리고 빠지기)
     hurt(b, u, sk) { if (u.hp * 1000 >= u.maxHp * sk.p.hpBelow) return -1; const e = b.closest(u, sk.p.autoNear); return e ? e.id : -1; },
     // 붙어서 때리는 적 여럿이 곁에 왔을 때(맞바람)
-    pressed(b, u, sk) { let n = 0; for (const e of b.bodies) if (e.team !== u.team && (TOUCH[e.atk.kind] || e.atk.kind === 'ram') && edge(u, e) <= sk.p.autoRange && b.visible(u.team, e)) n++; return n >= sk.p.autoCount ? u.id : -1; },
+    pressed(b, u, sk) { let n = b.marks(u.team).filter(function (w) { return TOUCH[w.atk.kind] && edge(u, w) <= sk.p.autoRange; }).length; for (const e of b.bodies) if (e.team !== u.team && (TOUCH[e.atk.kind] || e.atk.kind === 'ram') && edge(u, e) <= sk.p.autoRange && b.visible(u.team, e)) n++; return n >= sk.p.autoCount ? u.id : -1; },
     // 가락을 받을 수 있는 둘레 아군이 한꺼번에 맞거나 멈칫할 때(버팀 가락)
     brunt(b, u, sk) {
       if (u.beat > 0 || b.drumming(u, sk.p.radius)) return -1;
@@ -527,7 +534,7 @@
       aim(b, u, p) { return b.aimTarget(u, p.range); },
       fire(b, u, job, p) {
         let dx = u.fx, dy = u.fy;
-        const t = b.units[job.target], d = len(t.x - u.x, t.y - u.y);
+        const t = b.foeOf(job.target), d = t === GONE ? 0 : len(t.x - u.x, t.y - u.y);
         if (d > EPS) { dx = (t.x - u.x) / d; dy = (t.y - u.y) / d; }
         u.fx = dx; u.fy = dy;
         b.shots.push({ id: b.nextShot++, kind: 'packed', homing: false, x: u.x, y: u.y, dx: dx, dy: dy, speed: p.projSpeed,
@@ -540,7 +547,7 @@
     shovelSlide: {
       fire(b, u, job, p) {
         let dx = u.fx, dy = u.fy;
-        const t = u.target >= 0 ? b.units[u.target] : null;
+        const t = b.facing(u);
         if (t && t.alive) { const d = len(t.x - u.x, t.y - u.y); if (d > EPS) { dx = (t.x - u.x) / d; dy = (t.y - u.y) / d; } }
         const steps = Math.ceil(p.dist / p.speed * SPS);
         u.forced = { kind: 'slide', dx: dx * p.dist / steps, dy: dy * p.dist / steps, left: steps, p: p, bump: 0 };
@@ -567,7 +574,7 @@
     },
     tumble: {
       warn: true,
-      fire(b, u, job, p) { const t = u.target >= 0 && b.units[u.target].alive ? b.units[u.target] : b.closest(u, p.dist); if (t) b.face(u, t.x, t.y); b.dash(u, u.fx, u.fy, p, 'tumble', false); }
+      fire(b, u, job, p) { const f = b.facing(u), t = f && f.alive ? f : b.closest(u, p.dist); if (t) b.face(u, t.x, t.y); b.dash(u, u.fx, u.fy, p, 'tumble', false); }
     },
     snowFling: { warn: true, fire(b, u, job, p) { b.splashFan(u, p, 'fling'); } },
     pointBlank: {
@@ -583,11 +590,12 @@
     },
     mittenGrab: {
       warn: true,
-      fit(b, u, p) { return b.mittens(u, p).length > 0; },
-      best(b, u, p) { return b.mittens(u, p).length; },
+      fit(b, u, p) { return b.mittens(u, p).length + b.nearMarks(u, p.radius).length > 0; },
+      best(b, u, p) { return b.mittens(u, p).length + b.nearMarks(u, p.radius).length; },
       fire(b, u, job, p) {
-        const list = b.mittens(u, p);
-        if (!list.length) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
+        const list = b.mittens(u, p), fake = b.nearMarks(u, p.radius);
+        for (const w of fake) b.damageWall(w, 1, u.id);   // 벗길 장갑이 없으니 가짜인 것이 드러난다
+        if (!list.length && !fake.length) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
         for (const e of list) { for (let i = 0; i < e.cds.length; i++) e.cds[i] += e.hero ? p.heroAdd : p.add; e.mittenT = p.lock; }
         b.expose(u);
         b.ev({ k: 'mitten', id: u.id, x: u.x, y: u.y, r: p.radius + u.r, ids: list.map(function (e) { return e.id; }) });
@@ -652,6 +660,7 @@
       fire(b, u, job, p) {
         const list = [];
         for (const v of b.live) if (b.canGloom(u, v, p)) { (v.pDread = v.pDread || []).push({ p: p, by: u.id }); list.push({ id: v.id, n: Math.min(p.max, v.dreads.length + v.pDread.length) }); }
+        for (const w of b.nearMarks(u, p.radius, true)) { w.dreadN = Math.min(p.max, w.dreadN + 1); w.dread = p.dur; }
         b.count(u.owner, u.type, 'glooms', 1);
         b.gloomEv(u, 'on', { list: list, dur: p.dur });
       }
@@ -689,6 +698,24 @@
         for (let i = 0; i < p.count; i++) { const k = (i - (p.count - 1) / 2) * p.gap, to = b.clampSpot(job.x + nx * k, job.y + ny * k, p.radius); b.dig(u, p, to); }
         b.expose(u);
       }
+    },
+    smoke: {
+      warn: true,
+      fire(b, u, job, p) {
+        const mine = b.smokes.filter(function (q) { return q.owner === u.owner; });
+        if (mine.length >= p.cap) b.dropSmoke(mine[0], 'time');
+        const o = { id: b.nextShot++, x: job.x, y: job.y, r: p.radius, reach: p.reach, owner: u.owner, team: u.team, until: b.now + p.dur };
+        b.smokes.push(o); b.expose(u);
+        b.ev({ k: 'smoke', what: 'on', smoke: o.id, id: u.id, team: u.team, x: o.x, y: o.y, r: o.r, dur: p.dur });
+      }
+    },
+    decoy: { warn: true, fire(b, u, job, p) { b.setDecoys(u, job, p); b.expose(u); } },
+    // 엇박 북: 같은 스텝에 나가는 스킬끼리 차례를 타지 않게 공격이 모두 끝난 뒤에 건다
+    offbeat: {
+      warn: true,
+      fit(b, u, p) { return b.muteFor(u, p).length + b.nearMarks(u, p.radius, true).length > 0; },
+      best(b, u, p) { return (u.beat > 0 ? -1000 : 0) + b.muteFor(u, p).length + b.nearMarks(u, p.radius, true).length; },
+      fire(b, u, job, p) { b.mutes.push({ u: u, p: p }); }
     },
     digOut: { warn: true, fire(b, u, job, p) { b.clearOut(u, p); } },
     digIn: {
@@ -752,7 +779,7 @@
     bounce: {
       aim(b, u, p) { return b.aimTarget(u, p.range); },
       fire(b, u, job, p) {
-        const t = b.units[job.target];
+        const t = b.foeOf(job.target);
         if (!t.alive) return 'refund';
         b.face(u, t.x, t.y);
         b.shots.push({ id: b.nextShot++, kind: 'bounce', homing: true, x: u.x, y: u.y, dx: u.fx, dy: u.fy, speed: p.projSpeed, left: 99, width: 0, target: t.id, hop: p,
@@ -825,6 +852,7 @@
       fire(b, u, job, p) {
         const e0 = b.pickTarget(u, { kind: 'aim' }, 'near', p.range, -9, 0), ids = [];
         if (e0) b.face(u, e0.x, e0.y);
+        b.reveal(b.fanMarks(u, u.fx, u.fy, p.range, 0.5), u);
         for (const e of b.live) {
           const x = e.x - u.x, y = e.y - u.y;
           if (e.team === u.team || edge(u, e) > p.range || x * u.fx + y * u.fy < len(x, y) * 0.5) continue;
@@ -832,6 +860,7 @@
           e.snowT = 0;   // 함박눈도 날아간다
           ids.push(e.id);
         }
+        for (const o of b.smokes.slice()) if (len(o.x - u.x, o.y - u.y) <= p.range + u.r + o.r) b.dropSmoke(o, 'wind');
         b.expose(u);
         b.ev({ k: 'headwind', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: p.range + u.r, ids: ids });
       }
@@ -853,6 +882,7 @@
       fire(b, u, job, p) {
         const ids = [];
         b.expose(u);
+        b.reveal(b.nearMarks(u, p.radius), u);
         for (const e of b.live) {
           if (e.team === u.team || edge(u, e) > p.radius) continue;
           b.addDamage(e, b.harm(u, e, p.damage, p.dtype, b.dmgBuff(u), false, 1, 1), u, 'stomp', p.damage);
@@ -898,6 +928,7 @@
       fire(b, u, job, p) {
         const t = b.draggable(u, p.range + b.R.attack.meleeSlack);
         b.expose(u);
+        if (t && t.look) { b.damageWall(t, 1, u.id); b.ev({ k: 'drag', what: 'miss', id: u.id }); return; }   // 물고 보니 눈사람이다
         if (!t || steady(t) || t.bladeT > 0) { b.ev({ k: 'drag', what: 'miss', id: u.id }); return 'half'; }
         const x = u.x - t.x, y = u.y - t.y, d = len(x, y) || 1, dist = t.w > p.heavyWeight ? p.heavyDist : p.dist;
         b.face(u, t.x, t.y);
@@ -941,8 +972,8 @@
     pounce: {
       aim(b, u, p) { return b.aimTarget(u, p.dist); },
       fire(b, u, job, p) {
-        const t = b.units[job.target], steps = Math.ceil(p.dist / p.speed * SPS);
-        b.face(u, t.x, t.y);
+        const t = b.foeOf(job.target), steps = Math.ceil(p.dist / p.speed * SPS);
+        if (t !== GONE) b.face(u, t.x, t.y);
         u.forced = { kind: 'slide', name: 'pounce', air: true, dx: u.fx * p.dist / steps, dy: u.fy * p.dist / steps, left: steps, total: steps, p: p, bump: 0 };
         u.vx = u.vy = 0;
       }
@@ -1034,7 +1065,7 @@
       this.stormFull = len(fx, fy); this.scale = fieldScale(R, this.field);
       this.rocks = this.field.rocks.map(boxOfRock);
       this.walls = []; this.shots = []; this.hopped = []; this.bracers = []; this.heaps = []; this.shells = []; this.balls = []; this.flares = []; this.prints = []; this.blasts = [];
-      this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = []; this.fences = [];
+      this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = []; this.fences = []; this.smokes = []; this.decoys = []; this.mutes = [];
       this.nextShot = 1; this.nextWall = 1; this.nextGroup = 1;
       this.events = []; this.log = []; this.inbox = [];
       this.units = []; this.live = []; this.bodies = [];
@@ -1169,7 +1200,7 @@
         // 썰매
         // 버티기, 등바람, 얼음 갑옷(10배 정수). shotT 는 직사를 맞은 때, lately 는 요 몇 초 맞은 피해(저절로 쓰는 스킬이 읽는다)
         bladeT: 0, dragTo: -1, dragF: null, dragEnd: 0, patchT: 0, patchP: null, patchN: 0, patchAt: 0, wdx: 0, wdy: 0,   // 눈삽날, 물고 끌기, 눈 뭉쳐 붙이기, 가려는 쪽
-        braceT: 0, braceP: null, braceN: 0, tailT: 0, tailP: null, mittenT: 0, dug: 0, dugP: null, pop: 0, trailT: 0, trailP: null, coat: 0, coatMax: 0, coatT: 0, coatBy: -1, coatBar: 0, song: '', spinT: 0, spinP: null, flashP: null, shotT: -9999, lately: 0,
+        braceT: 0, braceP: null, braceN: 0, tailT: 0, tailP: null, mittenT: 0, muteT: 0, muteBar: 0, mark: -1, markT: -99, ramAt: -1, dug: 0, dugP: null, pop: 0, trailT: 0, trailP: null, coat: 0, coatMax: 0, coatT: 0, coatBy: -1, coatBar: 0, song: '', spinT: 0, spinP: null, flashP: null, shotT: -9999, lately: 0,
         rp: '', ramT: -1, plow: false, tired: 0, tiredNext: false, noAccel: 0, ldx: 0, ldy: 0, lex: 0, ley: 0, lcx: 0, lcy: 0, rsx: 0, rsy: 0,
         hx: 0, hy: 0, hT: 0, way: null, jam: 0, noRun: 0, ramHits: def.attack.kind === 'ram' ? new Map() : null, runs: 0,
         winded: 0,
@@ -1379,8 +1410,8 @@
       } else {
         if (sk.cast !== 'instant') { job.x = o.x; job.y = o.y; }
         if (sk.cast === 'target') {
-          const t = this.units[o.target];
-          if (!t.alive || !this.visible(u.team, t)) { this.finishOrder(u); return; }
+          const t = this.foeOf(o.target);
+          if (!t.alive || !this.spots(u.team, t)) { this.finishOrder(u); return; }
           job.target = t.id; job.x = t.x; job.y = t.y;
           if (sk.aimed) { job.ax = o.ax; job.ay = o.ay; }
         }
@@ -1400,8 +1431,8 @@
       if (free.length) { this.useSkill(free, c, id); if (!all) return; }
       const o = { type: 'cast', skill: id, x: c.x, y: c.y, target: -1, ax: c.x, ay: c.y, begun: false };
       if (sk.cast === 'target') {
-        const t = this.units[c.target];
-        if (!t || !t.alive || t.team === list[0].team || !this.visible(list[0].team, t)) return;
+        const t = this.foeOf(c.target);
+        if (!t.alive || t.team === list[0].team || !this.spots(list[0].team, t)) return;
         o.target = t.id; o.x = t.x; o.y = t.y;
       }
       let line = busy.filter(function (u) { return u.fuse < 0 && u.queue.length < self.R.queue.max; });
@@ -1522,6 +1553,7 @@
     }
 
     cmdAttack(c, list) {
+      if (c.wall === undefined && this.decoys.some(function (w) { return w.id === c.target; })) c = Object.assign({}, c, { wall: c.target });   // 가짜인 줄 모르고 찍었다
       if (c.wall !== undefined) { for (const u of list) this.give(u, { type: 'wall', wall: c.wall }, c.queue); return; }
       const team = this.players[c.player].team, t = this.units[c.target];
       if (!t || !t.alive || t.team === team || !this.visible(team, t)) return;   // 보이는 적만 지정할 수 있다(5.1절)
@@ -1627,8 +1659,8 @@
       }
       let x = c.x, y = c.y, target = -1;
       if (sk.cast === 'target') {
-        const t = this.units[c.target];
-        if (!t || !t.alive || t.team === list[0].team || !this.visible(list[0].team, t)) return false;
+        const t = this.foeOf(c.target);
+        if (!t.alive || t.team === list[0].team || !this.spots(list[0].team, t)) return false;
         target = t.id; x = t.x; y = t.y;
       }
       if (rule.canStart && !rule.canStart(this, ready[0], { x: x, y: y }, sk.p)) return false;
@@ -1721,6 +1753,8 @@
       this.applyRams(rams);
       if (this.pits.length) this.stepPits();
       if (this.fences.length) this.stepFences();
+      if (this.decoys.length) this.touchDecoys();
+      for (const o of this.smokes.slice()) if (this.now >= o.until) this.dropSmoke(o, 'time');
       this.runAttacks();
       if (this.opt.storm) this.blowStorm();
       if (this.opt.items) this.stepItems();
@@ -1767,6 +1801,7 @@
         if (u.dragTo >= 0 && !(u.forced && u.forced.name === 'drag')) this.letDrag(u);
         if (u.tailT > 0) u.tailT--;
         if (u.mittenT > 0) u.mittenT--;
+        if (u.muteT > 0) u.muteT--;
         if (u.dug > 0) this.waitDug(u);
         if (u.trailT > 0) {
           const p = u.trailP, v = len(u.vx, u.vy);
@@ -1789,6 +1824,7 @@
         if (u.stealth) this.tickStealth(u);
       }
       if (this.walls.length) for (const w of this.walls.slice()) if (now >= w.until) this.dropWall(w);
+      if (this.decoys.length) for (const w of this.decoys.slice()) { if (w.muteT > 0) w.muteT--; if (w.dread > 0 && --w.dread === 0) w.dreadN = 0; if (now >= w.until) this.dropDecoy(w, 'time'); }
       if (this.flares.length) this.flares = this.flares.filter(function (f) { return f.until > now; });
       if (this.prints.length) this.prints = this.prints.filter(function (p) { return p.until > now; });
     }
@@ -1818,6 +1854,11 @@
             shown[e.id] = 0;
             if (!e.guide) ghosts.set(e.id, { id: e.id, type: e.type, x: known[e.id].x, y: known[e.id].y, until: this.now + (this.players[e.owner].big.p.ghostSteps || R.fog.ghostSteps) });
           }
+        }
+        for (const w of this.decoys) {
+          if (w.team === t) continue;
+          if (this.seesPoint(t, w.x, w.y)) { w.shown[t] = 1; ghosts.delete(w.id); }
+          else if (w.shown[t]) { w.shown[t] = 0; ghosts.set(w.id, { id: w.id, type: w.look, x: w.x, y: w.y, until: this.now + (this.players[w.owner].big.p.ghostSteps || R.fog.ghostSteps) }); }
         }
         if (ghosts.size) for (const g of Array.from(ghosts.values())) if (g.until <= this.now) ghosts.delete(g.id);
       }
@@ -1990,8 +2031,8 @@
     }
 
     windupStillGood(u) {
-      if (u.actWall >= 0) return this.walls.some(function (w) { return w.id === u.actWall; });
-      if (u.actKind === 'skill') return u.skills[u.castI].cast !== 'target' || this.units[u.actTarget].alive;
+      if (u.actWall >= 0) return !!this.wallOf(u.actWall);
+      if (u.actKind === 'skill') return u.skills[u.castI].cast !== 'target' || this.foeOf(u.actTarget).alive;
       const t = this.units[u.actTarget];
       if (!t.alive) return false;
       return u.actKind !== 'atk' || u.atk.kind !== 'heal' || this.needsHeal(t);
@@ -2102,7 +2143,7 @@
         const d2 = dx * dx + dy * dy;
         if (d2 > reach * reach || !this.visible(team, e)) continue;
         const d = Math.sqrt(d2) - u.r - e.r;
-        if (d < min) continue;
+        if (d < min || (atk.kind === 'direct' && this.smoked(u, e))) continue;
         if (leash > 0 && len(e.x - u.homeX, e.y - u.homeY) - e.r - u.r - (reachOf(atk) || 0) > leash) continue;
         if (e.guide) { if (d < gd && atk.kind !== 'ram' && atk.kind !== 'explode') { gd = d; guide = e; } continue; }
         if (pend) {
@@ -2113,6 +2154,7 @@
         const k = prefer === 'big' ? SIZE_RANK[e.body.size] : prefer === 'cluster' ? this.crowd(e) : prefer === 'back' ? (e.body.line === 2 ? 1 : 0) : 0;
         if (!best || k > bk || (k === bk && (d < bd - 1e-9 || (d <= bd + 1e-9 && e.hp * best.maxHp < best.hp * e.maxHp)))) { best = e; bk = k; bd = d; }
       }
+      if (atk.kind === 'aim') for (const w of this.marks(team)) { const d = edge(u, w); if (d <= max && d >= min && (!best || d < bd)) { best = w; bd = d; } }   // 스킬이 겨눌 때. 평타는 dollFor 가 고른다
       return best || fall || guide;
     }
     crowd(e) {
@@ -2130,8 +2172,8 @@
 
     // 스킬이 겨눌 적: 지금 대상, 없으면 가장 가까운 보이는 적
     aimTarget(u, range) {
-      const t = u.target >= 0 ? this.units[u.target] : null;
-      if (t && t.alive && t.team !== u.team && this.visible(u.team, t) && edge(u, t) <= range) return t.id;
+      const t = this.facing(u);
+      if (t && t.alive && t.team !== u.team && this.spots(u.team, t) && edge(u, t) <= range) return t.id;
       const e = this.pickTarget(u, { kind: 'aim' }, 'near', range, -9, 0);
       return e ? e.id : -1;
     }
@@ -2148,7 +2190,7 @@
       const A = this.R.engage, atk = u.atk, hold = mode === 'hold';
       const min = atk.minRange || -9, reach = reachOf(atk);
       let t = u.target >= 0 ? this.units[u.target] : null;
-      if (t && (!t.alive || t.id === u.ignore || !this.visible(u.team, t) || edge(u, t) < min)) { t = null; u.target = -1; }
+      if (t && (!t.alive || t.id === u.ignore || !this.visible(u.team, t) || edge(u, t) < min || (atk.kind === 'direct' && this.smoked(u, t)))) { t = null; u.target = -1; }
       let d = t ? edge(u, t) : 0;
       if (!t || ((this.now + u.phase) % A.retargetEvery === 0 && d > reach)) {
         const e = this.pickTarget(u, atk, atk.prefer, hold ? reach : atk.acquire, min, mode === 'idle' ? A.leash : 0);
@@ -2157,8 +2199,8 @@
           t = e; u.target = e.id; u.spot = null; d = edge(u, t);
         }
       }
-      const doll = this.snowmen.length ? this.dollFor(u, atk, t, d, hold) : null;
-      if (doll) { this.joinFight(u); this.hitWall(u, doll); return true; }
+      const doll = this.snowmen.length || this.decoys.length ? this.dollFor(u, atk, t, d, hold) : null;
+      if (doll) { if (doll.look) { u.mark = doll.id; u.markT = this.now; } this.joinFight(u); this.hitWall(u, doll); return true; }
       if (!t) return min > 0 && mode === 'amove' && this.crowded(u, min);   // 너무 가까운 적만 있는 눈대포는 앞으로 걷지 않는다
       this.joinFight(u);
       if (atk.circle && mode === 'amove' && d <= atk.acquire && this.fronted(u, t, atk.circle) && !this.rockBetween(u, t, atk)) { this.circle(u, t, atk, d <= reach); return true; }
@@ -2208,6 +2250,7 @@
     // 바위나 우리 눈벽이 사이에 있어 던져도 헛일인가. 적의 눈벽은 던져서 허문다. 몸을 붙인 우리 벽은 너머로 던진다
     rockBetween(u, t, atk) {
       if (atk.kind === 'lob') return false;
+      if (atk.kind === 'direct' && this.smoked(u, t)) return true;
       for (const o of this.rocks) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       if (atk.kind === 'direct') for (const w of this.walls) if (w.team === u.team && boxDist(w, u.x, u.y) - u.r > this.R.wall.leanGap && segBox(w, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       return false;
@@ -2282,7 +2325,7 @@
       let n = 0;
       for (const v of this.bodies) {
         if (!this.canDrum(u, v, p)) continue;
-        if (!fight || this.bodies.some((e) => e.team !== u.team && edge(v, e) <= p.autoNear && this.visible(u.team, e))) n++;
+        if (!fight || this.bodies.some((e) => e.team !== u.team && edge(v, e) <= p.autoNear && this.visible(u.team, e)) || this.marks(u.team).some((e) => edge(v, e) <= p.autoNear)) n++;
       }
       return n;
     }
@@ -2292,7 +2335,7 @@
     canGloom(u, v, p) { return v.team !== u.team && !v.guide && len(v.x - u.x, v.y - u.y) - v.r <= p.radius && this.visible(u.team, v); }
     // 닿는 적의 수. fresh 면 아직 안 걸린 적만 세고, 그 가운데 영웅이 있으면 그것만으로 충분한 것으로 친다
     gloomFor(u, p, fresh) {
-      let n = 0;
+      let n = this.nearMarks(u, p.radius, true).filter(function (w) { return !(fresh && w.dreadN); }).length;
       for (const v of this.bodies) if (this.canGloom(u, v, p) && !(fresh && v.dreads.length)) n += fresh && v.hero ? p.autoCount : 1;
       return n;
     }
@@ -2313,6 +2356,7 @@
       const id = u.skills[u.castI].id;
       if (SONG[id]) this.beatEv(u, 'cut', { left: 0, early: true });
       else if (id === 'dreadDrum') this.gloomEv(u, 'cut', {});
+      else if (id === 'offbeat') this.offbeatEv(u, 'cut', {});
       else if (id === 'blizzard') this.windEv(u, 'end', { cut: true });
       else this.ev({ k: 'skillCut', id: u.id, skill: id });
     }
@@ -2324,6 +2368,7 @@
       if (u.stun > 0 || u.forced) { this.endSpin(u, true); return; }
       if (--u.spinT % p.every === 0) {
         const ids = [];
+        this.reveal(this.nearMarks(u, p.radius), u);
         for (const e of this.live) {
           if (e.team === u.team || edge(u, e) > p.radius) continue;
           this.addDamage(e, this.harm(u, e, p.damage, p.dtype, this.dmgBuff(u), false, 1, 1), u, 'spin', p.damage);
@@ -2347,7 +2392,10 @@
       }
       if (u.patchT <= 0) this.endPatch(u, false);
     }
-    endPatch(u, cut) { u.patchT = 0; this.ev({ k: 'patch', what: 'end', id: u.id, n: u.patchN, cut: cut }); }
+    endPatch(u, cut) {
+      u.patchT = 0;
+      if (cut && u.patchN === 0) { const i = u.skills.findIndex(function (k) { return k.id === 'patchUp'; }); u.cds[i] = Math.min(u.cds[i], Math.floor(u.skills[i].cooldown / 2)); }   // 하나도 못 고치고 끊기면 헛친 스킬처럼 절반만 쉰다
+      this.ev({ k: 'patch', what: 'end', id: u.id, n: u.patchN, cut: cut }); }
     // 물 수 있는 곁의 적. 겨누던 적이 먼저이고, 멈칫 중이거나 면역이면 안 물린다
     draggable(u, r) {
       const ok = function (e) { return !e.guide && !e.air && e.stun <= 0 && e.immune <= 0; }, t = u.target >= 0 ? this.units[u.target] : null;
@@ -2385,6 +2433,90 @@
         }
       }
     }
+    // ───────── 연막, 미끼 눈사람, 엇박 북 ─────────
+    // 둘 사이에 연막이 걸려 직사가 안 닿나
+    smoked(u, t) {
+      if (!this.smokes.length) return false;
+      const dx = t.x - u.x, dy = t.y - u.y, dd = dx * dx + dy * dy || 1, d = Math.sqrt(dd) - u.r - (t.r || 0);
+      for (const o of this.smokes) {
+        if (d <= o.reach) continue;
+        const k = Math.max(0, Math.min(1, ((o.x - u.x) * dx + (o.y - u.y) * dy) / dd));
+        if (len(u.x + dx * k - o.x, u.y + dy * k - o.y) <= o.r) return true;
+      }
+      return false;
+    }
+    dropSmoke(o, why) { this.smokes.splice(this.smokes.indexOf(o), 1); this.ev({ k: 'smoke', what: 'end', smoke: o.id, why: why }); }
+    // 겨눈 적: 진짜 유닛이거나 미끼. 사라졌으면 살아 있지 않은 것을 돌려준다
+    foeOf(id) { return this.units[id] || this.decoys.find(function (w) { return w.id === id; }) || GONE; }
+    // 그 편이 진짜 적으로 아는 미끼들. 적이 닿나를 묻는 검사는 진짜와 이것을 함께 센다
+    marks(team) { const b = this; return this.decoys.length ? this.decoys.filter(function (w) { return w.team !== team && w.alive && b.broken.indexOf(w) < 0 && b.seesPoint(team, w.x, w.y); }) : NONE; }
+    nearMarks(u, r, mid) { return this.decoys.length ? this.marks(u.team).filter(function (w) { return edge(u, w) <= r - (mid ? u.r : 0); }) : NONE; }   // mid: 내 몸 가운데부터 잰다(북)
+    fanMarks(u, dx, dy, range, side) { const d = len(dx, dy) || 1; return this.marks(u.team).filter(function (w) { const x = w.x - u.x, y = w.y - u.y; return edge(u, w) <= range && (x * dx + y * dy) / d >= len(x, y) * side; }); }
+    // 지금 상대하는 적. 미끼를 치는 중이면 그 미끼
+    facing(u) { if (u.target >= 0) return this.units[u.target]; const w = this.now - u.markT <= 3 ? this.foeOf(u.mark) : GONE; return w.alive ? w : null; }
+    reveal(list, by) { for (const w of list) this.damageWall(w, 1, by.id); }
+    spots(team, t) { return t.look ? this.seesPoint(team, t.x, t.y) : this.visible(team, t); }
+    wallOf(id) { const same = function (w) { return w.id === id; }; return this.walls.find(same) || this.decoys.find(same); }
+    // 흉내 낼 병종: 이 사람의 살아 있는 병사 가운데 가장 많은 것(영웅·큰 몸·숨는 병종은 뺀다)
+    lookOf(u) {
+      const n = {};
+      let best = null;
+      for (const o of this.bodies) if (o.owner === u.owner && !o.hero && !o.stealth && o.body.size !== 'L') { n[o.type] = (n[o.type] || 0) + 1; if (!best || n[o.type] > n[best.type]) best = o; }
+      return best || u;
+    }
+    setDecoys(u, job, p) {
+      const mine = this.decoys.filter(function (w) { return w.owner === u.owner; }), sets = Array.from(new Set(mine.map(function (w) { return w.set; })));
+      if (sets.length >= p.cap) for (const w of mine) if (w.set === sets[0]) this.dropDecoy(w, 'time');
+      const o = this.lookOf(u), set = this.now, as = { type: o.type, r: o.r, hp: o.maxHp, maxHp: o.maxHp, size: o.body.size, armor: o.body.armor, price: o.price, kind: o.atk.kind, w: o.w, line: o.body.line };
+      const d = len(job.x - u.x, job.y - u.y), fx = d > EPS ? (job.x - u.x) / d : u.fx, fy = d > EPS ? (job.y - u.y) / d : u.fy;
+      for (let i = 0; i < p.count; i++) {
+        const side = (i - (p.count - 1) / 2) * p.gap, back = i % 2 ? -0.35 : 0.35, at = this.freeSpot(job.x - fy * side + fx * back, job.y + fx * side + fy * back, o.r);
+        const w = { id: DECOY_ID + this.nextWall++, look: o.type, as: as, set: set, alive: true, r: o.r, vx: 0, vy: 0, body: o.body, atk: o.def.attack, price: o.price, w: o.w, hp: o.maxHp, maxHp: o.maxHp, stillT: this.now, stun: 0, immune: 0, hill: 0, air: false, guide: false, hero: false, shown: [], dreadN: 0, dread: 0, muteT: 0, x: at.x, y: at.y, ux: 1, uy: 0, hl: o.r * 0.8, ht: o.r * 0.8, owner: u.owner, team: u.team, src: u.id, by: -1, until: this.now + p.dur };
+        this.decoys.push(w);
+        this.ev({ k: 'decoy', what: 'on', decoy: w.id, id: u.id, team: u.team, x: w.x, y: w.y, look: w.look, dur: p.dur });
+      }
+    }
+    // 적의 몸이 닿으면 가짜인 것이 드러난다
+    launchAtDecoy(u, atk, w) {
+      this.expose(u); this.toBack(u, atk.backswing); u.struck = this.now;
+      if (atk.kind === 'sweep' || atk.kind === 'burst') this.fireAround(u, atk);
+      if (atk.kind === 'spray') { this.spray(u, w, atk); this.damageWall(w, 1, u.id); return; }
+      if (atk.kind === 'lob') { this.lob(u, w, atk); return; }
+      if (atk.kind === 'hook') { this.face(u, w.x, w.y); this.throwLine(u, atk, atk.onHit, atk.pull); return; }
+      if (atk.moving) { u.shotSlow = atk.afterShotSteps; this.face(u, w.x, w.y); }
+      if (atk.kind !== 'direct') { this.damageWall(w, 1, u.id); return; }
+      this.ev(atk.projSpeed ? { k: 'shot', id: u.id, to: w.id } : { k: 'shot', id: u.id, to: w.id, instant: true });
+      if (!atk.projSpeed) { this.damageWall(w, 1, u.id); return; }
+      this.shots.push({ id: this.nextShot++, kind: 'ball', homing: true, x: u.x, y: u.y, dx: u.fx, dy: u.fy, speed: atk.projSpeed, left: 99, width: 0, target: w.id,
+        owner: u.owner, team: u.team, src: u.id, type: u.type, base: atk.damage, dtype: atk.dtype, buff: 0, low: false, hit: null, splash: null, wallMult: atk.wallMult || 1, lean: this.walls.length ? this.leanWalls(u) : null });
+    }
+    // 적 하나를 겨누는 스킬을 미끼에 썼다: 나가고, 쿨타임도 돌고, 가짜인 것이 드러난다
+    castAtDecoy(u, job, sk) {
+      const w = this.foeOf(job.target);
+      if (!w.alive) return 'refund';
+      this.expose(u);
+      if (AIMED[sk.id]) this.ev({ k: 'shot', id: u.id, to: w.id, instant: true });
+      this.damageWall(w, 1, u.id);
+    }
+    touchDecoys() {
+      for (const w of this.decoys) if (!this.broken.includes(w)) for (const u of this.bodies) if (u.team !== w.team && !u.air && Math.abs(u.x - w.x) < 2 && boxDist(w, u.x, u.y) < u.r) { this.damageWall(w, 1, u.id); break; }
+    }
+    dropDecoy(w, why) { const i = this.decoys.indexOf(w); if (i < 0) return; this.decoys.splice(i, 1); w.alive = false; this.ev({ k: 'decoy', what: 'end', decoy: w.id, x: w.x, y: w.y, why: why }); }
+    muteFor(u, p) { const b = this; return this.live.filter(function (e) { return e.team !== u.team && !e.guide && e.skills.length > 0 && e.muteBar <= b.now && len(e.x - u.x, e.y - u.y) - e.r <= p.radius && b.visible(u.team, e); }); }
+    mute(u, p) {
+      const list = this.muteFor(u, p), cut = [];
+      for (const w of this.nearMarks(u, p.radius, true)) w.muteT = p.dur;
+      for (const e of list) {
+        const busy = e.act === 'windup' && e.actKind === 'skill', song = e.beat > 0;
+        if (busy) this.dropWindup(e, 'half');
+        if (song) this.cutBeat(e);
+        if (busy || song) cut.push(e.id);
+        for (let i = 0; i < e.cds.length; i++) e.cds[i] = Math.max(e.cds[i], p.dur);
+        e.muteT = p.dur; e.muteBar = this.now + p.dur + p.ward;
+      }
+      this.offbeatEv(u, 'on', { ids: list.map(function (e) { return e.id; }), cut: cut, dur: p.dur });
+    }
+    offbeatEv(u, what, more) { if (this.opt.events) this.ev(Object.assign({ k: 'offbeat', what: what, id: u.id, team: u.team, x: u.x, y: u.y, r: u.skills.find(function (k) { return k.id === 'offbeat'; }).p.radius }, more)); }
     dropFence(f, why) { this.fences.splice(this.fences.indexOf(f), 1); this.ev({ k: 'fence', what: 'end', fence: f.id, why: why }); }
     // 멈칫 없이 밀기만 한다. 밀림은 멈칫과 함께만 걸리므로(멈칫 면역을 함께 쓴다) 가장 짧은 멈칫 하나를 붙인다
     push2(e, u, knock) { this.addEffects(e, { knock: knock, stun: 1 }, e.x - u.x, e.y - u.y, u); }
@@ -2506,7 +2638,10 @@
     }
 
     wallOrder(u) {
-      const id = u.order.wall, w = this.walls.find(function (o) { return o.id === id; });
+      const w = this.wallOf(u.order.wall);
+      if (u.atk.kind === 'ram' && u.order.wall >= DECOY_ID) {   // 미끼를 찍은 썰매도 진짜에게처럼 달려가 들이받는다
+        if (u.rp !== '' || (w && edge(u, w) >= this.R.ram.minRun && u.tired <= 0 && u.ramT < 0 && u.noRun <= 0)) { this.sled(u, 'attack'); return; }
+      }
       if (!w) { this.toAmove(u, u.x, u.y); return; }
       this.hitWall(u, w);
     }
@@ -2564,7 +2699,7 @@
         if (this.autoAt[key] > this.now) return;
         this.autoAt[key] = this.now + sk.windup + 30;
       }
-      const o = this.units[t];
+      const o = this.foeOf(t);
       u.job = { x: o.x, y: o.y, target: t === u.id ? -1 : t }; u.castI = i;
     }
     // 스파이가 저절로 다녀오기. 어택땅 중에만 나서고, 묻고 돌아온 뒤에는 하던 어택땅을 잇는다. 한 무리에 한 명, 함께 cap 개까지
@@ -2575,7 +2710,7 @@
       const out = this.live.filter(function (v) { return v.owner === u.owner && v !== u && v.job && v.skills[v.castI].id === sk.id; }).map(function (v) { return v.job; });
       let mine = out.length; for (const q of this.balls) if (q.owner === u.owner && q.kind !== 'boulder') mine++;
       if (mine >= p.cap) return;
-      const seen = this.bodies.filter(function (e) { return e.team !== u.team && b.visible(u.team, e) && len(e.x - u.x, e.y - u.y) <= p.autoRange + p.rIn; });
+      const seen = this.bodies.filter(function (e) { return e.team !== u.team && b.visible(u.team, e) && len(e.x - u.x, e.y - u.y) <= p.autoRange + p.rIn; }).concat(this.marks(u.team).filter(function (e) { return len(e.x - u.x, e.y - u.y) <= p.autoRange + p.rIn; }));
       let best = null, bs = 0;
       for (const e of seen) {
         if (this.now - e.stillT < p.autoStill || len(e.x - u.x, e.y - u.y) > p.autoRange || !this.ballAllowed(-1, e.x, e.y, { cap: 1 }) || out.some(function (j) { return len(j.x - e.x, j.y - e.y) <= p.rOut; })) continue;
@@ -2596,6 +2731,7 @@
     // 저절로 묻어도 되는 자리인가: 터질 원 안에 우리 병사가 둘 이상이거나, 값으로 쳐서 우리가 더 다치면 안 된다
     ballFair(u, x, y, p) {
       let n = 0, own = 0, foe = 0;
+      for (const w of this.marks(u.team)) { const d = len(w.x - x, w.y - y) - w.r; if (d <= p.rOut) foe += w.price * (d <= p.rIn ? 2 : 1); }
       for (const v of this.bodies) {
         const d = len(v.x - x, v.y - y) - v.r;
         if (v === u || d > p.rOut) continue;
@@ -2632,6 +2768,7 @@
         const s = score(e);
         if (s > bs) { bs = s; best = e.id; }
       }
+      for (const w of this.marks(u.team)) { if (edge(u, w) > range || this.autoAt[this.autoKey(u, sk, w.id)] > this.now) continue; const s = score(w); if (s > bs) { bs = s; best = w.id; } }
       return best;
     }
     autoSprinkle(u, i) {
@@ -2654,15 +2791,15 @@
     doJob(u) {
       const sk = u.skills[u.castI], job = u.job, rule = SKILLS[sk.id];
       if (sk.cast !== 'instant') {
-        const t = job.target >= 0 ? this.units[job.target] : null;
+        const t = job.target >= 0 ? this.foeOf(job.target) : null;
         if (t) {
-          if (!t.alive || !this.visible(u.team, t)) { u.job = null; return false; }
+          if (!t.alive || !this.spots(u.team, t)) { u.job = null; return false; }
           job.x = t.x; job.y = t.y;
         }
         if (sk.id === 'tickBall') this.tryStealth(u);
         if (job.via) { if (len(job.via.x - u.x, job.via.y - u.y) > 1) { this.goTo(u, job.via.x, job.via.y, false); return true; } job.via = null; }
         const reach = t ? edge(u, t) : len(job.x - u.x, job.y - u.y);
-        if (reach > sk.range) { this.goTo(u, job.x, job.y, !t); return true; }   // 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
+        if (reach > sk.range || (t && AIMED[sk.id] && this.smoked(u, t))) { this.goTo(u, job.x, job.y, !t); return true; }   // 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
         if (rule.canStart && !rule.canStart(this, u, job, sk.p)) { if (u.stealth) this.endSabotage(u); u.job = null; return false; }
         if (len(u.vx, u.vy) > this.R.move.stopSpeed) return true;
         if (u.siege && !this.planted(u)) return true;
@@ -2671,7 +2808,7 @@
       }
       u.act = 'windup'; u.actKind = 'skill'; u.actT = sk.windup; u.actDur = sk.windup; u.actTarget = job.target; u.actWall = -1; u.cds[u.castI] = sk.cooldown;
       this.ev({ k: 'skill', id: u.id, skill: sk.id, x: job.x, y: job.y, warn: !!rule.warn });
-      if (SONG[sk.id]) { u.song = sk.id; this.beatEv(u, 'ready', { t: sk.windup }); } else if (sk.id === 'dreadDrum') this.gloomEv(u, 'ready', { t: sk.windup }); else if (sk.id === 'blizzard') this.windEv(u, 'ready', { t: sk.windup });
+      if (SONG[sk.id]) { u.song = sk.id; this.beatEv(u, 'ready', { t: sk.windup }); } else if (sk.id === 'dreadDrum') this.gloomEv(u, 'ready', { t: sk.windup }); else if (sk.id === 'offbeat') this.offbeatEv(u, 'ready', { t: sk.windup }); else if (sk.id === 'blizzard') this.windEv(u, 'ready', { t: sk.windup });
       return true;
     }
 
@@ -2695,8 +2832,8 @@
       if (mode === 'hold') return this.sledPunch(u, u.alt.range, true);
       if ((u.rp === 'run' || u.rp === 'line') && u.ramT < 0 && this.jammed(u)) { u.rp = ''; u.target = -1; u.jam = 0; u.noRun = 60; }
       if (u.rp === 'run') {
-        const t = this.units[u.target];
-        if (!t || !t.alive || !this.visible(u.team, t)) { u.rp = ''; u.target = -1; } else {
+        const t = u.ramAt >= 0 ? this.foeOf(u.ramAt) : this.units[u.target];
+        if (!t || !t.alive || !this.spots(u.team, t)) { u.rp = ''; u.target = -1; } else {
           const dx = t.x - u.x, dy = t.y - u.y, d = len(dx, dy);
           if (d > Q.lockDist || d < EPS) { this.goTo(u, t.x, t.y, false); return true; }
           this.lockLine(u, dx / d, dy / d, t.x, t.y);
@@ -2726,10 +2863,10 @@
       }
       if (!spent && u.noRun <= 0) {   // 새 돌격 고르기
         let t = null;
-        if (mode === 'attack') { t = this.units[u.order.target]; if (!t.alive) return false; if (edge(u, t) < Q.minRun) t = null; }
+        if (mode === 'attack') { t = this.foeOf(u.order.type === 'wall' ? u.order.wall : u.order.target); if (!t.alive) return false; if (edge(u, t) < Q.minRun) t = null; }
         else t = this.pickTarget(u, u.atk, u.atk.prefer, u.atk.acquire, Q.minRun, 0);
         if (t) {
-          u.rp = 'run'; u.target = t.id; u.rsx = u.x; u.rsy = u.y; u.runs++;
+          u.rp = 'run'; u.target = t.look ? -1 : t.id; u.ramAt = t.look ? t.id : -1; u.rsx = u.x; u.rsy = u.y; u.runs++;
           this.joinFight(u);
           this.goTo(u, t.x, t.y, false);
           return true;
@@ -3031,6 +3168,7 @@
         const d = edge(u, e);
         if (d <= bd && (d < bd || !best) && this.visible(u.team, e)) { bd = d; best = e; }
       }
+      for (const w of this.marks(u.team)) { const d = edge(u, w); if ((!ok || ok(w)) && d <= bd && (d < bd || !best)) { bd = d; best = w; } }
       return best;
     }
     // u 에서 (dx, dy) 쪽 부채꼴 안의 적. side 는 벌어진 각의 코사인
@@ -3042,6 +3180,7 @@
     splashFan(u, p, kind, keep) {
       const t = keep ? null : this.closest(u, p.range), ids = [];
       if (t) this.face(u, t.x, t.y);
+      this.reveal(this.fanMarks(u, u.fx, u.fy, p.range, p.side), u);
       for (const e of this.fan(u, u.fx, u.fy, p.range, p.side)) {
         if (p.damage) this.addDamage(e, this.harm(u, e, p.damage, p.dtype, this.dmgBuff(u), false, 1, 1), u, 'skill', p.damage);
         this.addEffects(e, { knock: p.knock, stun: p.stun, slow: p.slow, slowDur: p.slowDur, pile: p.pile }, e.x - u.x, e.y - u.y, u);
@@ -3397,7 +3536,8 @@
       this.dropShells();
       this.tickBalls();
       if (this.blasts.length) { const B = this.blasts; this.blasts = []; for (const b of B) this.blast(b); }
-      if (this.broken.length) { for (const w of this.broken) this.dropWall(w); this.broken = []; }
+      if (this.broken.length) { for (const w of this.broken) if (w.look) { this.ev({ k: 'decoy', what: 'hit', decoy: w.id, x: w.x, y: w.y, by: w.by }); this.dropDecoy(w, 'hit'); } else this.dropWall(w); this.broken = []; }
+      if (this.mutes.length) { const M = this.mutes; this.mutes = []; for (const o of M) this.mute(o.u, o.p); }
     }
 
     toBack(u, n) {
@@ -3408,7 +3548,7 @@
       const sk = u.skills[u.castI], job = u.job;
       u.job = null;
       this.toBack(u, sk.p.backswing || 0);
-      const r = SKILLS[sk.id].fire(this, u, job, sk.p, sk);
+      const r = job && job.target >= DECOY_ID ? this.castAtDecoy(u, job, sk) : SKILLS[sk.id].fire(this, u, job, sk.p, sk);
       if (u.runes.length && r !== 'refund') this.rune(u, 'cast', sk);
       if (r === 'half') u.cds[u.castI] = Math.floor(sk.cooldown / 2);
       if (r === 'refund') u.cds[u.castI] = 0; else this.countCast(u, sk.id);
@@ -3428,9 +3568,10 @@
     }
     launch(u, atk) {
       if (u.actWall >= 0) {
-        const id = u.actWall, w = this.walls.find(function (o) { return o.id === id; });
+        const w = this.wallOf(u.actWall);
+        if (w && w.look) { this.launchAtDecoy(u, atk, w); return; }
         this.expose(u); this.toBack(u, atk.backswing);
-        if (w) this.damageWall(w, atk.damage * 10 * (atk.wallMult || 1));
+        if (w) this.damageWall(w, atk.damage * 10 * (atk.wallMult || 1), u.id);
         return;
       }
       const t = this.units[u.actTarget];
@@ -3467,6 +3608,7 @@
     fireAround(u, atk) {
       this.expose(u); this.toBack(u, atk.backswing);
       let n = 0;
+      for (const w of this.nearMarks(u, atk.radius)) if (atk.kind !== 'sweep' || (w.x - u.x) * u.fx + (w.y - u.y) * u.fy >= 0) { this.damageWall(w, 1, u.id); n++; }
       for (const e of this.live) {
         if (e.team === u.team || edge(u, e) > atk.radius) continue;
         if (atk.kind === 'sweep' && (e.x - u.x) * u.fx + (e.y - u.y) * u.fy < 0) continue;
@@ -3857,7 +3999,7 @@
       const step = s.speed / SPS;
       let nx, ny, hit = null, line = null;
       if (s.homing) {
-        const t = this.units[s.target];
+        const t = this.foeOf(s.target);
         if (!t.alive) return false;
         const dx = t.x - s.x, dy = t.y - s.y, d = len(dx, dy);
         if (d <= t.r + step) { hit = t; nx = t.x; ny = t.y; } else { s.dx = dx / d; s.dy = dy / d; nx = s.x + s.dx * step; ny = s.y + s.dy * step; }
@@ -3873,11 +4015,17 @@
         }
       }
       for (const o of this.rocks) if (segBox(o, s.x, s.y, nx, ny, 0) >= 0) return false;
+      if (!s.homing) {
+        s.flown = (s.flown || 0) + step;
+        for (const o of this.smokes) if (s.flown > o.reach && len(nx - o.x, ny - o.y) <= o.r) return false;
+        for (const w of this.decoys) if (w.team !== s.team && segBox(w, s.x, s.y, nx, ny, s.width / 2) >= 0) { this.damageWall(w, 1, s.src); if (!s.pierce) return false; }
+      }
       for (const w of this.walls) {
         if (s.lean && s.lean.indexOf(w.id) >= 0) continue;
         if (segBox(w, s.x, s.y, nx, ny, 0) >= 0) { this.damageWall(w, s.base * 10 * s.wallMult); return false; }
       }
-      if (s.homing && this.bracers.length) {
+      if (hit && hit.look) { this.damageWall(hit, 1, s.src); return false; }
+      if (s.homing && this.bracers.length && !(s.target >= DECOY_ID)) {
         const t = this.units[s.target], o = this.coverFor(t, s.x, s.y, nx, ny);
         if (o) { this.blocked(o, t, this.units[s.src], s.base, s.dtype, s.buff); hit = o; }
       }
@@ -3974,6 +4122,7 @@
         const d = boxDist(w, s.x, s.y);
         if (d <= s.rOut) this.damageWall(w, s.base * 10 * s.wallMult / (d <= s.rIn ? 1 : A.outerDen));
       }
+      for (const w of this.decoys) if (w.team !== s.team && boxDist(w, s.x, s.y) <= s.rOut) this.damageWall(w, 1, s.src);
       return boom;
     }
 
@@ -4007,7 +4156,8 @@
       return true;
     }
 
-    damageWall(w, dmg10) {
+    damageWall(w, dmg10, by) {
+      if (w.look) { w.by = by === undefined ? -1 : by; if (!this.broken.includes(w)) this.broken.push(w); return; }
       if (w.src >= 0) this.credit(w.src, 'guard', Math.max(0, Math.min(dmg10, w.hp)) / 10);
       w.hp -= dmg10;
       this.ev({ k: 'wallHit', id: w.id, dmg: dmg10 });
@@ -4253,6 +4403,14 @@
         const e = boxDist(w, u.x, u.y) - u.r;
         if (e <= bd && this.seesPoint(u.team, w.x, w.y)) { best = w; bd = e; }
       }
+      // 미끼는 진짜 병사처럼 가까운 차례로 겨눈다
+      const far = hold ? reachOf(atk) : atk.acquire;
+      if (!best) bd = t ? Math.min(d, far) : far;
+      for (const w of this.decoys) {
+        if (w.team === u.team || this.broken.includes(w)) continue;
+        const e = boxDist(w, u.x, u.y) - u.r;
+        if (e < bd && this.seesPoint(u.team, w.x, w.y) && !(atk.kind === 'direct' && this.smoked(u, w))) { best = w; bd = e; }
+      }
       return best;
     }
 
@@ -4429,7 +4587,7 @@
     freshen(g) {
       g.vx = g.vy = 0; g.stun = 0; g.immune = 0; g.forced = null;
       g.pStun = g.pKnock = g.pSlow = g.pChill = g.pPile = g.pReveal = 0; g.slow = 0; g.slowT = 0; g.reveal = 0; g.chill = 0; g.queue.length = 0;
-      g.then = null; g.pPull = null; g.pDread = null; g.dreads = []; g.dread = 0; g.dreadN = 0; g.dreadP = null; g.ratio = null; g.biteN = 0; g.drumT = 0; g.snowT = 0; g.tailT = 0; g.mittenT = 0; g.dug = 0; g.pop = 0; g.trailT = 0; g.coat = 0; g.coatT = 0; g.coatBar = 0; g.spinT = 0; g.bladeT = 0; g.patchT = 0; g.dragTo = -1; g.dragF = null; g.lately = 0; g.pitIn = -1; g.pitSlow = 0; g.air = false; g.job = null; g.act = ''; g.fuse = -1; g.canReturn = false;
+      g.then = null; g.pPull = null; g.pDread = null; g.dreads = []; g.dread = 0; g.dreadN = 0; g.dreadP = null; g.ratio = null; g.biteN = 0; g.drumT = 0; g.snowT = 0; g.tailT = 0; g.mittenT = 0; g.muteT = 0; g.muteBar = 0; g.dug = 0; g.pop = 0; g.trailT = 0; g.coat = 0; g.coatT = 0; g.coatBar = 0; g.spinT = 0; g.bladeT = 0; g.patchT = 0; g.dragTo = -1; g.dragF = null; g.lately = 0; g.pitIn = -1; g.pitSlow = 0; g.air = false; g.job = null; g.act = ''; g.fuse = -1; g.canReturn = false;
     }
 
     // ───────── 예비대(15.5절) ─────────
@@ -4601,7 +4759,8 @@
         if (u.team === team) { if (!u.guide) (u.owner === player ? own : allies).push(u); continue; }
         if (!this.visible(team, u)) continue;
         foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind,
-          guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line });
+          guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
+          skills: u.skills.length, cast: u.act === 'windup' && u.actKind === 'skill' ? u.actT : 0, beat: u.beat, mute: u.muteBar > this.now });
       }
       const g = p.guide >= 0 ? this.units[p.guide] : null;
       let rival = 0;
@@ -4618,8 +4777,10 @@
         pits: this.pits.filter(function (o) { return self.pitSeen(team, o); }).map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, r: o.r, team: o.team, open: o.open, until: o.until }; }),
         heaps: this.heaps.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
         fences: this.fences.filter(function (o) { return o.team === team || self.seesPoint(team, (o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2); }).map(function (o) { return { id: o.id, x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, team: o.team, until: o.until, armAt: o.armAt, left: o.left }; }),
+        smokes: this.smokes.map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
+        decoys: this.decoys.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, team: o.team, look: o.look, until: o.until, dread: o.dread, dreadN: o.dreadN, mute: o.muteT, as: o.as }; }),
         rollers: this.rollers.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, dx: o.dx, dy: o.dy, r: o.r, to: o.to, left: o.dist - o.gone, speed: o.speed, team: o.team }; }),
-        aims: this.aims().filter(function (a) { return a.team === team || self.units[a.target].team === team; }), reserves: this.reserves(player), slams: this.slams(), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
+        aims: this.aims().filter(function (a) { return a.team === team || self.foeOf(a.target).team === team; }), reserves: this.reserves(player), slams: this.slams(), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
         gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, pileLeft: this.piles[player],
         foeCamps: this.players.filter(function (o) { return o.team !== team; }).map(function (o) { return o.camp; }), flag: { x: this.field.flag[0], y: this.field.flag[1] },
         field: { w: this.field.w, h: this.field.h }, dust: function () { return self.dust(team); }
@@ -4640,6 +4801,11 @@
         if (len(e.vx, e.vy) >= R.fog.dustFastSpeed) d.fast = true;
         cells.set(k, d);
       }
+      for (const w of this.decoys) {   // 멀리 선 미끼도 눈먼지를 일으킨다
+        if (w.team === team || this.seesPoint(team, w.x, w.y) || !this.live.some(function (o) { return o.team === team && len(o.x - w.x, o.y - w.y) - w.as.r <= o.body.sight + R.vision.dustExtra; })) continue;
+        const i = Math.floor(w.x / c), j = Math.floor(w.y / c), k = j * 1000 + i, d = cells.get(k) || { x: (i + 0.5) * c, y: (j + 0.5) * c, n: 0, fast: false };
+        d.n++; cells.set(k, d);
+      }
       return Array.from(cells.values()).map(function (d) { return { x: d.x, y: d.y, size: d.n <= 3 ? 1 : d.n <= 9 ? 2 : 3, fast: d.fast }; });
     }
 
@@ -4656,6 +4822,8 @@
       for (const o of this.rollers) { add(o.x); add(o.y); }
       for (const o of this.heaps) { add(o.x); add(o.y); }
       for (const o of this.fences) { add(o.x0); add(o.y0); add(o.left); }
+      for (const o of this.smokes) { add(o.x); add(o.y); add(o.until); }
+      for (const o of this.decoys) { add(o.x); add(o.y); }
       for (const o of this.items) { add(o.x); add(o.y); add(o.take ? o.take.from : -1); }
       for (const o of this.snowmen) add(o.hp);
       return h >>> 0;

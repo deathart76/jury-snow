@@ -5,7 +5,7 @@
   const W = G.W, V = G.V, clamp = G.clamp, view = document.getElementById('view');
   const I = { aim: null, drag: null, cursor: { x: 0, y: 0, over: false }, shift: false, guideFree: 0, cards: [] };
   G.sel = new Set(); G.hover = undefined;
-  const B = () => G.battle, army = () => B().bodies.filter((u) => u.owner === V.player), alive = (id) => { const u = B().units[id]; return u && u.alive; }, unit = (id) => B().units[id];
+  const B = () => G.battle, army = () => B().bodies.filter((u) => u.owner === V.player), alive = (id) => { const u = G.Ruse.find(id); return u && u.alive; }, unit = (id) => G.Ruse.find(id), bodies = () => { const l = G.Ruse.list(); return l.length ? B().live.concat(l) : B().live; }, spied = (team, u) => u.decoy || B().visible(team, u);
   const guideId = () => B().players[V.player].guide, guide = () => (guideId() >= 0 && alive(guideId()) ? unit(guideId()) : null);
   const picked = () => Array.from(G.sel).filter(alive), live = () => B() && !B().over && G.playing, gapTo = (a, c) => Math.hypot(a.x - c.x, a.y - c.y);
   const closest = (p, l) => l.reduce((m, o) => (!m || gapTo(o, p) < gapTo(m, p) ? o : m), null), inside = (p) => ({ x: clamp(p.x, 0.5, W.field.w - 0.5), y: clamp(p.y, 0.5, W.field.h - 0.5) });
@@ -88,8 +88,8 @@
   function cast(n) { // 글쇠나 단추를 눌렀다. n: 앞에 선 병종의 몇째 스킬. 자리가 필요 없는 스킬은 바로 쓰고, 아니면 겨눈다
     if (!live()) return; const slot = I.front(), sk = skillsOf(slot)[n], list = slot === null ? [] : casters(slot); if (sk && DRUMS.includes(sk.id)) glow = { n, t: performance.now() }; const no = (why) => { G.UI.toast(why); G.sound('no'); }; if (!list.length) { no('고른 병사가 없어요. ' + I.keyName.all + ' 로 모두 골라요'); return; } if (!sk) return;
     if (I.shift) { if (sk.cast !== 'instant') { I.aim = { kind: 'skill', slot, sk, sent: false }; G.UI.dirty = true; } else line(sk, list, null); return; } // Shift: 지금 하는 일 다음에 쓴다. 아직 준비가 안 됐어도 줄에 세운다
-    const can = list.some((u) => ready(u, sk)) ? (u) => ready(u, sk) : (u) => after(u, sk); if (!list.some(can)) { no(list.some((u) => u.job || u.actKind === 'skill') && soon(list, sk) <= 1 ? `${sk.name}: 쓰는 중이에요` : `${sk.name}: ${soon(list, sk)}초 뒤에 쓸 수 있어요`); return; } if (sk.cast !== 'instant') { I.aim = { kind: 'skill', slot, sk, sent: false }; G.UI.dirty = true; return; }
-    let ids = list.filter(can).map((u) => u.id); const near = (u, r) => B().live.some((e) => e.team !== u.team && B().visible(u.team, e) && gapTo(e, u) - e.r <= r); drop();
+    const can = list.some((u) => ready(u, sk)) ? (u) => ready(u, sk) : (u) => after(u, sk); if (!list.some(can)) { const mute = Math.max(...list.map((u) => u.muteT || 0)); if (mute > 0 && wait(list, sk) <= mute + 1) { no(`박자를 놓쳤어요. ${Math.ceil(mute / 30)}초 뒤에 쓸 수 있어요`); return; } no(list.some((u) => u.job || u.actKind === 'skill') && soon(list, sk) <= 1 ? `${sk.name}: 쓰는 중이에요` : `${sk.name}: ${soon(list, sk)}초 뒤에 쓸 수 있어요`); return; } if (sk.cast !== 'instant') { I.aim = { kind: 'skill', slot, sk, sent: false }; G.UI.dirty = true; return; }
+    let ids = list.filter(can).map((u) => u.id); const near = (u, r) => bodies().some((e) => e.team !== u.team && spied(u.team, e) && gapTo(e, u) - e.r <= r); drop();
     if (sk.id === 'lightFuse' || sk.id === 'flash') { ids = ids.filter((id) => near(unit(id), sk.id === 'flash' ? sk.p.rOut : 2.3)); if (!ids.length) { no('적 곁에 있을 때 터뜨려요'); return; } }
     if (sk.id === 'hardBrake') { ids = ids.filter((id) => unit(id).rp === 'run' || unit(id).rp === 'line'); if (!ids.length) { no('썰매가 달릴 때 멈춰 세워요'); return; } }
     if (sk.id === 'patchUp') { ids = ids.filter((id) => unit(id).hp < unit(id).maxHp); if (!ids.length) { no('다친 데가 없어요'); return; } }
@@ -127,10 +127,10 @@
     for (const u of on.length ? on : all) { const r = gear(u).find((k) => k.id === id).p.radius; for (const v of b.bodies) if (v.team === u.team && v !== u && v.drumBar > b.now && Math.hypot(v.x - u.x, v.y - u.y) - v.r <= r && (!first || v.drumBar < first.drumBar)) first = v; }
     return first && { on: first.drumT > 0, sec: Math.ceil((first.drumBar - b.now) / 30) };
   };
-  I.peek = -1; const DRUMS = ['chargeDrum', 'dreadDrum', 'holdDrum'];
+  I.peek = -1; const DRUMS = ['chargeDrum', 'dreadDrum', 'holdDrum', 'offbeat'];
   I.reach = (n) => {
-    const slot = I.front(), sk = live() && slot !== null ? skillsOf(slot)[n] : null, foe = !!sk && sk.id === 'dreadDrum'; if (!sk || !DRUMS.includes(sk.id)) return null; const list = casters(slot), able = list.filter((u) => ready(u, sk)), b = B(), hits = (u) => b.live.filter((v) => (foe ? b.canGloom(u, v, sk.p) : b.canDrum(u, v, sk.p)));
-    let who = null, hit = []; for (const u of able.length ? able : list) { const h = hits(u); if (!who || (u.beat > 0 ? -1000 : 0) + h.length > (who.beat > 0 ? -1000 : 0) + hit.length) { who = u; hit = h; } } return who && { who, hit, foe, deaf: foe || hit.length ? null : I.deaf(sk.id), hold: sk.id === 'holdDrum', r: sk.p.radius };
+    const slot = I.front(), sk = live() && slot !== null ? skillsOf(slot)[n] : null, off = !!sk && sk.id === 'offbeat', foe = off || (!!sk && sk.id === 'dreadDrum'); if (!sk || !DRUMS.includes(sk.id)) return null; const list = casters(slot), able = list.filter((u) => ready(u, sk)), b = B(), hits = (u) => (off ? b.muteFor(u, sk.p) : b.live.filter((v) => (foe ? b.canGloom(u, v, sk.p) : b.canDrum(u, v, sk.p)))).concat(foe ? G.Ruse.list().filter((v) => gapTo(u, v) - v.r <= sk.p.radius) : []);
+    let who = null, hit = []; for (const u of able.length ? able : list) { const h = hits(u); if (!who || (u.beat > 0 ? -1000 : 0) + h.length > (who.beat > 0 ? -1000 : 0) + hit.length) { who = u; hit = h; } } return who && { who, hit, foe, off, deaf: foe || hit.length ? null : I.deaf(sk.id), hold: sk.id === 'holdDrum', r: sk.p.radius };
   };
   function auto(n) { const slot = I.front(), sk = skillsOf(slot)[n]; if (!live() || !sk || !sk.auto) return; const on = !B().autoOn(V.player, slot, sk.id); G.command({ player: V.player, type: 'autoSkill', slots: [slot], skill: sk.id, on }); G.UI.toast(`${sk.name}: 저절로 쓰기 ${on ? '켬' : '끔'}`); setTimeout(() => { G.UI.dirty = true; }, 60); }
 
@@ -143,7 +143,7 @@
   function safe(p) { const s = B().storm(), r = s.next ? s.next.r : s.permille ? s.r : Infinity, d = Math.hypot(p.x - s.x, p.y - s.y), rim = Math.max(0, r - 2); return inside(d > rim ? { x: s.x + (p.x - s.x) * rim / d, y: s.y + (p.y - s.y) * rim / d } : p); }
   const isSafe = (p) => gapTo(safe(p), p) < 1.5;
   function likely(from) {
-    const O = B().observe(V.player), unseen = (p) => !B().seesPoint(O.team, p.x, p.y), body = O.foes.filter((e) => !e.guide); if (!seenGrid) noteSeen();
+    const O = B().observe(V.player), unseen = (p) => !B().seesPoint(O.team, p.x, p.y), body = O.foes.filter((e) => !e.guide).concat(G.Ruse.list()); if (!seenGrid) noteSeen();
     const by = (l) => closest(from, l.filter((p) => isSafe(p) || gapTo(p, from) < 14)), hit = by(body); if (hit) return { x: hit.x, y: hit.y, kind: 'foe' };
     const g = by(O.ghosts.filter(unseen)); if (g) return { x: g.x, y: g.y, kind: 'ghost' }; const d = by(O.dust().filter(unseen)); if (d) return { x: d.x, y: d.y, kind: 'dust' };
     const c = closest(from, O.foeCamps.map((p) => ({ x: p.x, y: p.y })).filter((p) => isSafe(p) && seenGrid[cellOf(p.x, p.y)] < 0)); if (c) return { x: c.x, y: c.y, kind: 'camp' };
@@ -173,15 +173,30 @@
   // 화면 위의 자리에서 가장 가까운 유닛. tol 은 몸 밖으로 더 봐주는 px
   function unitAt(x, y, want, tol) {
     let best = null, bd = Infinity;
-    for (const u of B().live) { if (!want(u)) continue; const s = V.units.get(u.id), p = W.toScreen(s.rx ?? u.x, s.ry ?? u.y, 0.45), d = Math.hypot(p.x - x, (p.y - y) * 0.85) - Math.max(Math.max(u.r, 0.42) * W.px, tol ? 17 : 0); if (d < tol && d < bd) { bd = d; best = u; } }
+    for (const u of bodies()) { if (!want(u)) continue; const s = V.units.get(u.id), p = W.toScreen(s.rx ?? u.x, s.ry ?? u.y, 0.45), d = Math.hypot(p.x - x, (p.y - y) * 0.85) - Math.max(Math.max(u.r, 0.42) * W.px, tol ? 17 : 0); if (d < tol && d < bd) { bd = d; best = u; } }
     return best;
   }
-  const foeAt = (x, y, tol) => unitAt(x, y, (u) => u.team !== B().players[V.player].team && B().visible(B().players[V.player].team, u), tol), ownAt = (x, y, tol) => unitAt(x, y, (u) => u.owner === V.player, tol), palAt = (x, y) => unitAt(x, y, (u) => u.team === B().players[V.player].team, 0);
+  // 걷는 내 병사가 지나온 자리(0.4초). 눈으로 보고 누르는 사이에 걸어가 버린 병사를 왼쪽 클릭으로 고를 때만 쓴다
+  const trail = new Map(); let trailOf = null; I.late = 400;
+  I.trace = () => {
+    const t = performance.now(); if (trailOf !== B()) { trailOf = B(); trail.clear(); }
+    for (const u of army()) { const s = V.units.get(u.id), x = s.rx ?? u.x, y = s.ry ?? u.y; let l = trail.get(u.id); if (!l) trail.set(u.id, l = []); const q = l[l.length - 1]; if (q && Math.hypot(q.x - x, q.y - y) < 0.05) q.t = t; else l.push({ x, y, t }); while (l.length && t - l[0].t > I.late) l.shift(); }
+  };
+  // 지금 커서 밑에 아무도 없을 때만. 그 자리를 막 지나간 병사 가운데 지금 커서에 가장 가까운 한 명
+  function passedAt(x, y) {
+    if (!I.late || unitAt(x, y, (u) => u.team === B().players[V.player].team || spied(B().players[V.player].team, u), 5)) return null; let best = null, bd = Infinity; const t = performance.now();
+    for (const u of army()) {
+      const l = trail.get(u.id), r = Math.max(Math.max(u.r, 0.42) * W.px, 17), far = (a) => { const p = W.toScreen(a.x, a.y, 0.45); return Math.hypot(p.x - x, (p.y - y) * 0.85); }; if (!l || !l.some((a) => t - a.t <= I.late && far(a) < r)) continue;
+      const s = V.units.get(u.id), d = far({ x: s.rx, y: s.ry }); if (d < bd) { bd = d; best = u; }
+    }
+    return best;
+  }
+  const foeAt = (x, y, tol) => unitAt(x, y, (u) => u.team !== B().players[V.player].team && spied(B().players[V.player].team, u), tol), ownAt = (x, y, tol) => unitAt(x, y, (u) => u.owner === V.player, tol), palAt = (x, y) => unitAt(x, y, (u) => u.team === B().players[V.player].team, 0);
   // 오른쪽 클릭: 몸에서 한 몸 크기 안이면 그 적으로 본다. 몸을 살짝 벗어난 클릭이 적들에게서 멀어지는 쪽이면 물러나려는 것이니 이동으로 둔다
   function aimed(x, y) {
-    const hit = foeAt(x, y, 9); if (hit) return hit; const team = B().players[V.player].team, seen = (u) => u.team !== team && B().visible(team, u); let best = null, bd = Infinity;
-    for (const u of B().live) { if (!seen(u)) continue; const s = V.units.get(u.id), p = W.toScreen(s.rx ?? u.x, s.ry ?? u.y, 0.45), r = Math.max(u.r, 0.42) * W.px, d = Math.hypot(p.x - x, (p.y - y) * 0.85) - r; if (d < Math.max(9, r * 2) && d < bd) { bd = d; best = u; } }
-    const ids = best ? picked() : []; if (!ids.length) return null; const m = middle(ids), p = W.toField(x, y); let ex = 0, ey = 0, n = 0; for (const u of B().live) if (seen(u) && Math.hypot(u.x - m.x, u.y - m.y) < 12) { ex += u.x; ey += u.y; n++; } if (!n) { ex = best.x; ey = best.y; n = 1; }
+    const hit = foeAt(x, y, 9); if (hit) return hit; const team = B().players[V.player].team, seen = (u) => u.team !== team && spied(team, u); let best = null, bd = Infinity;
+    for (const u of bodies()) { if (!seen(u)) continue; const s = V.units.get(u.id), p = W.toScreen(s.rx ?? u.x, s.ry ?? u.y, 0.45), r = Math.max(u.r, 0.42) * W.px, d = Math.hypot(p.x - x, (p.y - y) * 0.85) - r; if (d < Math.max(9, r * 2) && d < bd) { bd = d; best = u; } }
+    const ids = best ? picked() : []; if (!ids.length) return null; const m = middle(ids), p = W.toField(x, y); let ex = 0, ey = 0, n = 0; for (const u of bodies()) if (seen(u) && Math.hypot(u.x - m.x, u.y - m.y) < 12) { ex += u.x; ey += u.y; n++; } if (!n) { ex = best.x; ey = best.y; n = 1; }
     const away = (p.x - m.x) * (ex / n - m.x) + (p.y - m.y) * (ey / n - m.y) < 0 || Math.hypot(p.x - best.x, p.y - best.y) > Math.hypot(m.x - best.x, m.y - best.y); return away ? null : best;
   }
   function boxed(x0, y0, x1, y1) { const l = Math.min(x0, x1), r = Math.max(x0, x1), t = Math.min(y0, y1), d = Math.max(y0, y1); return army().filter((u) => { const s = V.units.get(u.id), p = W.toScreen(s.rx, s.ry, 0.4); return p.x > l - 8 && p.x < r + 8 && p.y > t - 8 && p.y < d + 8; }).map((u) => u.id); }
@@ -213,7 +228,7 @@
     if (d.on) { const ids = boxed(d.x0, d.y0, d.x, d.y); if (ids.length) { pick(ids, d.add ? 'add' : undefined); learn('box'); } return; } // 빈 곳을 훑으면 고른 것을 그대로 둔다
     // 두 번 누르기는 같은 병사를 두 번이다. 걸어가서 몸이 빗나갔으면 바로 그 자리(12px)만 같은 병사로 본다
     const t = stamp(e), hit = ownAt(e.clientX, e.clientY, 5), was = t - clickAt < (d.add ? 350 : 500) ? unit(clickId) : null, same = !!was && was.alive && (hit ? hit.id === was.id || (hit.type === was.type && near12(e)) : near12(e));
-    const u = same ? was : hit; if (!u) { if (G.conf.mouseTip < 4 && performance.now() - aimedAt > 1500 && !foeAt(e.clientX, e.clientY, 9)) { G.conf.mouseTip++; G.save(); const q = document.getElementById('mini').getBoundingClientRect(); I.mouseTip = { x: Math.max(80, q.left + 66), y: q.top, t: performance.now() }; } return; } // 오른쪽 클릭을 한 번 써 보기 전까지만, 싸움터를 안 가리게 작은 지도 위에서 알려 준다
+    const u = same ? was : hit || passedAt(e.clientX, e.clientY); if (!u) { if (G.conf.mouseTip < 4 && performance.now() - aimedAt > 1500 && !foeAt(e.clientX, e.clientY, 9)) { G.conf.mouseTip++; G.save(); const q = document.getElementById('mini').getBoundingClientRect(); I.mouseTip = { x: Math.max(80, q.left + 66), y: q.top, t: performance.now() }; } return; } // 오른쪽 클릭을 한 번 써 보기 전까지만, 싸움터를 안 가리게 작은 지도 위에서 알려 준다
     if (same || e.ctrlKey || e.metaKey) { pick(kin(u), !d.add ? undefined : same ? 'add' : 'flip'); clickAt = same ? t : 0; return; }
     clickAt = t; clickId = u.id; clickX = e.clientX; clickY = e.clientY; pick([u.id], d.add ? 'flip' : undefined);
   });
@@ -295,9 +310,9 @@
 
   // ───────── 겨누는 동안 보여 줄 것: 닿는 거리, 범위, 맞을 적(고칠 친구) ─────────
   I.preview = (floor, crowd, reach) => {
-    I.reached = null; const a = I.aim; if (!a) { const n = I.peek >= 0 ? I.peek : glow && performance.now() - glow.t < 900 ? glow.n : -1, q = n >= 0 ? I.reach(n) : null; if (!q) return; const s = V.units.get(q.who.id); I.reached = q; floor.lay(s.rx, s.ry, q.r, q.foe ? '#6a35d9' : q.hold ? '#2a6fe0' : '#ffc94a', q.foe || q.hold ? 0.2 : 0.3, 0.0112); floor.lay(s.rx, s.ry, q.who.r + 0.5, '#58c7ff', 0.75, 0.013); for (const u of q.hit) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, q.foe ? '#ff3d1f' : q.hold ? '#2a6fe0' : '#ffab1a', 0.62, 0.018); } return; } const p = I.cursor.over ? inside(W.toField(I.cursor.x, I.cursor.y)) : null;
+    I.reached = null; const a = I.aim; if (!a) { const n = I.peek >= 0 ? I.peek : glow && performance.now() - glow.t < 900 ? glow.n : -1, q = n >= 0 ? I.reach(n) : null; if (!q) return; const s = V.units.get(q.who.id); I.reached = q; floor.lay(s.rx, s.ry, q.r, q.off ? '#1d3f8f' : q.foe ? '#6a35d9' : q.hold ? '#2a6fe0' : '#ffc94a', q.foe || q.hold ? 0.2 : 0.3, 0.0112); floor.lay(s.rx, s.ry, q.who.r + 0.5, '#58c7ff', 0.75, 0.013); for (const u of q.hit) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, q.foe ? '#ff3d1f' : q.hold ? '#2a6fe0' : '#ffab1a', 0.62, 0.018); } return; } const p = I.cursor.over ? inside(W.toField(I.cursor.x, I.cursor.y)) : null;
     if (a.kind !== 'skill') { if (p && (G.hover === undefined || a.kind !== 'amove')) floor.lay(p.x, p.y, 0.55, a.kind === 'amove' ? '#ff3d1f' : '#1fc46e', 0.4); return; }
-    const sk = a.sk, all = casters(a.slot), on = all.filter((u) => ready(u, sk)), next = on.length ? on : all.filter((u) => after(u, sk)), list = next.length || !I.shift ? next : all, P = sk.p; aimedAt = performance.now(); if (!list.length) { cancel(); return; } const who = p ? closest(p, list) : list[0], s = V.units.get(who.id), team = who.team, foes = B().live.filter((u) => u.team !== team && B().visible(team, u));
+    const sk = a.sk, all = casters(a.slot), on = all.filter((u) => ready(u, sk)), next = on.length ? on : all.filter((u) => after(u, sk)), list = next.length || !I.shift ? next : all, P = sk.p; aimedAt = performance.now(); if (!list.length) { cancel(); return; } const who = p ? closest(p, list) : list[0], s = V.units.get(who.id), team = who.team, foes = bodies().filter((u) => u.team !== team && spied(team, u));
     if (sk.range > 2) for (const u of list) { const q = V.units.get(u.id); reach.lay(q.rx, q.ry, sk.range + (sk.cast === 'target' ? u.r : 0), '#1f6fe0', 0.13, 0.008); } // 닿는 데까지는 옅은 판 하나로. 여럿이 겹쳐도 진해지지 않는다
     floor.lay(s.rx, s.ry, who.r + 0.5, '#58c7ff', 0.75, 0.013); if (P.minRange) floor.lay(s.rx, s.ry, P.minRange, '#6b7488', 0.34, 0.009); /* 너무 가까워 못 쓰는 자리 */ if (!p) return;
     const hit = (u, hex = '#ff3d1f') => { const q = V.units.get(u.id); floor.lay(q.rx, q.ry, u.r + 0.32, hex, 0.62, 0.018); };
@@ -308,11 +323,12 @@
     const far = gapTo(who, p) > sk.range + 0.2, hex = far ? '#ffc93c' : '#58c7ff'; // 노란색이면 걸어가서 쓴다
     if (sk.cast === 'target') { if (G.hover !== undefined) { const e = unit(G.hover); if (e.hero && G.beatsHero(sk)) floor.lay(V.units.get(e.id).rx, V.units.get(e.id).ry, e.r + 1, '#ffb300', 0.7, 0.017); hit(e); if (sk.aimed) { const q = V.units.get(e.id), to = fling(e.id) || { x: q.rx * 2 - s.rx, y: q.ry * 2 - s.ry }, d = Math.hypot(to.x - q.rx, to.y - q.ry) || 1; for (let i = 1; i <= 8; i++) floor.lay(q.rx + (to.x - q.rx) / d * (e.r + i * 0.4), q.ry + (to.y - q.ry) / d * (e.r + i * 0.4), 0.3 - i * 0.025, '#ff3d1f', 0.7, 0.018); } } else floor.lay(p.x, p.y, 0.5, '#ff8a7a', 0.4); return; }
     if (P.length) { const dx = p.x - who.x, dy = p.y - who.y, d = Math.hypot(dx, dy) || 1, yaw = Math.atan2(-dx / d, -dy / d) * 180 / Math.PI; for (let i = 0; i < 5; i++) { const k = (i - 2) / 5 * P.length; crowd.fx('block', p.x - dy / d * k, 0.28, p.y + dx / d * k, [P.length / 5 * 0.96, 0.5, P.thick], i % 2 ? '#a9defa' : '#cdeeff', [0, yaw, 0]); } return; }
+    if (sk.id === 'decoy') { const dx = p.x - who.x, dy = p.y - who.y, d = Math.hypot(dx, dy) || 1, fx = dx / d, fy = dy / d; for (let i = 0; i < P.count; i++) { const g = (i - (P.count - 1) / 2) * P.gap, z = i % 2 ? -0.35 : 0.35, x = p.x - fy * g + fx * z, y = p.y + fx * g + fy * z; floor.lay(x, y, 0.62, hex, 0.5); G.Ruse.doll(x, y, G.M.TEAMS[G.hue(B(), V.player, who.owner)].color, 0.85); } return; } // 설 자리(엔진 setDecoys 와 같은 셈)
     if (sk.id === 'tripleShot') { const dx = p.x - who.x, dy = p.y - who.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < P.shells; i++) { const g = (i - (P.shells - 1) / 2) * P.gap, q = { x: p.x + dx / d * g, y: p.y + dy / d * g }; floor.lay(q.x, q.y, P.rOut, hex, 0.42); floor.lay(q.x, q.y, P.rIn, hex, 0.42, 0.014); for (const u of foes) if (gapTo(u, q) - u.r <= P.rOut) hit(u); } return; } // 떨어질 세 자리
     if (sk.id === 'throwTrap') { const dx = p.x - who.x, dy = p.y - who.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < P.count; i++) { const g = (i - (P.count - 1) / 2) * P.gap, q = { x: p.x - dy / d * g, y: p.y + dx / d * g }; floor.lay(q.x, q.y, P.radius, hex, 0.55); for (const u of foes) if (gapTo(u, q) - u.r <= P.radius) hit(u); } return; } // 덫 셋이 놓일 자리
     if (sk.id === 'scatter') { floor.lay(p.x, p.y, P.outer + P.rOut, hex, 0.2); const l = G.Moves.spray(p, P); for (const q of l) floor.lay(q.x, q.y, P.rOut, hex, 0.3, 0.014); for (const u of foes) if (l.some((q) => gapTo(u, q) - u.r <= P.rOut)) hit(u); return; } // 떨어질 여덟 자리
     const r = P.rOut || P.radius || 1; floor.lay(p.x, p.y, r, hex, 0.36);
-    if (sk.id === 'snowHeap') return; if (sk.id === 'shareSnow') { const u = B().sharee(who, P, p); if (u) hit(u, '#2fe08a'); return; } if (sk.id === 'iceArmor') { for (const u of B().coatable(who, P, p).slice(0, P.max)) hit(u, '#2fe08a'); return; }
+    if (sk.id === 'smoke') { G.Ruse.cloud(p.x, p.y, r, 1, performance.now() / 1000, 0, true); return; } if (sk.id === 'snowHeap') return; if (sk.id === 'shareSnow') { const u = B().sharee(who, P, p); if (u) hit(u, '#2fe08a'); return; } if (sk.id === 'iceArmor') { for (const u of B().coatable(who, P, p).slice(0, P.max)) hit(u, '#2fe08a'); return; }
     if (P.rIn) floor.lay(p.x, p.y, P.rIn, hex, 0.36, 0.014); if (sk.id === 'flare') return; const within = (u) => gapTo(u, p) - u.r <= r; if (sk.id === 'sprinkle') { for (const u of B().live) if (u.team === team && u.hp < u.maxHp && within(u)) hit(u, '#2fe08a'); } else for (const u of foes) if (within(u)) hit(u);
   };
   I.overlay = (c, text) => { if (I.reached) { const q = I.reached, s = V.units.get(q.who.id), p = W.toScreen(s.rx, s.ry, 2.1); text(q.hit.length ? `${q.foe ? '적' : '아군'} ${q.hit.length}명` : q.foe ? '닿는 적이 없어요' : q.deaf ? `${q.deaf.sec}초 뒤에 들어요` : '받을 아군이 없어요', p.x, p.y, 17, '#ffffff'); } const d = I.drag; if (!d || !d.on) return; c.fillStyle = 'rgba(120,235,170,0.22)'; c.fillRect(Math.min(d.x0, d.x), Math.min(d.y0, d.y), Math.abs(d.x - d.x0), Math.abs(d.y - d.y0)); const n = boxed(d.x0, d.y0, d.x, d.y).length; if (n) text(`${n}명`, d.x, d.y - 12, 15, '#ffffff'); };

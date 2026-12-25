@@ -132,6 +132,7 @@
     if (foe) { pop(e, true); act(1.3, (q, floor) => floor.lay(e.x, e.y, 1.1 + 1.2 * out(q), hue(e.player), 0.45 * (1 - q), 0.021)); told(e, '상대가 먼저 집었어요'); }
     if (e.kind === 'star' && !foe) act(1.5, (q, floor) => floor.lay(e.x, e.y, 30 * out(q), '#fff3b0', 0.42 * (1 - q), 0.019)); // 빛이 퍼지며 안개가 걷힌다
     if (['clock', 'skates', 'cocoa'].includes(e.kind)) { wave(e, foe); if (!foe) lit(e); }
+    if (foe && e.kind === 'clock' && K.clock.ready) charged.push({ b, player: e.player, x: e.x, y: e.y, t: now + (lain.get(e.id) === 'dud' ? OPEN : 0), hex: hue(e.player) });
     const box = dud || lain.get(e.id) === 'dud', wait = box ? OPEN : 0, { x, y } = e; lain.delete(e.id);
     if (box) act(OPEN + 0.5, (q) => { const s = q * (OPEN + 0.5); SHAPE.dud(stand(x, 0, y, 1.25 * Math.min(1, (1 - q) * 5), LEAN.dud), s < OPEN ? 0.1 + s : 1, clamp(s / OPEN, 0, 1)); }); // 덜컹거리다 뚜껑이 젖혀지고, 속의 것이 튀어나온다
     later(wait, () => { if (mine && FLY[e.kind]) FLY[e.kind](e); if (BURST[e.kind] && !carry && !(mine && e.kind === 'letter')) BURST[e.kind](x, y, e.kind === 'snowman' ? e : undefined); G.sound(SOUND[e.kind] || (who.team === me ? 'got' : 'found')); if (dud) return; if (box) V.puff(x, y, 1, 12, 0.9, 0.26, '#ffffff', 0.5); if (e.kind !== 'snowman' && (e.kind !== 'letter' || (box && !mine))) act(box ? 0.75 : 0.35, (q) => draw(e.kind, x, box ? 0.5 + 2 * Math.sin(Math.min(1, q * 1.4) * PI / 2) : 1.2 * out(q), y, 1.25 * Math.min(1, q * 6 + (box ? 0.3 : 1)) * (1 - q ** (box ? 6 : 2)), now)); });
@@ -217,7 +218,16 @@
   }
 
   // 화면 위의 그림: 둘레만 걸린 효과는 그 무리 위에 하나, 집기가 막힌 물건 위에 하나
+  // 상대가 시계를 집었다: 스킬이 찬 병종마다 한 명의 머리 위에 번개가 잠깐 찬다. 보이는 병사에게만
+  let charged = [];
+  function charge(c) {
+    charged = charged.filter((q) => q.b === b && now - q.t < 1.9); for (const q of charged) {
+      const best = new Map(), a = now - q.t; if (a < 0) continue; for (const u of b.bodies) if (u.owner === q.player && u.alive && !u.guide && u.skills.length && shown(u)) { const s = at(u), d = Math.hypot(s.x - q.x, s.y - q.y), o = best.get(u.type); if (!o || d < o.d) best.set(u.type, { d, s, u }); }
+      for (const { s, u } of best.values()) { const p = W.toScreen(s.x, s.y, (u.hero ? 1.9 : 1.35) + 0.35), k = Math.min(1, a / 0.45), r = 13 * (1 + 0.35 * Math.sin(clamp((a - 0.45) / 0.25, 0, 1) * PI)); c.save(); c.translate(p.x, p.y - 12); c.globalAlpha = Math.min(1, (1.9 - a) * 3); c.fillStyle = '#1d2a4d'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fillStyle = q.hex; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, -PI / 2, -PI / 2 + PI * 2 * k); c.closePath(); c.fill(); c.scale(r / 13, r / 13); c.fillStyle = '#ffffff'; c.beginPath(); [[2.5, -9], [-6, 1.5], [-0.8, 1.5], [-2.5, 9], [6, -2], [0.8, -2]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); c.restore(); }
+    }
+  }
   X.paint = (c, text) => {
+    charge(c);
     const step = now * SPS;
     for (const q of boons) {
       if (!['skates', 'cocoa', 'blizzard'].includes(q.kind) || (q.kind !== 'blizzard' && q.team === me)) continue; const l = q.ids.map((id) => b.units[id]).filter((u) => u && u.alive && shown(u)).map(at); if (!l.length) continue;

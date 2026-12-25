@@ -87,9 +87,16 @@
       return Object.assign({}, v, { foes: m.foes, ghosts: m.ghosts, shells: m.shells, balls: m.balls, slams: m.slams, aims: m.aims, walls: m.walls, prints: m.prints, pits: m.pits, rollers: m.rollers });
     }
 
+    // 상대의 미끼는 진짜 병사로 안다. 드러나기 전에는 가릴 길이 없다
+    fooled(v) {
+      const fake = (v.decoys || []).filter(function (o) { return o.team !== v.team; });
+      if (!fake.length) return v;
+      return Object.assign({}, v, { foes: v.foes.concat(fake.map(function (o) { return Object.assign({ id: o.id, x: o.x, y: o.y, vx: 0, vy: 0, guide: false, stun: 0, immune: 0, tired: 0, dread: o.dread, dreadN: o.dreadN, brace: 0, coat: 0, hill: 0, skills: 0, cast: 0, beat: 0, mute: false }, o.as); })) });
+    }
+
     think(now) {
       this.out = [];
-      const v = this.recall(now);
+      const v = this.recall(this.fooled(now));
       if (!v.own.length) return this.out;
       const foes = v.foes.filter(function (e) { return !e.guide; });
       if (foes.length) this.contact = v.now;
@@ -467,6 +474,14 @@
         }).sort(function (a, b) { return b.n - a.n || a.u.id - b.u.id; });
         if (drums.length && drums[0].n >= 12) { cast('dreadDrum', [drums[0].u]); this.dreadAt = v.now; }
       }
+      // 엇박 북: 상대가 스킬을 준비하거나 가락을 칠 때, 또는 스킬 있는 적이 많이 닿을 때
+      if (by.offbeat) {
+        const p = by.offbeat[0].skills.find(function (k) { return k.id === 'offbeat'; }).p;
+        const best = by.offbeat.filter(function (u) { return !(u.beat > 0); }).map(function (u) {
+          return { u: u, n: foes.reduce(function (n, e) { return n + (!e.skills || e.mute || dist(e, u) - e.r > p.radius ? 0 : (e.beat > 30 ? 10 : 0) + (e.cast > p.windup ? 6 : 0) + e.price / 60); }, 0) };
+        }).sort(function (a, b) { return b.n - a.n || a.u.id - b.u.id; })[0];
+        if (best && best.n >= 14) cast('offbeat', [best.u]);
+      }
       if (by.bigBall) {
         const p = this.crowdAt(foes, army, 2.4, by.bigBall, 10);
         if (p && p.value >= 110) cast('bigBall', by.bigBall.filter(function (u) { return dist(u, p) < 10; }), { x: p.x, y: p.y });
@@ -508,7 +523,7 @@
       }
       // 달려오는 근접의 앞에 구덩이 줄을 깐다
       if (by.throwTrap) {
-        const e = foes.filter(function (o) { return CLOSE[o.kind] && by.throwTrap.some(function (u) { const d = gap(u, o); return d > 3 && d < 9; }); });
+        const e = foes.filter(function (o) { return CLOSE[o.kind] && by.throwTrap.some(function (u) { const d = gap(u, o); return d > 3 && d < 10; }); });
         if (e.length >= 3) { const t = mid(e), u = nearest(t, by.throwTrap), d = dist(u, t) || 1, k = Math.min(5, d * 0.6) / d; cast('throwTrap', [u], { x: u.x + (t.x - u.x) * k, y: u.y + (t.y - u.y) * k }); }
       }
       // 적에게 붙들린 비싼 아군을 끌어온다
@@ -668,6 +683,7 @@
         const t = foes.slice().sort(function (a, b) { return b.price - a.price || dist(a, u) - dist(b, u); })[0];
         this.say('move', [u], { x: t.x, y: t.y }); this.hold(v, u, 20); return;
       }
+      for (const u of rest) if (this.spyCloud(v, u, foes, army)) return;
       // 평소에는 부대 뒤를 따라다닌다
       const base = army.length ? mid(army) : null;
       const e = foes.length ? nearest(base || spies[0], foes) : v.flag;
@@ -680,6 +696,22 @@
         const d = dist(base, e) || 1, to = this.inside(v, u, base.x + (base.x - e.x) / d * 3, base.y + (base.y - e.y) / d * 3);
         if (to && dist(u, to) > 3) { this.say('move', [u], to); this.hold(v, u, 20); }
       }
+    }
+
+    // 연막은 우리 근접이 붙는 던지는 무리 위에, 미끼는 맞붙기 바로 앞에 우리 앞줄보다 조금 앞에
+    spyCloud(v, u, foes, army) {
+      const up = function (id) { const i = u.skills.findIndex(function (k) { return k.id === id; }); return i >= 0 && u.cds[i] <= 0; };
+      if (!foes.length || !army.length) return false;
+      if (up('smoke')) {
+        const far = foes.filter(function (o) { return o.kind === 'direct'; }), p = far.length ? this.crowdAt(far, [], 3, [u], 18) : null;
+        const push = p ? army.filter(function (o) { return CLOSE[o.atk.kind] || o.atk.kind === 'ram'; }).filter(function (o) { const d = dist(o, p); return d > 3 && d < 10; }) : [];
+        if (p && p.value >= 100 && push.length >= 2 && !v.smokes.some(function (o) { return dist(o, p) < 4; })) { this.say('skill', [u], { skill: 'smoke', x: p.x, y: p.y }); return true; }
+      }
+      if (up('decoy')) {
+        const m = mid(army), e = nearest(m, foes), f = nearest(e, army), d = dist(f, e);
+        if (d > 6 && d < 12) { this.say('skill', [u], { skill: 'decoy', x: f.x + (e.x - f.x) / d * 2.5, y: f.y + (e.y - f.y) / d * 2.5 }); return true; }
+      }
+      return false;
     }
 
     // ── 길잡이: 부대 앞에서 보고, 적이 가까우면 물러난다 ──

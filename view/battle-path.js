@@ -18,12 +18,13 @@
   }
   // 겨눈 적의 자리. 안 보이면 마지막으로 본 자리
   function spot(b, me, id) {
-    const u = b.units[id]; if (!u) return null; if (u.alive && (G.noFog || b.visible(me, u))) { const s = V.units.get(id), p = { x: s.rx ?? u.x, y: s.ry ?? u.y, r: u.r, seen: true }; last.set(id, p); return p; }
+    const u = G.Ruse.find(id); if (!u) { const p = last.get(id); return p ? { x: p.x, y: p.y, r: p.r, seen: false } : null; } if (u.alive && (G.noFog || u.decoy || b.visible(me, u))) { const s = V.units.get(id), p = { x: s.rx ?? u.x, y: s.ry ?? u.y, r: u.r, seen: true }; last.set(id, p); return p; }
     const p = last.get(id); return p ? { x: p.x, y: p.y, r: p.r, seen: false } : null;
   }
   function read(b, me, o, u) {
     const A = G.Input.advance;
     if (o.type === 'attack') { const p = spot(b, me, o.target); return p && { kind: 'attack', id: o.target, x: p.x, y: p.y, r: p.r, seen: p.seen }; }
+    if (o.type === 'wall' && (G.Ruse.unit(o.wall) || (last.has(o.wall) && o.wall >= 100000))) { const p = spot(b, me, o.wall); return p && { kind: 'attack', id: o.wall, x: p.x, y: p.y, r: p.r, seen: p.seen }; } // 상대의 미끼: 진짜 적을 노릴 때와 같은 길
     if (o.type === 'follow') { const p = spot(b, me, o.target); return p && { kind: 'follow', id: o.target, x: p.x, y: p.y, r: p.r, seen: p.seen }; }
     if (o.type === 'cast') { const p = o.target >= 0 ? spot(b, me, o.target) : o; return p && { kind: 'cast', x: p.x, y: p.y }; } // 줄 세운 스킬
     if (o.type !== 'move' && o.type !== 'amove' && o.type !== 'patrol') return null;

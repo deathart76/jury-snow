@@ -6,7 +6,7 @@
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v24">
+<link rel="stylesheet" href="lobby.css?v=v25">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,7 +33,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .card .n{position:absolute;right:6px;bottom:7px;font-size:17px;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}.card .do{position:absolute;left:6px;bottom:9px;font-size:12px;color:var(--dim)}
 .card .hp{position:absolute;left:0;right:0;bottom:0;height:6px;background:#1d2a4d;z-index:2}.card .hp b{display:block;height:100%;background:#2dc873}
 .squad.part{box-shadow:0 0 0 3px #ffc58f}.squad:first-child:not(.on) .key{background:var(--go);color:var(--ink);font-size:14px;line-height:21px}.squad:first-child:not(.on) .do{color:var(--go2)}.squad.part .n{font-size:16px}
-.card .guard{display:none;position:absolute;right:4px;top:4px;width:22px;height:22px;fill:var(--me);stroke:#fff;stroke-width:2.5}.card.held .guard{display:block}.card .flag{position:absolute;left:8px;top:20px;width:26px;height:26px;fill:none}
+.card .guard{display:none;position:absolute;left:3px;bottom:8px;width:22px;height:22px;z-index:1;fill:var(--me);stroke:#fff;stroke-width:2.5}.card.held .guard{display:block}.card .flag{position:absolute;left:8px;top:20px;width:26px;height:26px;fill:none}
 .card.gone{filter:grayscale(1);opacity:.45}.card.ouch::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.7)}.card.danger .n{color:#d3200c}
 .digit{position:absolute;left:7px;top:3px;font-size:25px;line-height:28px;font-weight:900;z-index:1;color:#fff}.skill:not(.ready) .digit{color:#a9bbe6}
 .key{position:absolute;left:4px;top:4px;font-size:12px;font-weight:800;color:var(--ink);background:rgba(255,255,255,.82);border-radius:5px;padding:0 5px;line-height:17px;z-index:1}
@@ -122,10 +122,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 #toast.bad{background:#8f1f14}
 /* 싸우는 중에 읽는 글은 13px 아래로 내려가지 않는다. 스킬 이름만 칸이 좁아 그대로다 */
 #hud .card .do,#hud .key,#cmds .cmd:not(.main),#cmds .cmd[data-k=spread]{font-size:13px}#cmds .skill:not(.cooling) .rdy{font-size:13px}#cmds .cmd:not(.main){letter-spacing:-.4px}#hud .squad:first-child:not(.on) .key{font-size:13px;padding:0 3px;left:2px}#hud .squad:first-child:not(.on) .do{font-size:12px;letter-spacing:-.6px;right:3px}
+/* 카드가 좁으면 하는 일을 글로 적지 않는다: 점과 방패, 숫자만 남긴다 */
+#hud .card{container-type:inline-size}.card.gone .lights{display:none}
+@container (max-width:80px){#hud .squad:not(:first-child) .card .do{display:none}#hud .card.back .n{font-size:18px;white-space:nowrap}}
+@container (max-width:62px){#hud .card .do{display:none}#hud .card .guard{width:17px;height:17px;left:1px}#hud .card .lights{left:24px;gap:3px}#hud .card .n{font-size:18px;right:4px}}
 /* 판 밑에서 싸우는 중(battle-ui.js 의 thin): 바탕만 비치고 글과 그림은 남는다 */
 #squads .squad,#squads .card,#cmds,#cmds .cmd,#cmds .skill{transition:background-color .15s,transform .1s}
-#squads.thin:not(:hover) .squad{background-color:rgba(247,251,255,.12)}#squads.thin:not(:hover) .squad.front{background-color:rgba(255,157,46,.4)}#squads.thin:not(:hover) .card{background-color:rgba(219,232,249,.3)}#squads.thin:not(:hover) .card img{opacity:.6}
-#cmds.thin:not(:hover){background-color:rgba(247,251,255,.15)}#cmds.thin:not(:hover) .cmd:not(.on){background-color:rgba(219,232,249,.35)}#cmds.thin:not(:hover) .skill.none{background-color:transparent}
+#squads.thin:not(:hover) .squad{background-color:rgba(247,251,255,.6)}#squads.thin:not(:hover) .squad.front{background-color:rgba(255,157,46,.85)}#squads.thin:not(:hover) .card{background-color:rgba(219,232,249,.84)}
+#cmds.thin:not(:hover){background-color:rgba(247,251,255,.84)}#cmds.thin:not(:hover) .cmd:not(.on){background-color:rgba(219,232,249,.9)}#cmds.thin:not(:hover) .skill.none{background-color:transparent}
 #squads.thin:not(:hover) .n,#squads.thin:not(:hover) .do,#cmds.thin:not(:hover) .cmd,#cmds.thin:not(:hover) #front{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
 .card .more{position:absolute;right:4px;bottom:32px;font-size:15px;line-height:20px;color:#fff;background:#34416a;border-radius:9px;padding:0 6px 0 3px;display:flex;align-items:center;gap:1px}.card .more:empty{display:none}.squad:first-child .crowd{top:20px;width:22px}.feet{width:15px;height:15px;fill:currentColor}#wave>[hidden],#wave.lone>:not(#waveKing){display:none!important}#waveKing{display:flex;align-items:center;gap:2px;background:#ffe7a6;color:#7a4b00;border-radius:99px;padding:0 10px 0 5px;margin-right:-9px;height:22px}#wave.lone #waveKing{margin-left:-9px}#waveKing b{color:#7a4b00;margin-left:3px}#wave>span:first-child{display:flex;align-items:center;gap:3px}.card.back{opacity:1!important;filter:none!important}.card.back img{opacity:.35;filter:grayscale(1)}.card.back .n{left:0;right:0;bottom:12px;font-size:23px;color:var(--go2)}.squad.off .card.back,.squad.off{filter:none}
 .crown{width:15px;height:15px;fill:#ffb300;stroke:#7a4b00;stroke-width:1.6;vertical-align:-2px;margin-right:3px}.slot em,.unit em{font-style:normal;font-weight:800;font-size:12.5px;color:#7a4b00;background:#ffe7a6;border-radius:8px;padding:3px 7px;white-space:nowrap;margin-right:6px}.slot.hero,.unit.hero{background:#fff3d1;box-shadow:inset 0 0 0 2px #ffcf57}.step .cost{color:var(--go2);margin-right:6px}.slot.need{border-color:var(--go);color:var(--go2);background:#fff1e6}
@@ -166,7 +170,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 #giftAt{left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:radial-gradient(circle,#fff 17.5px,transparent 18.5px),conic-gradient(#cfc3e6 var(--p,0%),#7a35d8 0);box-shadow:0 0 0 1.5px #fff,0 2px 8px rgba(16,24,52,.4);display:grid;place-items:center}#giftPeg{left:0;top:0;width:0;height:0;visibility:hidden}.giftFly{left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:5}.giftFly svg{width:44px;height:44px;filter:drop-shadow(0 2px 3px rgba(16,24,52,.5))}#cmds .skill.hurry{animation:slotHop .3s ease-in-out 2}@keyframes slotHop{50%{transform:scale(1.12)}}#giftAt svg{width:30px;height:30px}#giftAt i{position:absolute;inset:0;transform:rotate(var(--a))}#giftAt i:before{content:"";position:absolute;left:46px;top:12px;border:10px solid transparent;border-left:13px solid #7a35d8;border-right:0}#giftAt.falling span,#giftAt span.hop{animation:giftHop .55s ease-in-out infinite}#giftAt span{display:grid}@keyframes giftHop{50%{transform:translateY(-6px) scale(1.12)}}
 #hud .card.gift::before{content:"";position:absolute;inset:0;border-radius:10px;z-index:3;pointer-events:none;animation:gift .85s ease-out both}@keyframes gift{0%{background:var(--gift);opacity:.75}100%{background:var(--gift);opacity:0}}#squads.charged .lights{z-index:4}#squads.charged .squad:not(.scout) .lights i{animation:dotUp .5s ease-out}@keyframes dotUp{0%{transform:scale(.3)}45%{transform:scale(1.6);background:#ffc23c}}#cmds.charged .cool{transition:height .3s ease-out}#cmds.charged .skill:not(.none){animation:fillUp .55s ease-out}@keyframes fillUp{40%{transform:scale(1.12);box-shadow:0 0 0 4px #ffc23c}}#wave.hurry{animation:hurry .45s ease-in-out 4}@keyframes hurry{50%{background:#ffd65a;transform:scale(1.09)}}
 .cmd[data-k=retreat].on{background:#0b7a53;color:#fff;box-shadow:inset 0 0 0 3px #8dffc4}
-#cmds .skill.next{outline:3px dashed #1672d6;outline-offset:-3px}#cmds .skill.next .rdy{font-size:13px}#cmds .skill.far{opacity:.62}.kit small em{font-style:normal;color:#0c4a34;font-size:15px;font-weight:800}#result .kit small{font-size:14px}#result #sides .flags small{font-size:15.5px!important;font-weight:800;color:var(--ink)}#toast button{min-height:0;margin:0 -12px 0 6px;background:#fff;color:var(--ink);border-radius:99px;padding:2px 12px;font-size:14px;font-weight:800}#front.come{background:var(--go);border-radius:9px;padding:0 8px}#front.come .key{background:#fff}.kit small em i,.flags i{font-style:normal;color:var(--dim)}
+#cmds .skill.next{outline:3px dashed #1672d6;outline-offset:-3px}#cmds .skill.next .rdy{font-size:13px}#cmds .skill.far{opacity:.62}/* 준비 화면의 높이는 부대를 고르기 전에도 같다. 상대 솜씨와 맵 줄이 움직이지 않는다 */#setup .sheet{display:flex;flex-direction:column;min-height:min(100%,680px)}#setup .sheet>#start{margin-top:auto}@media(max-width:1180px){#setup .sheet{min-height:min(100%,760px)}}#left .skills .gone{outline:2px dashed var(--go2);outline-offset:-2px}#left .skills .gone small{color:var(--go2)}#cmds .skill.mute .rdy{font-size:13px;left:14px;right:2px;white-space:nowrap;letter-spacing:-.4px}#cmds .skill.mute{background:#5b2f3a}.kit small em{font-style:normal;color:#0c4a34;font-size:15px;font-weight:800}#result .kit small{font-size:14px}#result #sides .flags small{font-size:15.5px!important;font-weight:800;color:var(--ink)}#toast button{min-height:0;margin:0 -12px 0 6px;background:#fff;color:var(--ink);border-radius:99px;padding:2px 12px;font-size:14px;font-weight:800}#front.come{background:var(--go);border-radius:9px;padding:0 8px}#front.come .key{background:#fff}.kit small em i,.flags i{font-style:normal;color:var(--dim)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.cmd.breathe{box-shadow:inset 0 0 0 4px #1672d6}}
 </style></head>
 <body>
@@ -193,44 +197,45 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v24"></script>
-<script src="../vendor/three.min.js?v=v24"></script>
-<script src="../core/units.js?v=v24"></script>
-<script src="../core/battle.js?v=v24"></script>
-<script src="../core/commander.js?v=v24"></script>
-<script src="../core/rivals.js?v=v24"></script>
-<script src="../core/maps.js?v=v24"></script>
-<script src="../net/config.js?v=v24"></script>
-<script src="../net/room.js?v=v24"></script>
-<script src="../net/transport.js?v=v24"></script>
-<script src="../net/match.js?v=v24"></script>
-<script src="../net/session.js?v=v24"></script>
-<script src="maps-pick.js?v=v24"></script>
-<script src="armies.js?v=v24"></script>
-<script src="models.js?v=v24"></script>
-<script src="looks.js?v=v24"></script>
-<script src="battle-info.js?v=v24"></script>
-<script src="battle-runes.js?v=v24"></script>
-<script src="battle-faction.js?v=v24"></script>
-<script src="battle-box.js?v=v24"></script>
-<script src="battle-sound.js?v=v24"></script>
-<script src="battle-world.js?v=v24"></script>
-<script src="battle-rocks.js?v=v24"></script>
-<script src="battle-deeds.js?v=v24"></script>
-<script src="battle-sneak.js?v=v24"></script>
-<script src="battle-draw.js?v=v24"></script>
-<script src="battle-song.js?v=v24"></script>
-<script src="battle-moves.js?v=v24"></script>
-<script src="battle-runefx.js?v=v24"></script>
-<script src="battle-items.js?v=v24"></script>
-<script src="battle-ease.js?v=v24"></script>
-<script src="battle-input.js?v=v24"></script>
-<script src="battle-path.js?v=v24"></script>
-<script src="battle-ui.js?v=v24"></script>
-<script src="battle-tip.js?v=v24"></script>
-<script src="battle-friends.js?v=v24"></script>
-<script src="battle-main.js?v=v24"></script>
-<script src="lobby.js?v=v24"></script>
-<script src="lobby-battle.js?v=v24"></script>
-<script src="fresh.js?v=v24"></script>
+<script src="../net/version.js?v=v25"></script>
+<script src="../vendor/three.min.js?v=v25"></script>
+<script src="../core/units.js?v=v25"></script>
+<script src="../core/battle.js?v=v25"></script>
+<script src="../core/commander.js?v=v25"></script>
+<script src="../core/rivals.js?v=v25"></script>
+<script src="../core/maps.js?v=v25"></script>
+<script src="../net/config.js?v=v25"></script>
+<script src="../net/room.js?v=v25"></script>
+<script src="../net/transport.js?v=v25"></script>
+<script src="../net/match.js?v=v25"></script>
+<script src="../net/session.js?v=v25"></script>
+<script src="maps-pick.js?v=v25"></script>
+<script src="armies.js?v=v25"></script>
+<script src="models.js?v=v25"></script>
+<script src="looks.js?v=v25"></script>
+<script src="battle-info.js?v=v25"></script>
+<script src="battle-runes.js?v=v25"></script>
+<script src="battle-faction.js?v=v25"></script>
+<script src="battle-box.js?v=v25"></script>
+<script src="battle-sound.js?v=v25"></script>
+<script src="battle-world.js?v=v25"></script>
+<script src="battle-rocks.js?v=v25"></script>
+<script src="battle-deeds.js?v=v25"></script>
+<script src="battle-sneak.js?v=v25"></script>
+<script src="battle-draw.js?v=v25"></script>
+<script src="battle-song.js?v=v25"></script>
+<script src="battle-moves.js?v=v25"></script>
+<script src="battle-ruse.js?v=v25"></script>
+<script src="battle-runefx.js?v=v25"></script>
+<script src="battle-items.js?v=v25"></script>
+<script src="battle-ease.js?v=v25"></script>
+<script src="battle-input.js?v=v25"></script>
+<script src="battle-path.js?v=v25"></script>
+<script src="battle-ui.js?v=v25"></script>
+<script src="battle-tip.js?v=v25"></script>
+<script src="battle-friends.js?v=v25"></script>
+<script src="battle-main.js?v=v25"></script>
+<script src="lobby.js?v=v25"></script>
+<script src="lobby-battle.js?v=v25"></script>
+<script src="fresh.js?v=v25"></script>
 </body></html>

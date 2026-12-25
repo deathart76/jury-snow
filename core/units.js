@@ -510,8 +510,12 @@
         { id: 'mittenGrab', name: '장갑 훔치기', use: '둘레 적의 스킬을 늦춘다. 스킬이 센 상대를 상대할 때', cast: 'instant', who: 'one', windup: 20, cooldown: 750,
           p: { radius: 2.5, add: 180, heroAdd: 90, lock: 360 } },
         { id: 'pileRaid', name: '눈더미 털기', planned: true, use: '적 캠프 눈더미의 눈을 덜어 낸다. 물러나 고치는 상대를 상대할 때' },
-        { id: 'smoke', name: '눈가루 연막', planned: true, use: '한동안 그 자리에 있는 적의 시야를 줄인다. 사거리가 긴 상대를 상대할 때' },
-        { id: 'decoy', name: '미끼 눈사람', planned: true, use: '가짜 눈먼지와 가짜 눈사람을 세운다. 상대의 정찰을 속일 때' }
+        // 한 사람이 함께 cap 개까지(넘으면 가장 오래된 것이 걷힌다). 반지름 radius 의 구름을 dur 스텝 동안 깐다. 구름 안이나 구름 너머로는 직사가 reach 칸까지만 닿는다(양쪽 모두)
+        { id: 'smoke', name: '눈가루 연막', use: '구름에 걸린 직사는 코앞까지만 닿는다. 사거리가 긴 상대를 상대할 때', cast: 'point', who: 'one', range: 5, windup: 15, cooldown: 900,
+          p: { radius: 3, dur: 180, reach: 3, cap: 1 } },
+        // 가짜 병사 count 명을 gap 칸 사이로 세운다. 한 사람이 함께 cap 무리까지(넘으면 가장 오래된 무리가 사라진다). 상대에게는 진짜로 보이고, 맞거나 적의 몸이 닿으면 눈사람으로 드러나 사라진다
+        { id: 'decoy', name: '미끼 눈사람', use: '진짜 같은 가짜 병사를 세워 적의 첫 공격을 헛되게 한다. 먼저 맞붙거나 정찰을 속일 때', cast: 'point', who: 'one', range: 4, windup: 15, cooldown: 900,
+          p: { count: 4, gap: 1.1, dur: 300, cap: 1 } }
       ]
     },
     {
@@ -644,7 +648,10 @@
         // 버팀 가락: 받는 순간 멈칫과 느려짐이 풀리고, dur 스텝 동안 받는 피해가 cut(‰) 만큼 준다. 돌격 가락과 잠금(lock)을 함께 써서 한 병사는 한 번에 한 가락만 받는다
         // 저절로는 1초 안에 맞은 둘레 아군이 autoCount 명이거나 멈칫한 아군이 autoStun 명일 때
         { id: 'holdDrum', name: '버팀 가락', use: '둘레 아군이 훨씬 덜 아프고 조금 빨라지며 멈칫에서 풀린다. 버티거나 물러날 때', cast: 'instant', who: 'one', windup: 15, cooldown: 600, auto: true, autoWhen: 'brunt',
-          p: { dur: 180, radius: 10, cut: 750, speedPermille: 1250, lock: 300, fade: 15, autoCount: 5, autoStun: 3 } }
+          p: { dur: 180, radius: 10, cut: 750, speedPermille: 1250, lock: 300, fade: 15, autoCount: 5, autoStun: 3 } },
+        // 엇박 북: 둘레 적의 준비 중인 스킬과 울리는 가락을 끊고 dur 스텝 동안 스킬을 못 쓰게 한다. 끝난 뒤 ward 스텝은 다시 안 걸린다
+        { id: 'offbeat', name: '엇박 북', use: '둘레 적의 준비 중인 스킬을 끊고 잠깐 스킬을 막는다. 스킬에 기대는 상대를 상대할 때', cast: 'instant', who: 'one', windup: 24, cooldown: 900,
+          p: { radius: 10, dur: 60, ward: 120, backswing: 10 } }
       ]
     },
     {
