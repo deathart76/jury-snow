@@ -23,7 +23,7 @@
 
   V.doom = doom; V.hatch = (...a) => strip.lay(...a); // 상대 것이 떨어질 자리와 상대의 빗금 바닥. 다른 파일도 쓴다
 
-  V.start = (battle, player) => { b = battle; me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Items.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
+  V.start = (battle, player) => { b = battle; me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Items.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
 
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
@@ -80,8 +80,8 @@
     for (const p of b.prints) if (!V.prints.has(p)) { let from = null; for (const [q, i] of V.prints) if (q.team === p.team && Math.hypot(q.x - p.x, q.y - p.y) < 1.6 && (!from || q.born > from.born)) from = { x: q.x, y: q.y, born: q.born, yaw: i.yaw, side: i.side }; V.prints.set(p, { yaw: from ? Math.atan2(-(p.y - from.y), p.x - from.x) : 0, side: from ? -from.side : 1 }); }
     if (V.prints.size > b.prints.length) { const live = new Set(b.prints); for (const p of V.prints.keys()) if (!live.has(p)) V.prints.delete(p); }
     // 눈벽: 적의 벽은 마지막으로 본 모습으로 남긴다
-    const have = new Set(); for (const w of b.walls) { have.add(w.id); if (w.team === me || seenAt(w.x, w.y) || G.noFog) { const o = V.walls.get(w.id) || { t: now }; Object.assign(o, { x: w.x, y: w.y, ux: w.ux, uy: w.uy, hl: w.hl, ht: w.ht, hp: w.hp / w.maxHp, team: w.team, owner: w.owner, doll: !!w.doll }); V.walls.set(w.id, o); } }
-    for (const [id, w] of V.walls) if (!have.has(id) && (w.team === me || seenAt(w.x, w.y) || G.noFog)) V.walls.delete(id);
+    const have = new Set(); for (const w of b.walls) { have.add(w.id); if (w.team === me || seenAt(w.x, w.y) || G.noFog) { const o = V.walls.get(w.id) || { t: now }; Object.assign(o, { x: w.x, y: w.y, ux: w.ux, uy: w.uy, hl: w.hl, ht: w.ht, hp: w.hp / w.maxHp, team: w.team, owner: w.owner, doll: !!w.doll, seen: b.now }); V.walls.set(w.id, o); } }
+    for (const [id, w] of V.walls) if ((!have.has(id) && (w.team === me || seenAt(w.x, w.y) || G.noFog)) || (!w.doll && b.now - w.seen > 450)) V.walls.delete(id); // 못 본 지 15초(눈벽이 서 있는 시간)가 지나면 이미 녹았을 벽이다
   };
 
   // 맞은 자리에 어느 쪽에서 날아왔는지 잠깐 보인다. 쏜 자리를 짚어 낼 수 없게 여덟 방향으로만 알린다. 가까운 자리에 겹치면 하나만
@@ -101,9 +101,16 @@
   // 일이 벌어진 자리(스페이스로 가 본다). 가까운 곳에서 이어지는 일은 하나로 친다. calm: 캠프에 온 일처럼 급하지 않은 것이라 싸우는 곳 다음에 보인다
   V.spots = []; V.note = (x, y, calm = false) => { const q = V.spots.find((o) => Math.hypot(o.x - x, o.y - y) < 8 && wall - o.t < 10); if (q) { q.t = wall; q.calm = q.calm && calm; return; } V.spots.push({ x, y, t: wall, calm }); if (V.spots.length > 6) V.spots.shift(); };
   const song = (id) => { const q = id === 'chargeDrum' || id === 'holdDrum' ? G.Input.deaf(id) : null; return q && (q.on ? `이미 가락을 듣고 있어요 (${q.sec}초 뒤)` : `방금 가락을 들었어요 (${q.sec}초 뒤)`); };
-  const NONE = { dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => NONE[id] || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요' };
+  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => NONE[id] || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요' };
   // 스파이의 은신이 풀렸을 때 할 말. 맞았거나 던졌거나 코앞(5칸)에 적이 보이면 들킨 것이고, 묻고 빠져나왔으면 돌아온 것이다. 둘 다 아니면 말하지 않는다
   const back = (u, s) => (b.now - u.lastHurt < 3 || u.act || b.live.some((o) => o.team !== u.team && !o.guide && shown(o) && Math.hypot(o.x - u.x, o.y - u.y) < 5) ? '모습이 드러났다' : s.did ? '돌아왔다' : '');
+  // 내가 심은 시한폭탄이 터졌다. 작은 지도의 반짝임은 늘, 한 줄은 화면 밖일 때만. 잇따라 터지면 하나로 합친다. 맞은 수(foes, pals)는 엔진이 줄 때만 쓴다
+  const planted = new Map(); let blew = null;
+  function burst(e, kind) {
+    V.pings.push({ x: e.x, y: e.y, t: wall, boom: true }); V.note(e.x, e.y, true); if (W.onScreen(W.toScreen(e.x, e.y), -20)) return;
+    if (!blew || wall - blew.t > 3) blew = { n: 0, foes: 0, pals: 0, known: false, rock: true }; blew.t = wall; blew.n++; blew.rock = blew.rock && kind === 'boulder'; if (e.foes !== undefined) { blew.known = true; blew.foes += e.foes; blew.pals += e.pals || 0; }
+    const q = blew; G.UI.news(`${q.rock ? '째깍 바위가' : '눈덩이가'} 터졌어요${q.n > 1 ? ` ×${q.n}` : ''}${q.known ? ` · ${q.foes ? `적 ${q.foes}명 맞음` : '맞은 적 없음'}${q.pals ? `, 우리 ${q.pals}명도 맞음` : ''}` : ''}`, 'burst');
+  }
   function event(e) {
     if (e.k === 'no') { if (e.player === V.player && NO[e.why]) { G.UI.toast(NO[e.why](e.skill)); G.sound('no'); } return; } // 엔진이 받지 않은 스킬의 까닭
     const u = e.id !== undefined && e.k !== 'heap' && e.k !== 'wall' && e.k !== 'wallHit' && e.k !== 'plant' && e.k !== 'tick' && e.k !== 'defuse' && e.k !== 'pit' && e.k !== 'rollEnd' ? b.units[e.id] : null, s = u ? V.units.get(u.id) : null, see = u ? shown(u) || (s.seen && e.k === 'die') : false, x = u ? u.x : e.x, y = u ? u.y : e.y, vol = loud(x || 0, y || 0);
@@ -146,7 +153,8 @@
       case 'ram': if (see) { V.puff(x, y, 0.5, 12, 1.1, 0.24, '#ffffff', 0.55); tell(u, '쾅!', '#fff3c4', 20, 0.7); } return;
       case 'ramStop': if (see) tell(u, '막혔다!', '#ffd0c4', 14, 0.9); return;
       case 'covered': if (see) { V.puff(x, y, 0.8, 8, 0.5, 0.16); } return;
-      case 'plant': { const q = b.balls.find((o) => o.id === e.id), d = q && V.units.get(q.src); if (d) d.did = true; } G.sound('alarm', 0.6); V.pings.push({ x, y, t: wall }); return;
+      case 'tick': if (planted.has(e.id)) burst(e, planted.get(e.id)); planted.delete(e.id); return;
+      case 'plant': { const q = b.balls.find((o) => o.id === e.id), d = q && V.units.get(q.src); if (d) d.did = true; if (q && q.owner === V.player) planted.set(q.id, q.kind); } G.sound('alarm', 0.6); V.pings.push({ x, y, t: wall }); return;
       case 'defuse': { const d = b.units[e.by]; if (d.team === me || shown(d)) tell(d, '째깍 해체!', '#c9ffe9', 15, 1.2); return; }
       case 'wall': if (seenAt(x, y) || G.noFog) { V.puff(x, y, 0.4, 10, 1.4, 0.2); G.sound('thump', vol); } return;
       case 'wallHit': { const w = V.walls.get(e.id); if (w && seenAt(w.x, w.y)) { V.puff(w.x + (Math.random() - 0.5) * 2 * w.ux, w.y + (Math.random() - 0.5) * 2 * w.uy, 0.6, 3, 0.4, 0.09); G.sound('hit', loud(w.x, w.y) * 0.6); } return; }
@@ -157,7 +165,7 @@
     }
   }
   // 화면 밖에서 내 유닛이 맞으면 알린다
-  function alarm(u) { const s = V.units.get(u.id); if (W.onScreen(W.toScreen(s.x, s.y), -10)) return; const p = V.pings.find((q) => !q.die && Math.hypot(q.x - u.x, q.y - u.y) < 8 && wall - q.t < 2.5); if (p) return; V.pings.push({ x: u.x, y: u.y, t: wall }); if (u.owner === V.player) G.sound('alarm', 0.5); }
+  function alarm(u) { const s = V.units.get(u.id); if (W.onScreen(W.toScreen(s.x, s.y), -10)) return; const p = V.pings.find((q) => !q.die && !q.boom && Math.hypot(q.x - u.x, q.y - u.y) < 8 && wall - q.t < 2.5); if (p) return; V.pings.push({ x: u.x, y: u.y, t: wall }); if (u.owner === V.player) G.sound('alarm', 0.5); }
 
   // ───────── 유닛의 동작 고르기 ─────────
   function pose(u, s) {
@@ -167,6 +175,9 @@
     if (b.over && u.type === 'rabbitHero' && b.result.winner === u.team) return set('win', (wall + s.seed) % 1.2);
     if (u.forced && u.forced.air) { const [from, to] = G.AIR[u.type], t = lerp(from, to, clamp(1 - (u.forced.left - V.alpha) / u.forced.total, 0, 1)); s.clip = 'skill'; s.t0 = now + frac - t; out.radius = u.forced.p.radius; return set('skill', t); } // 덮치기와 깡충: 떠 있는 동안을 엔진에 맞춘다
     if (u.stun > 8 || (u.stun > 0 && s.clip === 'stun')) { if (s.clip !== 'stun') s.t0 = now; s.clip = 'stun'; return set('stun', now - s.t0); }
+    { const j = G.Moves.leap(u); if (j >= 0) { s.clip = ''; return Object.assign(set('jump', j * 0.5), { moving: true }); } } // 뛰어넘는 중
+    if (u.dragTo >= 0) { s.clip = 'attack'; s.t0 = now + frac - 0.5; return set('attack', 0.2 + 0.3 * clamp(1 - (u.dragEnd - b.now - V.alpha) / 18, 0, 1)); } // 문 채로 머리를 흔들며 물러난다
+    if (u.patchT > 0 || (u.act === 'windup' && u.cast && u.cast.id === 'patchUp')) { if (s.clip !== 'patch') s.t0 = now; s.clip = 'patch'; return set('patch', now + frac - s.t0); }
     if (u.fuse >= 0) { s.clip = 'fuse'; return set('attack', clamp(1 - (u.fuse - V.alpha) / Math.max(1, u.atk.windup), 0, 1) * hit.attack); }
     if (G.Moves.still(u)) { s.clip = ''; return set('idle', now); }
     if (u.act === 'windup') {
@@ -186,7 +197,7 @@
     return set(st === 'set' ? 'deployed' : 'idle', now);
   }
   // 낚싯줄 길이: 날아가는 동안은 끝까지, 걸리면 걸린 자리까지. 모형의 줄 빠르기가 엔진과 같아 때가 맞는다
-  function reach(u, s, l) { const long = u.actKind === 'skill'; if (u.act === 'windup') s.reach = (long && u.cast && u.cast.p.range ? u.cast.p.range : u.atk.range) + u.r; else if (l && l.back && !s.hooked) s.reach = Math.hypot(l.x - u.x, l.y - u.y); s.hooked = !!(l && l.back); return s.reach; }
+  function reach(u, s, l) { const long = u.actKind === 'skill'; if (u.act === 'windup') s.reach = (long && u.cast && (u.cast.p.range || u.cast.p.ahead) ? u.cast.p.range || u.cast.p.ahead : u.atk.range) + u.r; else if (l && l.back && !s.hooked) s.reach = Math.hypot(l.x - u.x, l.y - u.y); s.hooked = !!(l && l.back); return s.reach; }
   const turn = (from, to, k) => { let d = (to - from) % (PI * 2); if (d > PI) d -= PI * 2; if (d < -PI) d += PI * 2; return from + d * k; };
   const color = (o) => G.hue(b, V.player, o.owner ?? o.id), tint = (o) => G.M.TEAMS[color(o)].color; // o: 주인(owner)이 적힌 것이나 사람
 
@@ -279,9 +290,9 @@
     }
     for (const s of b.shells) {
       const own = s.team === me, see = own || s.open || seenAt(s.x, s.y) || G.noFog, k = clamp((s.dur - s.t + alpha) / s.dur, 0, 1), big = s.kind === 'bigBall'; if (!see) continue;
-      if (own) { floor.lay(s.x, s.y, s.rOut, '#58c7ff', 0.2); floor.lay(s.x, s.y, s.rOut * k, '#58c7ff', 0.3, 0.014); } else doom(s.x, s.y, s.rOut, k); if (!own) crowd.target({ x: s.x, z: s.y, radius: s.rOut, k }); if (ROCK[s.kind]) { if (own || G.noFog || k > 0.82 || seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) crowd.rock({ fromX: s.sx, fromZ: s.sy, x: s.x, z: s.y, k, radius: ROCK[s.kind] }); continue; } // 상대 바위는 보이는 곳과 마지막 구간에서만. 쏜 자리를 드러내지 않는다
+      if (own) { floor.lay(s.x, s.y, s.rOut, '#58c7ff', 0.2); floor.lay(s.x, s.y, s.rOut * k, '#58c7ff', 0.3, 0.014); } else doom(s.x, s.y, s.rOut, k); if (!own && s.kind !== 'scatter') crowd.target({ x: s.x, z: s.y, radius: s.rOut, k }); if (ROCK[s.kind]) { if (own || G.noFog || k > 0.82 || seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) crowd.rock({ fromX: s.sx, fromZ: s.sy, x: s.x, z: s.y, k, radius: ROCK[s.kind] }); continue; } // 상대 바위는 보이는 곳과 마지막 구간에서만. 쏜 자리를 드러내지 않는다
       if (!own && !G.noFog && k < 0.7 && !seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) continue; // 안개 속의 쏜 자리는 드러내지 않는다
-      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : own ? 0.26 : 0.36); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
+      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
       for (let i = 1; i < (own ? 4 : 8); i++) { const q = Math.max(0, k - i * (own ? 0.05 : 0.032)); if (!own && !G.noFog && !seenAt(lerp(s.sx, s.x, q), lerp(s.sy, s.y, q))) break; crowd.fx('puff', lerp(s.sx, s.x, q), 1.1 * (1 - q) + Math.sin(q * PI) * (2 + d * 0.22), lerp(s.sy, s.y, q), (big ? 0.34 : own ? 0.15 : 0.24) * (1 - i * (own ? 0.22 : 0.11)), own ? '#ffffff' : '#ff8a5c'); }
     }
     for (const q of b.balls) { // 째깍 눈덩이는 모두에게, 안개 속에서도 보인다. 터질 자리의 판은 battle-moves.js 가 깐다
@@ -291,9 +302,9 @@
     for (const { o, open } of V.pits.values()) if (!o.kind || o.kind === 'pit') { crowd.pit({ x: o.x, z: o.y, team: color(o), foe: o.team !== me, open, fill: o.fill, seen: true, time: t }); } // 둘레의 판(누가 깔았나)은 battle-song.js 가 깐다
     for (const o of b.rollers) if (o.team === me || seenAt(o.x, o.y) || G.noFog) { const back = o.speed / SPS * (1 - alpha); crowd.roller({ x: o.x - o.dx * back, z: o.y - o.dy * back, yaw: Math.atan2(-o.dy, o.dx), dist: o.gone - back, radius: o.r }); if (o.team !== me) strip.lay(o.x + o.dx * 0.9, o.y + o.dy * 0.9, o.r + 0.15, '#ff5a3c', 0.34); }
     for (const w of V.walls.values()) { if (w.doll) continue; /* 눈사람 친구는 battle-items.js 가 그린다 */ // 눈벽. 밑단의 띠와 작은 깃발이 쌓은 편의 색이다
-      { const a = Math.atan2(-w.uy, w.ux) * 180 / PI, hex = tint(w), px = w.x + w.ux * (w.hl - 0.25), py = w.y + w.uy * (w.hl - 0.25); crowd.fx('block', w.x, 0.1, w.y, [w.hl * 2 + 0.3, 0.2, w.ht * 2 + 0.34], hex, [0, a, 0]); crowd.fx('block', px, 1.15, py, [0.07, 1.1, 0.07], '#8a6a52'); crowd.fx('block', px + 0.32, 1.52, py, [0.6, 0.36, 0.05], hex, [0, Math.sin(t * 4 + w.x) * 10, 0]); }
-      w.low = (w.low || 0) + ((behind(w) ? 1 : 0) - (w.low || 0)) * 0.12; const n = Math.max(3, Math.round(w.hl * 2 / 0.6)), yaw = Math.atan2(-w.uy, w.ux) * 180 / PI, up = clamp((t - w.t) / 0.2, 0.05, 1) * (1 - 0.55 * w.low), rows = w.hp > 0.55 ? 2 : 1; // 벽 뒤에 병사가 있으면 벽을 낮춰 몸이 보이게 한다(그림만)
-      for (let j = 0; j < rows; j++) for (let i = 0; i < n - (j ? 1 : 0); i++) { const k = ((i + 0.5 + j * 0.5) / n - 0.5) * 2 * w.hl; crowd.fx('block', w.x + w.ux * k, (0.27 + j * 0.46) * up * (w.hp < 0.25 ? 0.7 : 1), w.y + w.uy * k, [w.hl * 2 / n * 0.98, 0.5 * up, w.ht * 1.9], (i + j) % 2 ? '#e3eefc' : '#ffffff', [0, yaw, 0]); }
+      { const a = Math.atan2(-w.uy, w.ux) * 180 / PI, hex = tint(w), px = w.x + w.ux * (w.hl - 0.25), py = w.y + w.uy * (w.hl - 0.25); const old = b.now - w.seen > 3; /* 안개 속의 기억: 편 색과 깃발 없이 눈에 묻힌 모습 */ crowd.fx('block', w.x, 0.1, w.y, [w.hl * 2 + 0.3, 0.2, w.ht * 2 + 0.34], old ? '#a9b9d6' : hex, [0, a, 0]); if (!old) crowd.fx('block', px, 1.15, py, [0.07, 1.1, 0.07], '#8a6a52'); if (!old) crowd.fx('block', px + 0.32, 1.52, py, [0.6, 0.36, 0.05], hex, [0, Math.sin(t * 4 + w.x) * 10, 0]); }
+      w.low = (w.low || 0) + ((behind(w) ? 1 : 0) - (w.low || 0)) * 0.12; const n = Math.max(3, Math.round(w.hl * 2 / 0.6)), yaw = Math.atan2(-w.uy, w.ux) * 180 / PI, up = clamp((t - w.t) / 0.2, 0.05, 1) * (1 - 0.55 * w.low) * (b.now - w.seen > 3 ? 0.55 : 1), rows = w.hp > 0.55 ? 2 : 1; // 벽 뒤에 병사가 있으면 벽을 낮춰 몸이 보이게 한다(그림만)
+      for (let j = 0; j < rows; j++) for (let i = 0; i < n - (j ? 1 : 0); i++) { const k = ((i + 0.5 + j * 0.5) / n - 0.5) * 2 * w.hl; crowd.fx('block', w.x + w.ux * k, (0.27 + j * 0.46) * up * (w.hp < 0.25 ? 0.7 : 1), w.y + w.uy * k, [w.hl * 2 / n * 0.98, 0.5 * up, w.ht * 1.9], b.now - w.seen > 3 ? ((i + j) % 2 ? '#c3d2ea' : '#cddaf0') : (i + j) % 2 ? '#e3eefc' : '#ffffff', [0, yaw, 0]); }
     }
     for (const [p, i] of V.prints) { const foe = p.team !== me; if (foe && !(b.printSeen(me, p) && (seenAt(p.x, p.y) || G.noFog))) continue; crowd.foot(p.x, p.y, i.yaw, i.side, 1 - (b.now + alpha - p.born) / (p.until - p.born), foe); }
     for (const f of b.flares) if (f.team === me) crowd.zone({ x: f.x, z: f.y, radius: f.r * 1.1, hex: '#fff3c4', alpha: 0.5 * clamp((f.until - b.now) / 20, 0, 1) });
@@ -428,14 +439,14 @@
     for (const u of b.live) if (u.team === me && G.sel.has(u.id)) dot(u.x, u.y, 1.5 * Math.max(1.05, 1.9 * small), '#ffffff'); // 고른 부대는 흰 받침
     if (crowded) { for (const mine of [false, true]) for (const u of b.live) if ((u.owner === V.player) === mine && (u.team === me || shown(u))) G.friends.shape(c, color(u), u.x, u.y, Math.max(u.guide ? 0.9 : 1.3, (u.guide ? 1.7 : 2.7) * small)); } // 셋 넷이면 색에 모양을 더한다. 내 것이 맨 위
     else for (const u of b.live) if (u.team === me) dot(u.x, u.y, u.guide ? 0.8 : 1.05, u.guide ? '#9ed0ff' : '#1f63ee'); else if (shown(u)) dot(u.x, u.y, u.guide ? 0.8 : 1.15, tint(u));
-    for (const q of b.balls) { dot(q.x, q.y, 3, 'rgba(255,201,60,0.55)'); dot(q.x, q.y, 1.2, '#ff8a1f'); } for (const p of V.pings) { const a = (wall - p.t) / 2.6; dot(p.x, p.y, (3 + (a * 3 % 1) * 9) * small, `rgba(255,60,30,${0.7 * (1 - a)})`); }
+    for (const q of b.balls) { dot(q.x, q.y, 3, 'rgba(255,201,60,0.55)'); dot(q.x, q.y, 1.2, '#ff8a1f'); } for (const p of V.pings) { const a = (wall - p.t) / 2.6; if (p.boom) { const z = Math.max(0, 1 - a * 1.5); c.save(); c.translate(p.x, p.y); c.fillStyle = `rgba(255,255,255,${z})`; c.strokeStyle = `rgba(255,138,31,${1 - a})`; c.lineWidth = 2.4 * small; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 5 * small * z, 0, 7); c.fill(); c.beginPath(); for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4, r = (6 + a * 8) * small; c.moveTo(Math.cos(g) * r, Math.sin(g) * r); c.lineTo(Math.cos(g) * (r + 6 * small * (1 - a)), Math.sin(g) * (r + 6 * small * (1 - a))); } c.stroke(); c.restore(); continue; } /* 내 시한폭탄이 터진 자리: 여덟 갈래 반짝임 */ dot(p.x, p.y, (3 + (a * 3 % 1) * 9) * small, `rgba(255,60,30,${0.7 * (1 - a)})`); }
     for (const h of b.shells) if (h.team !== me && (h.open || seenAt(h.x, h.y))) dot(h.x, h.y, h.rOut, 'rgba(255,90,60,0.5)');
     { const c0 = G.Input.core(); if (c0) { const p = (wall * 0.7) % 1; dot(c0.x, c0.y, (5 + p * 9) * small, `rgba(160,255,205,${0.55 * (1 - p)})`); } } // 내 부대가 있는 곳은 늘 번진다
     if (V.king) { const { u, t } = V.king, age = wall - t; if (age > 5 || !u.alive) V.king = null; else if (shown(u)) { const p = age * 1.4 % 1; c.beginPath(); c.arc(u.x, u.y, (5 + p * 12) * small, 0, 7); c.lineWidth = 3 * small; c.strokeStyle = `rgba(214,30,10,${1 - p})`; c.stroke(); dot(u.x, u.y, 5 * small, '#ffffff'); dot(u.x, u.y, 3.6 * small, tint(u)); } } // 처음 본 상대 영웅
     G.Items.mini(c, small);
     if (V.waiting.size && (wall * 1.6) % 1 < 0.6) { const l = [...V.waiting].map((id) => b.units[id]), x = l.reduce((v, u) => v + u.x, 0) / l.length, y = l.reduce((v, u) => v + u.y, 0) / l.length; dot(x, y, 7 * small, '#ffffff'); dot(x, y, 5 * small, '#ffb300'); } // 캠프에서 명령을 기다리는 병사
     if (V.arrive) { const age = (wall - V.arrive.t) / 3; if (age < 1) dot(V.arrive.x, V.arrive.y, (3 + (age * 3 % 1) * 13) * small, `rgba(255,214,90,${(0.95 * (1 - age * 3 % 1)).toFixed(3)})`); else V.arrive = null; } // 예비대나 영웅이 온 자리
-    mini.parentNode.classList.toggle('alarm', !G.watching && V.pings.some((p) => !p.die && wall - p.t < 1.6));
+    mini.parentNode.classList.toggle('alarm', !G.watching && V.pings.some((p) => !p.die && !p.boom && wall - p.t < 1.6));
     // 지금 보고 있는 곳
     const q = [[W.inset.l, W.inset.t], [W.w - W.inset.r, W.inset.t], [W.w - W.inset.r, W.h - W.inset.b], [W.inset.l, W.h - W.inset.b]].map(([x, y]) => W.toField(x, y)).map((p) => ({ x: p.x, y: p.y })); c.beginPath(); q.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fill(); c.lineWidth = 1.6 * MM.r / k; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.stroke();
   };

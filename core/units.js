@@ -62,6 +62,8 @@
       // 몸 거리의 squeezeDepth 까지. 겹친 채로는 squeezeMax 스텝까지 버티고, 벗어나면 스텝마다 squeezeOut 씩 돌아온다. 적과 멈춘 병사끼리는 그대로다
       slackPermille: 700, squeezeAfter: 2, squeezeIn: 0.34, squeezeOut: 0.08, squeezeDepth: 0.7, squeezeMax: 60,
       slowFloorPermille: 400, // 느려짐이 겹쳐도 속도는 원래의 40% 아래로 내려가지 않는다
+      neckGap: 7,             // 양쪽이 막힌 틈이 이보다 좁으면 좁은 목이다. 그 안에서는 아군끼리 몸을 줄여 비집지 않는다
+      turnDist: 6,            // 벽 모서리에서 이만큼 안에서는 무리와 발을 맞추지 않고 제 속도로 돈다
       gridCell: 0.5           // 길찾기 격자 한 칸
     },
     // 함께 걷기: 이동·어택땅을 함께 받은 무리는 가장 느린 유닛에 맞춰 걷는다

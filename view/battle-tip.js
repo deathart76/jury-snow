@@ -6,7 +6,7 @@
   let on = null, timer = 0;
   const rune = (id) => { const r = G.runeById(id); return r && `${r.kind === 'big' ? G.Flag.icon(r) : G.runeIcon(r)}<div><strong>${r.name}</strong><p>${r.use}</p><p><b class="up">▲</b> ${r.good}</p><p><b class="down">▼</b> ${r.bad}</p></div>`; };
   // 스킬을 쓰는 법 한 줄: 겨누나 바로 나가나, 얼마 만에 다시 쓰나
-  const how = (sk) => `${sk.cast === 'instant' ? '누르면 바로 써요' : sk.cast === 'target' ? '누르고 적을 클릭해요' : sk.cast === 'dir' ? '누르고 쏠 쪽을 클릭해요' : '누르고 쓸 자리를 클릭해요'}${sk.cooldown ? ` · 다시 쓰기 ${Math.round(sk.cooldown / 30)}초` : ''}`;
+  const how = (sk) => `${sk.cast === 'instant' ? '누르면 바로 써요' : sk.cast === 'target' ? '누르고 적을 클릭해요' : sk.id === 'lineFence' ? '누르고 막을 쪽을 클릭해요' : sk.cast === 'dir' ? '누르고 쏠 쪽을 클릭해요' : '누르고 쓸 자리를 클릭해요'}${sk.cooldown ? ` · 다시 쓰기 ${Math.round(sk.cooldown / 30)}초` : ''}`;
   const skill = (sk, key = '', runes) => `<div><strong>${key ? `<b class="key">${key}</b> ` : ''}${sk.name}</strong><p>${G.skillSay(sk, runes)}</p>${G.beatsHero(sk) ? `<p class="how">${G.heroSay(sk)}</p>` : ''}<p class="how">${how(sk)}</p></div>`;
   // 꾸미기의 설명 자리: 하는 일, 어울리는 때, 약점, 쓰는 법
   const skillNote = (sk, key, runes) => `<div><strong>${key ? `<b class="key">${key}</b> ` : ''}${sk.name}</strong><p>${G.skillSay(sk, runes)} ${G.heroSay(sk)}</p><p><b class="up">▲</b> ${G.skillWhy(sk, runes)}</p>${G.skillWeak(sk) ? `<p><b class="down">▼</b> ${G.skillWeak(sk)}</p>` : ''}<p class="how">${how(sk)}</p></div>`;

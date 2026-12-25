@@ -346,7 +346,7 @@ window.SnowModels = (() => {
     }
     if (u.always) u.always(p, time, s, fx);
     const blink = (time * 0.31 + (s.seed || 0)) % 1; if (blink > 0.965) p.E.sy = 0.12;
-    if ((act === 'attack' || act === 'skill' || (['flare', 'find', 'appear', 'win', 'raise', 'song', 'dropped', 'loom', 'slam'].includes(act) && u[act])) && t < u.dur[act]) u[act](p, t, s, fx, out);
+    if ((act === 'attack' || act === 'skill' || (['flare', 'find', 'appear', 'win', 'raise', 'song', 'dropped', 'loom', 'slam', 'jump', 'patch'].includes(act) && u[act])) && t < u.dur[act]) u[act](p, t, s, fx, out);
     else if (clip === 'hit') {
       const a = key(t, [[0, 0], [0.04, 1, 'out'], [0.12, 1], [0.3, 0]]);
       squash(p.B, 1 - a * 0.17); p.B.x -= a * 0.07; p.B.rz += a * 13; p.H.rz += a * 9; p.T.y += a * 0.05; p.E.sy = a > 0.2 ? 0.2 : 1; p.E.sz = 1 + a * 0.25; out.flash = t < 0.08 ? 0.6 : 0.6 * (1 - span(t, 0.1, 0.2));
@@ -1119,7 +1119,7 @@ window.SnowModels = (() => {
   define('dogRider', {
     ties: TIES,
     name: '썰매개 기수', job: '달리면서 눈덩이를 던진다', line: '달리면서 눈덩이를 던지는 재빠른 사수', look: '누런 개가 끄는 작은 썰매, 그 위에 선 눈사람, 높은 삼각 깃발', skillName: '한 바퀴', r: 0.5, top: 1.35, long: 1.9, cx: -0.56, runAttack: true,
-    rig: { ...beastRig(DOG.o, DOG.s), B: [-0.56, 0.05, 0], ...Object.fromEntries(Object.entries({ H: [0, 0.46, 0], A: [0, 0.48, 0.26], L: [0, 0.46, -0.26], T: [-0.04, 0.84, 0] }).map(([b, v]) => [b, seat(v, MUSH.o, MUSH.s)])), X: [-1.0, 1.5, 0] }, xParent: 'B', dur: { attack: 0.62, skill: 1.8 },
+    rig: { ...beastRig(DOG.o, DOG.s), B: [-0.56, 0.05, 0], ...Object.fromEntries(Object.entries({ H: [0, 0.46, 0], A: [0, 0.48, 0.26], L: [0, 0.46, -0.26], T: [-0.04, 0.84, 0] }).map(([b, v]) => [b, seat(v, MUSH.o, MUSH.s)])), X: [-1.0, 1.5, 0] }, xParent: 'B', dur: { jump: 9,  attack: 0.62, skill: 1.8 },
     build(k) {
       k.at(DOG.o, DOG.s); beastBody(k, { fur: 'dog', dark: 'wood', light: 'dogLight', wolf: false });
       k.on('D').add(k.flatRing(0.262, 0.05, 20).rotateZ(PI / 2 - 0.2), 'P', [0.2, 0.55, 0]).add(k.box(0.36, 0.05, 0.3, 0.024), 'P', [0.03, 0.765, 0]).on('N').add(k.flatRing(0.195, 0.062, 18), 'P', [0.45, 0.76, 0], [0, 0, -38]);
@@ -1142,6 +1142,9 @@ window.SnowModels = (() => {
     beast(p, time, t, s, clip, fx) {
       const running = (clip === 'move' || s.moving || clip === 'skill') && clip !== 'die' && clip !== 'stun'; if (running) gallop(p, (time / (clip === 'skill' && t < 1.6 ? 0.24 : 0.31)) % 1, DOG.s); beastRest(p, time, t, s, clip, DOG.s, running); if (clip === 'stun') p.X.rz -= 8; plant(p, UNITS.dogRider.rig, DOG.s, clip);
       const at = ([b, v]) => carry(p.root, ZERO3, carry(p[b], UNITS.dogRider.rig[b], v)), k = p.root.sx; for (const [a, b] of TIES) cord(fx, at(a), at(b), 0.03 * k, '#2b3864', 0.034 * k, 4);
+    },
+    jump(p, t, s, fx) { // 뛰어넘기: 앞을 들고 솟았다가 앞으로 숙이며 내려앉는다. 뜨는 높이는 게임이 정한다
+      p.root.rz += key(t, [[0, 6], [0.1, 24, 'out'], [0.28, 0], [0.45, -18], [0.5, -10]]); p.H.rz += key(t, [[0, 0], [0.12, -14], [0.4, 12], [0.5, 0]]); p.A.y += key(t, [[0, 0], [0.15, 0.3, 'out'], [0.4, 0.3], [0.5, 0]]); p.A.rx -= 20;
     },
     attack(p, t, s, fx) { // 달리는 채로 휙. 쏘는 동안 개는 멈추지 않는다
       toss(p, t, 0.04, 0.09, 0.62, 1, 30); lob(fx, s, t, 0.08, 0.42, -0.1, 1.0, 0.15, 2.9, 0.15, 0.115); p.B.rx += key(t, [[0, 0], [0.1, 5], [0.5, 0]]);
@@ -1307,7 +1310,7 @@ window.SnowModels = (() => {
   const HERO = {
     name: '눈토끼 영웅', job: '함께 싸우다 깡충 뛰어올라 둘레의 적을 밀어낸다', line: '부대를 이끌고 뛰어드는 눈토끼', look: '눈으로 빚은 하얀 토끼, 길게 선 두 귀, 뒤로 날리는 부대 색 목도리, 금방울', skillName: '깡충 내려찍기', r: 0.42, top: 1.62, period: 0.4, feet: true,
     rig: { H: [0, 0.5, 0], A: [0, 0.43, 0.19], L: [0, 0.43, -0.19], X: [0.27, 0.33, 0.25], T: [0, 1, 0], FR: EAR.base, FL: [EAR.base[0], EAR.base[1], -EAR.base[2]], FR2: EAR.joint, FL2: [EAR.joint[0], EAR.joint[1], -EAR.joint[2]], KR: [-0.02, 0.09, 0.14], KL: [-0.02, 0.09, -0.14], W: [-0.24, 0.22, 0], S: [-0.2, 0.5, 0], N: [0, 0.56, -0.17] },
-    extra: { FR: 'H', FR2: 'FR', FL: 'H', FL2: 'FL', KR: 'B', KL: 'B', W: 'B', S: 'B', N: 'B' }, dur: { attack: 0.6, skill: 1.25, find: 1.5, appear: 1.1, win: 1.2, die: 2.1 }, loop: { win: [0, 1.2] },
+    extra: { FR: 'H', FR2: 'FR', FL: 'H', FL2: 'FL', KR: 'B', KL: 'B', W: 'B', S: 'B', N: 'B' }, dur: { attack: 0.6, skill: 1.25, patch: 99, find: 1.5, appear: 1.1, win: 1.2, die: 2.1 }, loop: { win: [0, 1.2] },
     build(k, look = {}) {
       const fur = look.fur || 'snow', scarf = look.scarf || 'P', edge = look.edge || 'trim', cloth = { cardigan: '#a58d7f', hoodie: '#1b1b20' }[look.outfit], shade = { cardigan: '#8f786b', hoodie: '#121216' }[look.outfit], body = { c: [0, 0.27, 0], r: 0.26, s: [1, 1.02, 1.04] }, c = [0.02, 0.735, 0], r = 0.33, H = [1, 0.92, 1.04];
       const ball = (g, paint, o) => k.add(g, paint, o), on = (az, el, out = 1) => { const e = el * RAD, a = az * RAD; return [c[0] + Math.cos(e) * Math.cos(a) * r * out, c[1] + Math.sin(e) * r * H[1] * out, c[2] + Math.cos(e) * Math.sin(a) * r * H[2] * out]; }, stick = (g, paint, az, el, out) => k.add(g.rotateZ(el * RAD).rotateY(-az * RAD), paint, on(az, el, out));
@@ -1416,6 +1419,11 @@ window.SnowModels = (() => {
       ears(p, key(t, [[0, 0], [0.17, 44], [0.3, 52], [0.5, 0], [0.7, -16], [0.8, 40, 'out'], [1.0, -8], [1.25, 0]]), key(t, [[0, 0], [0.17, 34], [0.32, 50], [0.52, 6], [0.7, -10], [0.82, 56, 'out'], [1.05, -12], [1.25, 0]]), key(t, [[0.5, 0], [0.7, 10], [0.8, 24], [1.1, 0]])); p.S.rz += key(t, [[0.2, 0], [0.32, 50], [0.5, 0], [0.7, -70], [0.85, 0]]); if (low > 0.5 || (t > 0.7 && t < 0.86)) p.E.sy = 0.25;
       if (a > 0 && a < 1) fx('zone', 0, 0, 0, R, '#f2f8ff', [0.12 + a * 0.24]); burst(fx, t, 0.21, 0.5, 0, 0.05, 0, 9, 0.55, 0.13);
       const q = span(t, 0.72, 1.2); if (q > 0 && q < 1) { const e = EASE.out(q); fx('zone', 0, 0, 0, R * (0.35 + 0.8 * e), '#ffffff', [0.75 * (1 - q)]); for (let i = 0; i < 20; i++) { const c = i * 2.4, h = 0.72 + hash(i) * 0.32; fx('puff', Math.cos(c) * R * e * h, 0.06 + Math.sin(Math.min(1, q * 1.4) * PI) * (0.25 + hash(i + 5) * 0.4), Math.sin(c) * R * e * h, 0.2 * (1 - q) * (0.6 + hash(i + 3) * 0.7)); } }
+    },
+    patch(p, t, s, fx) { // 눈 뭉쳐 붙이기: 귀를 접고 웅크려, 두 앞발로 번갈아 제 몸에 눈을 두드려 붙인다
+      const on = key(t, [[0, 0], [0.2, 1, 'out']]), w = t * 13, a = Math.max(0, Math.sin(w)), z = Math.max(0, -Math.sin(w)); squash(p.B, 1 - on * (0.24 - 0.04 * Math.abs(Math.sin(w)))); p.B.rz -= on * 10; p.H.y -= on * 0.07; p.H.rz -= on * 12; p.H.rx += Math.sin(w * 0.5) * 6 * on; p.E.sy = 0.3;
+      ears(p, on * 62, on * 30 + Math.sin(w) * 4, on * 14); p.A.rz += on * (30 + a * 55); p.L.rz += on * (30 + z * 55); p.A.z -= on * a * 0.07; p.L.z += on * z * 0.07; p.S.rz -= on * 24;
+      for (let i = 0; i < 6; i++) { const c = i / 6 * PI * 2 + 0.3; fx('ball', Math.cos(c) * 0.36, 0.05, Math.sin(c) * 0.36, 0.13 * on); }
     },
     find(p, t, s, fx) { // 한쪽 귀가 번쩍 서고, 숨은 쪽으로 돌아 앞발로 가리킨다
       const turn = s.aim === undefined ? 0 : (((s.aim - (s.yaw || 0)) / RAD + 540) % 360 + 360) % 360 - 180, on = key(t, [[0, 0], [0.16, 1, 'back'], [1.2, 1], [1.5, 0]]), pull = Math.sin(t * 22) * on * 0.03; p.root.ry += turn * key(t, [[0.1, 0], [0.3, 1, 'out'], [1.28, 1], [1.5, 0]]);

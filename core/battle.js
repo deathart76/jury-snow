@@ -1957,7 +1957,13 @@
       if (g.free || this.now - u.hurtT <= P.hitSteps || u.rp !== '') return 0;
       // 펭귄 스파이와 길잡이는 발을 맞추지 않는다. 다만 몰 때는 혼자 앞서 달아나지 않게 무리를 따른다
       if (u.stealth || u.guide) return g.off || (u.stealth && u.order.type === 'amove') ? g.slow : 0;
-      return g.cap;
+      return this.turning(u) ? 0 : g.cap;
+    }
+    // 벽 모서리를 도는 중인가. 이때는 발을 맞추지 않고 제 속도로 빠져나가 뒤에 자리를 내준다
+    turning(u) {
+      if (!u.path || u.pathV !== this.obsVersion || u.pathI >= u.path.length) return false;
+      const M = this.R.move, k = u.pathI < u.path.length - 1 ? u.pathI : u.pathI - 1;
+      return k >= 0 && len(u.path[k].x - u.x, u.path[k].y - u.y) < M.turnDist;
     }
     checkPace(g, team) {
       const P = this.R.pace;
@@ -2120,9 +2126,11 @@
       return false;
     }
 
+    // 바위나 우리 눈벽이 사이에 있어 던져도 헛일인가. 적의 눈벽은 던져서 허문다. 몸을 붙인 우리 벽은 너머로 던진다
     rockBetween(u, t, atk) {
-      if (!this.rocks.length || atk.kind === 'lob') return false;
+      if (atk.kind === 'lob') return false;
       for (const o of this.rocks) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return true;
+      if (atk.kind === 'direct') for (const w of this.walls) if (w.team === u.team && boxDist(w, u.x, u.y) - u.r > this.R.wall.leanGap && segBox(w, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       return false;
     }
 
@@ -2992,11 +3000,18 @@
       if (u.cramp >= M.squeezeAfter && !this.nearSeat(u)) u.sq = Math.min(1, u.sq + M.squeezeIn);
       else if (u.sq > 0 && !inside) { u.sq = Math.max(0, u.sq - M.squeezeOut); if (u.sq === 0) u.sqN = 0; }
     }
+    // 양쪽이 바위나 눈벽으로 막힌 좁은 목 안인가. 한쪽이 트인 벽 끝은 목이 아니다
     byWall(u) {
-      const near = function (o) { return boxDist(o, u.x, u.y) < 3; };
-      return this.rocks.some(near) || this.walls.some(near);
+      const near = [], wide = this.R.move.neckGap;
+      for (const list of [this.rocks, this.walls]) for (const o of list) {
+        const n = boxNormal(o, u.x, u.y);
+        if (n.d > wide) continue;
+        for (const m of near) if (m.d + n.d < wide && m.nx * n.nx + m.ny * n.ny < -0.3) return true;
+        near.push(n);
+      }
+      return false;
     }
-    // 바위나 눈벽 곁에서 같은 쪽으로 가는 둘은 몸을 줄이지 않는다. 좁은 길목이 부대를 늦추는 값은 남긴다
+    // 좁은 목에서 같은 쪽으로 가는 둘은 몸을 줄이지 않는다. 좁은 길목이 부대를 늦추는 값은 남긴다
     inFile(a, b) { return (a.neck && a.sq > 0 || b.neck && b.sq > 0) && a.go && b.go && a.wdx * b.wdx + a.wdy * b.wdy > 0.5; }
     // 제 목적지에 거의 다 왔나. 여럿이 한 점에 포개지지 않게 여기서는 몸을 줄이지 않는다
     nearSeat(u) {

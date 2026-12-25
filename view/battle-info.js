@@ -19,6 +19,8 @@ window.SnowGame = window.SnowGame || {};
     backHop: '달라붙은 적에게서 뒤로 폴짝 뛰며 한 발 던져요', bail: '많이 다치면 꼬리를 내리고 뒤로 빠져요', shieldPush: '방패를 앞세워 적을 주르륵 밀어내요', tumble: '눈공이 되어 데굴데굴 굴러 적을 밀쳐요',
     snowFling: '앞의 적에게 눈을 끼얹어 느리게 해요', pointBlank: '코앞의 적을 뻥! 날려 보내요', hardBrake: '달리던 썰매를 세우며 앞의 적에게 눈을 끼얹어요', mittenGrab: '둘레 적의 장갑을 훔쳐요. 스킬을 늦게 쓰게 돼요',
     digOut: '둘레의 적 눈벽과 덫, 시한폭탄을 파헤쳐 치워요', bellTrap: '걸으면서 종 덫을 놓아요. 밟은 적은 오래 들켜요', springPad: '걸으면서 튕김 판을 놓아요. 밟은 적은 온 쪽으로 튕겨 나가요', throwTrap: '누른 자리에 눈구덩이 셋을 한 줄로 깔아요',
+    snowBlade: '눈삽날을 내리고 {dur} 달려요. 눈구덩이를 메우고, 느려지거나 멈추지 않아요', jump: '길을 막은 눈벽이나 병사를 훌쩍 뛰어넘어요', drag: '곁의 적 하나를 물고 뒤로 끌고 나와요', scatter: '누른 자리 둘레에 작은 눈덩이 여덟을 흩뿌려요',
+    patchUp: '{dur} 웅크려 제 몸에 눈을 붙이며 나아요. 맞으면 끊겨요', lineFence: '누른 쪽 앞에 줄을 가로로 쳐요. 넘는 적은 걸려 넘어져요',
     digIn: '눈 속에 숨었다가 적이 다가오면 튀어나와 터져요', tickBoulder: '누른 자리에 시한폭탄 바위를 던져요. 조금 뒤 크게 터져요', rescue: '줄을 던져 처음 닿은 친구를 끌어와요', snowTail: '달리는 뒤로 {dur} 눈을 뿌려 쫓아오는 적을 느리게 해요',
     packed: '단단한 눈덩이를 다 함께 던져요', shovelSlide: '앞으로 쭉 미끄러져 들어가요', snowWall: '누른 자리에 눈벽을 세워요', bigBall: '누른 자리에 아주 큰 눈뭉치를 쏴요',
     bigIcicle: '고른 적에게 큰 고드름을 쏴요', sprinkle: '함박눈을 내려 다친 친구들을 {dur} 고쳐요', spur: '썰매가 확 빨라져요', tickBall: '숨어들어 시한폭탄을 묻고 와요',
@@ -37,16 +39,18 @@ window.SnowGame = window.SnowGame || {};
     pit: '길목을 지킬 때', roll: '길게 늘어선 적에게', stomp: '둘러싸였을 때', longLine: '뒷줄의 비싼 적을 끌어낼 때', chargeDrum: '한꺼번에 몰아칠 때', dreadDrum: '센 적과 영웅을 약하게 할 때', holdDrum: '길목을 지키거나 물러날 때', lap: '맴돌거나 빠져나올 때',
     pounce: '뒷줄에 뛰어들 때', bigBoulder: '멀리 뭉친 무리와 큰 몸에게', hopSlam: '무리 한가운데로 뛰어들 때', backHop: '근접 병사가 달라붙을 때', bail: '늑대를 고쳐서 다시 쓸 때', shieldPush: '근접 떼가 줄에 붙을 때', tumble: '뒷줄 사수에게 붙을 때', snowFling: '작은 사수를 쫓을 때', pointBlank: '대포에 달라붙는 적에게', hardBrake: '적 한가운데에 멈춰 싸울 때', mittenGrab: '스킬이 센 상대에게',
     digOut: '벽과 덫이 많은 상대에게', bellTrap: '스파이를 찾아낼 때', springPad: '돌격해 오는 상대에게', throwTrap: '싸우다가 길을 막을 때', digIn: '길목에서 기다릴 때', tickBoulder: '자리 잡은 적을 쫓아낼 때', rescue: '비싼 친구를 구할 때', snowTail: '쫓아오는 근접 병사에게',
+    snowBlade: '덫이나 눈보라 너머를 칠 때', jump: '길이 자주 막힐 때', drag: '뒷줄의 비싼 적을 빼낼 때', scatter: '흩어져 오는 작은 병사에게', patchUp: '잠깐 빠져 숨을 돌릴 때', lineFence: '달려드는 적을 끊을 때',
     ballKick: '멀리 있는 적 하나를 밀어낼 때', hindKick: '센 적 하나를 떼어 낼 때', earSpin: '혼자 둘러싸였을 때'
   };
   // 저절로 쓰는 때(엔진 AUTO 표의 뜻 그대로). 없는 것은 그냥 '저절로'
   const AUTO_SAY = {
-    backline: '멈춰 선 비싼 적에게', big: '큰 적에게', flock: '뭉친 적에게', crowded: '적이 달라붙으면', near: '조금 떨어진 적에게', cone: '앞에 적이 모이면', clutter: '치울 것이 가까우면', pressed: '적 여럿이 달라붙으면', cover: '뒤 친구들이 맞으면', inside: '적이 코앞에 오면',
+    blocked: '길이 막히면',    backline: '멈춰 선 비싼 적에게', big: '큰 적에게', flock: '뭉친 적에게', crowded: '적이 달라붙으면', near: '조금 떨어진 적에게', cone: '앞에 적이 모이면', clutter: '치울 것이 가까우면', pressed: '적 여럿이 달라붙으면', cover: '뒤 친구들이 맞으면', inside: '적이 코앞에 오면',
     prize: '크고 비싼 적에게', beaten: '크게 맞은 친구에게', precious: '크게 다친 큰 친구에게', run: '적에게 달려들 때', crowd: '가까이에 적이 모이면', rally: '친구 여럿이 적과 가까우면', gloom: '가까이에 적이 모이면', brunt: '친구 여럿이 맞으면', chased: '적이 뒤쫓아 오면', hurt: '많이 다치고 적이 가까우면',
     sprinkle: '친구 여럿이 다치면', pit: '걸으면서', bellTrap: '걸으면서', springPad: '걸으면서'
   };
   // 약점 한 줄: 이럴 때는 덜 듣는다. 꾸미기의 설명 자리에만 나온다
   const WEAK = {
+    snowBlade: '방패지기와 눈벽에는 그대로 막혀요', jump: '바위는 못 넘어요', drag: '무거운 적은 조금만 끌려와요', scatter: '큰 몸에게는 약하고, 가까운 친구도 다쳐요', patchUp: '한 대만 맞아도 끊기고, 찬바람을 맞으면 안 나아요', lineFence: '줄이 보여서 돌아올 수 있고, 여럿이 걸리면 끊어져요',
     packed: '던지기 전 1초 동안 멈춰 서요', bounce: '흩어진 적에게는 한 명만 맞아요', backHop: '멀리서 쏘는 적에게는 소용없어요', shovelSlide: '혼자 깊이 들어가 둘러싸이기 쉬워요', snowFling: '거의 안 아프고, 바로 앞에만 닿아요', digOut: '벽과 덫이 없는 상대에게는 쓸모없어요',
     snowWall: '큰 공격에 부서지고, 돌아서 오면 못 막아요', shieldPush: '아주 무거운 적은 안 밀려요', brace: '그동안 못 때리고, 움직이면 풀려요', bigBall: '예고를 보고 비키면 안 맞아요. 가까운 친구도 다쳐요', pointBlank: '멀리 있는 적에게는 안 닿아요', tripleShot: '하나하나가 좁아서 옆으로 비키면 안 맞아요',
     bigIcicle: '오래 겨누는 동안 맞으면 끊겨요', pierce: '흩어진 적에게는 한 명만 맞아요', weakIcicle: '더 가까이 가서 오래 겨눠야 해요', sprinkle: '찬바람을 맞은 친구는 못 고쳐요', iceArmor: '여럿이 조금씩 다칠 때는 모자라요', shareSnow: '한 명만 고치고, 눈붙이도 다쳐요', snowHeap: '한자리에 있어서 앞으로 나간 부대는 못 써요',
