@@ -1,0 +1,72 @@
+// 컴퓨터 상대의 자료: 난이도마다 부대 목록과 지휘. 화면(혼자 하기)과 통신(대기실의 컴퓨터)이 함께 읽는다. 읽기만 한다.
+// - 브라우저: units.js, battle.js, commander.js 다음에 <script src="core/rivals.js"> → window.SnowRivals
+//   SnowRivals.LEVELS                      [{ id, name, say, every(몇 스텝마다 생각하나), mind, off, delay(보고 나서 움직이기까지 [최소, 최대] 스텝), spend(돈을 쓰는 몫) }]
+//   SnowRivals.army(난이도 id, 시드)       → { slots: [{ unit, count, skills, runes }], buff, faction }  SnowBattle.create 의 players 에 team 만 더해 그대로 넣는다. 같은 시드면 같은 부대
+//   SnowRivals.commander(난이도 id, 사람 번호, 시드) → { every, mind }   if (b.now % every === 0) for (const c of mind.think(b.observe(사람))) b.command(c)
+// 상대에게 체력이나 피해를 몰래 더 주지 않는다. 차이는 부대 구성, 룬, 판단의 빠르기와 솜씨뿐이다. 승률은 node tools/levels.cjs 로 잰다(docs/rts/balance-log.md)
+(function (root) {
+  'use strict';
+  const node = typeof module !== 'undefined' && module.exports;
+  const D = node ? require('./units.js') : root.SnowUnits, B = node ? require('./battle.js') : root.SnowBattle, C = node ? require('./commander.js') : root.SnowCommander;
+
+  const LEVELS = [
+    { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
+    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 곧장 걸어와요', mind: 'amove', every: 30, delay: [24, 36], spend: 0.92 },
+    { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus'], spend: 1 },
+    { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], spend: 1 }
+  ];
+  // [병종, 수, 묶음 번호(안 적으면 첫 추천 묶음, -1 이면 룬 없음)]
+  const ARMIES = {
+    // 쉬움: 룬이 없고 돈을 다 쓰지 않는다. 지휘는 전진만 한다
+    easy: [
+      [['cannon', 8, -1], ['shovel', 30, -1], ['thrower', 10, -1]],
+      [['shovel', 26, -1], ['thrower', 14, -1], ['healer', 4, -1], ['drummer', 2, -1]],
+      [['thrower', 26, -1], ['shield', 7, -1], ['healer', 5, -1], ['shovel', 8, -1]],
+      [['shovel', 26, -1], ['thrower', 16, -1], ['healer', 5, -1]],
+      [['captain', 3, -1], ['shovel', 20, -1], ['healer', 5, -1], ['thrower', 10, -1]]
+    ],
+    // 보통: 어느 추천 부대로도 비슷하게 어렵도록 시뮬레이션으로 고른 목록(balance-log.md)
+    normal: [
+      [['thrower', 28], ['shield', 7], ['healer', 5], ['blower', 3], ['shovel', 6]],
+      [['cannon', 8], ['shield', 8], ['trapper', 6], ['shovel', 12], ['healer', 4]],
+      [['captain', 3], ['shovel', 16], ['thrower', 20], ['healer', 6]],
+      [['wolfRider', 9], ['shovel', 18], ['thrower', 13], ['healer', 5]],
+      [['catapult', 3], ['shield', 8], ['thrower', 20], ['healer', 5], ['shovel', 12]],
+      [['sled', 12], ['shovel', 18], ['healer', 5], ['thrower', 10]],
+      [['shield', 5], ['shovel', 18], ['thrower', 18], ['healer', 4], ['drummer', 2]]
+    ],
+    // 어려움: 같은 방법으로 고른 더 센 목록
+    hard: [
+      [['thrower', 26], ['shield', 7], ['healer', 5], ['sniper', 5], ['shovel', 5]],
+      [['sniper', 8], ['shield', 7], ['thrower', 23], ['healer', 5]],
+      [['sled', 14], ['shovel', 20], ['healer', 6], ['thrower', 8]],
+      [['cannon', 9], ['shield', 7], ['trapper', 8], ['shovel', 10], ['healer', 4]],
+      [['wolfRider', 12], ['shovel', 14], ['thrower', 14], ['healer', 5], ['drummer', 1]],
+      [['wolfRider', 9], ['shovel', 24], ['thrower', 13], ['healer', 4]],
+      [['captain', 2], ['shovel', 16], ['thrower', 24], ['healer', 5], ['drummer', 2]]
+    ]
+  };
+
+  function level(id) { return LEVELS.find(function (l) { return l.id === id; }) || LEVELS[2]; }
+  function army(id, seed) {
+    const L = level(id), list = ARMIES[L.id] || ARMIES.normal, r = B.mulberry32((seed * 7 + 13) >>> 0), pick = list[Math.floor(r() * list.length)], R = D.RULES.buff;
+    const slots = pick.map(function (q) {
+      const u = D.byId[q[0]], k = q[2] === -1 ? null : u.packs[q[2] || 0];
+      return { unit: q[0], count: q[1], skills: k ? k.skills.slice() : u.equipped.slice(), runes: k ? k.runes.slice() : [null] };
+    });
+    const cost = slots.reduce(function (s, q) { return s + q.count * D.byId[q.unit].price; }, 0);
+    const tier = Math.max(0, Math.min(R.maxTier, Math.floor((D.RULES.army.seed * L.spend - cost) / Math.ceil(cost * R.tierCostPermille / 1000))));
+    const buff = { kind: ['tough', 'strong', 'both'][Math.floor(r() * 3)], tier: tier }, F = B.factions(), any = function (list) { return list[Math.floor(r() * list.length)]; };
+    // 진영: 쉬움과 허수아비는 없음. 나머지는 큰 것 하나와 서로 다른 색의 작은 것 둘을 시드로 고른다
+    if (L.id === 'easy' || L.id === 'idle') return { slots: slots, buff: buff, faction: { big: null, small: [] } };
+    const first = any(F.small), second = any(F.small.filter(function (q) { return q.color !== first.color; }));
+    return { slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak'; })).id, small: [first.id, second.id] } };
+  }
+  function commander(id, player, seed) {
+    const L = level(id);
+    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1 }) };
+  }
+
+  const api = { LEVELS: LEVELS, ARMIES: ARMIES, army: army, commander: commander };
+  if (node) module.exports = api; else root.SnowRivals = api;
+})(typeof window !== 'undefined' ? window : globalThis);

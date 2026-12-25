@@ -1,0 +1,70 @@
+// 친구와 하기: 대기실을 열고 닫기, 함께 싸우는 사람의 이름과 색. 통신은 net/ 과 lobby* 가 한다.
+// 여는 것만으로는 바깥에 접속하지 않는다. 접속은 대기실에서 방을 만들거나 들어갈 때 lobby.js 가 시작한다.
+(function (G) {
+  'use strict';
+  const $ = (id) => document.getElementById(id), TEAMS = G.M.TEAMS;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  // 색만으로 가르지 않게, 발밑 무늬(models.js 의 TEAMS)와 같은 모양을 이름 앞에 단다
+  const MARK = ['<circle cx="8" cy="8" r="6.5"/>', '<path d="M2 2h12v12H2z"/>', '<path d="M8 1l7.500 13.500H.5z"/>', '<path d="M4.500 1.800h7L15 8l-3.500 6.200h-7L1 8z"/>'];
+  const mark = (hue) => `<svg class="mark" viewBox="0 0 16 16" style="fill:${TEAMS[hue].color}">${MARK[hue]}</svg>`;
+  const net = () => (G.match && G.match.net) || null;
+  const nameOf = (id) => { const m = net(), p = m && m.cfg.players[id]; return p ? p.name : ''; };
+  // 이름 + 님. 이름이 '님'으로 끝나면 겹쳐 붙이지 않는다. bold: 이름만 굵게
+  const sir = (id, bold) => { const n = nameOf(id); return n ? (bold ? `<b>${esc(n)}</b>` : n) + window.SnowNet.tail(n) : ''; };
+  // 이름 이스터에그(looks.js): 이름이 정해진 여섯 가지와 같으면 그 사람의 영웅이 그 차림새가 된다. 겉모습뿐이라 엔진에는 아무것도 넘기지 않는다.
+  // 혼자 하는 판에서는 대기실과 같은 저장값의 이름을 내 영웅에만 쓴다. 저장을 못 하는 브라우저에서는 이 창에서만 기억한다
+  const KEY = 'jury-snow-name', LOOKS = window.SnowLooks, worn = new WeakMap(); let memo = '';
+  const myName = () => { try { return localStorage.getItem(KEY) ?? memo; } catch (e) { return memo; } };
+  const rename = (v) => { memo = window.SnowNet.cleanName(v); try { localStorage.setItem(KEY, memo); } catch (e) { /* 이 창에서만 기억한다 */ } };
+  // 이 판에서 그 사람의 차림새. 무늬는 판 시드와 참가자로 정하므로 모든 화면에서 같다. 판마다 한 번만 정한다
+  function lookOf(id) {
+    const o = G.match; if (!o) return LOOKS.BASE; let l = worn.get(o); if (!l) worn.set(o, l = []);
+    return l[id] || (l[id] = LOOKS.lookFor(o.net ? nameOf(id) : id === o.me ? myName() : '', LOOKS.rollFor(`${o.seed}:${(o.net && o.net.cfg.players[id].id) || id}`)));
+  }
+  // 병사를 다 잃었고 올 예비대도 없는 편
+  const out = (b, team) => !(b.standing[team] > 0) && !b.hasReserve(team);
+
+  // 그림판(canvas)에 같은 모양을 그린다
+  function shape(c, hue, x, y, r) {
+    const n = [0, 4, 3, 6][hue]; c.fillStyle = TEAMS[hue].color; c.beginPath(); if (!n) c.arc(x, y, r, 0, 7);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - (n === 6 ? 0 : Math.PI / 2) + (n === 4 ? Math.PI / 4 : 0), k = n === 6 ? r : r * 1.2; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k); } c.closePath(); c.fill();
+  }
+  // 이 사람의 병사가 다 쓰러졌고 더 올 병사도, 돌아올 영웅도 없다
+  const down = (b, p) => out(b, p.team) || !b.units.some((u) => u.owner === p.id && !u.guide && (u.alive || u.inReserve || (u.hero && u.canReturn)));
+
+  // 왼쪽 위의 이름표: 누가 어느 색인지, 누가 쓰러졌는지
+  let key = '';
+  function legend(b, me) {
+    const box = $('who'), m = net(); box.hidden = !m; if (!m) return;
+    const l = m.cfg.players.map((p, i) => ({ i, name: p.name, hue: G.hue(b, me, i), gone: p.gone, out: down(b, b.players[i]), pal: i !== me && b.players[i].team === b.players[me].team })).sort((x, y) => (y.i === me) - (x.i === me) || y.pal - x.pal || x.i - y.i);
+    const can = (q) => G.watching && (G.noFog || q.pal); const now = JSON.stringify([l, G.watching, G.noFog]); if (now === key && box.firstChild) return; key = now;
+    box.innerHTML = l.map((q) => `<${can(q) ? `button data-i="${q.i}"` : 'span'} class="${q.out ? 'out' : ''}">${mark(q.hue)}<b>${esc(q.name)}</b>${q.i === me ? '나' : q.pal ? '같은 편' : ''}${q.gone ? '<small>나가서 컴퓨터가 싸워요</small>' : ''}${q.out ? '<small>다 쓰러짐</small>' : ''}</${can(q) ? 'button' : 'span'}>`).join('');
+    // 구경하는 동안에는 이름을 누르면 그 부대로 간다. 2대2 에서는 같은 편만: 안개 속 상대의 자리를 알려 주지 않는다
+    for (const e of box.querySelectorAll('button')) e.onclick = () => look(b, Number(e.dataset.i));
+  }
+
+  // 이 사람의 가장 많이 모인 무리를 화면 가운데로
+  function look(b, id) {
+    const l = b.live.filter((u) => u.owner === id && !u.guide); if (!l.length) return; let best = l[0], most = 0;
+    for (const u of l) { const n = l.filter((q) => Math.hypot(q.x - u.x, q.y - u.y) < 7).length; if (n > most) { most = n; best = u; } } G.Input.lookAt(best.x, best.y);
+  }
+
+  const box = () => $('lobby'), open = () => { const e = box(); return !!e && !e.hidden; };
+  // 대기실이 덮고 있는 동안에는 뒤의 준비 화면을 자판으로도 못 누르게 하고, 대기실의 첫 화면에는 돌아갈 단추를 단다
+  function mind() {
+    const e = box(); $('setup').inert = open(); if (!e) return;
+    const home = e.querySelector('[data-screen=home],[data-screen=refused]'); if (!home || home.querySelector('#solo')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'solo'; b.textContent = '← 컴퓨터와 하기'; b.onclick = close; home.prepend(b);
+  }
+  const eye = new MutationObserver(mind);
+  function address(on) { const u = new URL(location.href); for (const k of ['room', 'friends', 'net']) if (!on || k !== 'net') u.searchParams.delete(k); if (on) u.searchParams.set('friends', '1'); history.replaceState(null, '', u); }
+  function watch() { const e = box(); if (e) eye.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); mind(); }
+  // 새로고침 없이 연다. 고르던 부대가 그대로 남는다
+  function show() {
+    if (open()) return; address(true); const s = document.createElement('script'); s.src = 'lobby-battle.js'; s.onload = () => { s.remove(); watch(); }; document.body.append(s);
+  }
+  function close() { const e = box(); eye.disconnect(); if (e) e.remove(); G.lobby = null; $('setup').inert = false; address(false); G.UI.setup(); }
+
+  G.friends = { net, myName, rename, lookOf, nameOf, sir, out, down, legend, look, shape, mark, esc, open, show, close };
+  addEventListener('load', watch);
+})(window.SnowGame);

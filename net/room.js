@@ -1,0 +1,107 @@
+// 방에 관한 순수한 규칙: 기기 종류, 방 코드, 이름, 부대와 명령 검사, 방 정보. 통신도 화면도 모른다.
+(function (N) {
+  'use strict';
+  const VERSION = 5, MAX = 4;
+  // 코드의 첫 글자가 기기 종류다. 그래서 PC 방과 휴대폰 방의 코드는 겹치지 않는다
+  const KIND = { pc: 'P', phone: 'M' };
+
+  // 휴대폰과 태블릿은 phone, 터치가 되는 노트북은 pc(brief.md "방도 따로"). 주소가 아니라 기기 자체를 본다
+  function device() {
+    const ua = navigator.userAgent, pad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // 아이패드는 Mac 이라고 말한다
+    if (pad || /Android|iPhone|iPad|iPod/.test(ua)) return 'phone';
+    return matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'phone' : 'pc';
+  }
+  // 보낼 주소: 발행한 곳의 맨 앞(짧고, 미리 보기 그림이 붙는다). 맨 앞이 없는 file:// 에서는 지금 화면의 주소다
+  function homeUrl(room, local) {
+    const u = new URL(location.href); if (/^http/.test(u.protocol)) u.pathname = u.pathname.replace(/view\/battle\.html$/, '');
+    u.search = u.hash = ''; if (room) u.searchParams.set('room', room); if (local) u.searchParams.set('net', 'local'); return u.href;
+  }
+  // 글을 복사한다. 새 방식이 막힌 브라우저에서는 옛 방식으로 → Promise<됐나>
+  function copy(text) {
+    const old = function () { const e = document.createElement('textarea'); e.value = text; e.style.cssText = 'position:fixed;opacity:0'; document.body.append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) { /* 못 하면 못 했다고 알린다 */ } e.remove(); return ok; };
+    if (!navigator.clipboard) return Promise.resolve(old());
+    return navigator.clipboard.writeText(text).then(function () { return true; }, old);
+  }
+  function refuse(host) { return host === 'phone' ? '휴대폰에서 만든 방이에요. 휴대폰으로 열어 주세요' : 'PC 에서 만든 방이에요. PC 로 열어 주세요'; }
+
+  function newCode(dev) { return KIND[dev] + String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0'); }
+  // 사람이 친 코드를 다듬는다. 숫자 네 자리만 쳤으면 내 기기의 방으로 본다. 틀리면 ''
+  function readCode(text, dev) {
+    const s = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/^\d{4}$/.test(s)) return KIND[dev] + s;
+    return /^[PM]\d{4}$/.test(s) ? s : '';
+  }
+  function codeDevice(code) { return code[0] === KIND.phone ? 'phone' : 'pc'; }
+  function cleanName(v) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 10) : ''; }
+  // 이름 뒤에 붙일 말. 이름이 '님'으로 끝나면 겹쳐 붙이지 않는다
+  function tail(name) { return /님$/.test(name) ? '' : ' 님'; }
+
+  // ── 편(2대2). 네 사람 방에서만 쓴다. 방 정보의 pair 와 자리의 team(0 또는 1) ──
+  function paired(R) { return R.size === 4 && R.pair === true; }
+  function onSide(seats, team) { return seats.filter(function (s) { return s.team === team; }).length; }
+  function emptier(seats) { return onSide(seats, 1) < onSide(seats, 0) ? 1 : 0; }
+  // 한 편에 셋이 모이면 시작할 수 없다. 모자란 자리는 컴퓨터가 채운다
+  function sidesFit(R) { return !paired(R) || (onSide(R.seats, 0) <= 2 && onSide(R.seats, 1) <= 2); }
+  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; for (const s of R.seats) s.team = s.team === 1 ? 1 : 0; return R; }   // 받은 방 정보
+  // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
+  function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
+  function mapFits(id, size, pair) { return mapsFor(size, pair).some(function (m) { return m.id === id; }); }
+  // 받은 시작 정보의 편이 맞는지. 문제가 있으면 설명하는 글, 없으면 ''
+  function sidesTrouble(cfg) {
+    if (!cfg || !Array.isArray(cfg.players) || cfg.players.length < 2 || cfg.players.length > MAX) return '시작 정보를 읽지 못했어요';
+    if (cfg.pair !== true) return cfg.pair === undefined && cfg.players.every(function (p) { return p.team === undefined; }) ? '' : '편을 읽지 못했어요';
+    return cfg.players.length === 4 && onSide(cfg.players, 0) === 2 && onSide(cfg.players, 1) === 2 ? '' : '편이 두 명씩이 아니에요';
+  }
+  function mapTrouble(cfg) { return mapFits(cfg.map, cfg.players.length, cfg.pair === true) ? '' : '사람 수에 맞지 않는 맵이에요'; }
+  function newId() { return Array.from(crypto.getRandomValues(new Uint32Array(3)), function (n) { return n.toString(36); }).join(''); }
+
+  // 받은 부대에서 아는 칸만 옮겨 담는다. 시험용 항목(reserve, positions 등)은 버린다
+  function cleanArmy(a) {
+    if (!a || !Array.isArray(a.slots)) return null;
+    const out = { slots: a.slots.slice(0, 10).map(function (s) {
+      const q = { unit: String(s && s.unit), count: s && s.count };
+      for (const k of ['skills', 'auto', 'runes']) if (s && Array.isArray(s[k])) q[k] = s[k].slice(0, 6).map(function (v) { return v === null ? null : String(v); });   // 룬의 빈자리는 null
+      return q;
+    }) };
+    if (a.buff && a.buff.tier) out.buff = { kind: ['strong', 'tough'].indexOf(a.buff.kind) >= 0 ? a.buff.kind : 'both', tier: a.buff.tier };
+    const f = a.faction;   // 진영: 큰 것 하나와 작은 것 둘까지
+    if (f && typeof f === 'object') out.faction = { big: f.big ? String(f.big) : null, small: (Array.isArray(f.small) ? f.small : []).slice(0, 4).map(String) };
+    return window.SnowBattle.modernArmy(out);
+  }
+  // 문제가 있으면 설명하는 글, 없으면 ''
+  function armyTrouble(a) {
+    if (!a || !a.slots.length) return '부대를 받지 못했어요';
+    try { const why = window.SnowBattle.checkArmy(a); if (!why) window.SnowBattle.create({ players: [a, a], events: false }); return why; } catch (e) { return '부대를 읽지 못했어요'; }
+  }
+
+  // core/battle.js 의 runCommand 에 새 명령이 생기면 아래 표에도 넣어야 한다(표에 없으면 버리고 경고를 남긴다).
+  // 명령은 모두의 계산에 그대로 들어가므로, 아는 모양과 유한한 수만 통과시킨다
+  const SPOT = { move: 1, amove: 1, patrol: 1, skill: 1 }, BARE = { stop: 1, hold: 1, spread: 1, gather: 1, autoSkill: 1, reserve: 1, attack: 1, follow: 1, drive: 1 };
+  const near = function (v, m) { return Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : null; };
+  function cleanCommand(c) {
+    if (!c || typeof c !== 'object' || (!SPOT[c.type] && !BARE[c.type])) return null;
+    const o = { type: c.type };
+    for (const k of ['units', 'slots']) if (c[k] !== undefined) { if (!Array.isArray(c[k])) return null; o[k] = c[k].slice(0, 80).filter(Number.isInteger); }
+    for (const k of ['target', 'wall', 'slot']) if (c[k] !== undefined && c[k] !== null) { if (!Number.isInteger(c[k])) return null; o[k] = c[k]; }
+    for (const k of ['x', 'y', 'dx', 'dy']) if (c[k] !== undefined) { o[k] = near(c[k], 1000); if (o[k] === null) return null; }
+    if (SPOT[c.type] && (o.x === undefined || o.y === undefined)) { if (c.type !== 'skill') return null; o.x = o.y = 0; }   // 자리가 필요 없는 스킬
+    if (c.type === 'drive' && (o.dx === undefined || o.dy === undefined)) return null;
+    if (c.type === 'attack' && o.target === undefined && o.wall === undefined) return null;
+    if (c.type === 'follow' && o.target === undefined) return null;
+    if (typeof c.skill === 'string') o.skill = c.skill.slice(0, 40);
+    if (c.queue === true) o.queue = true;
+    if (c.type === 'autoSkill') o.on = c.on === true;
+    return o;
+  }
+
+  // 규칙과 수치가 같은 판본인지. 새로고침을 안 한 사람이 섞이면 계산이 어긋나므로 들어올 때 막는다
+  function build() {
+    const text = JSON.stringify([window.SnowUnits.RULES, window.SnowUnits.UNITS, window.SnowMaps.MAPS, window.SnowMaps.MANY]) +
+      window.SnowBattle.create({ players: [{ slots: [{ unit: 'thrower', count: 1 }] }], events: false }).constructor;
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return VERSION + '-' + (h >>> 0).toString(36);
+  }
+
+  Object.assign(N, { MAX: MAX, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build });
+})(window.SnowNet = window.SnowNet || {});

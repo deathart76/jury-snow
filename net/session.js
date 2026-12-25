@@ -1,0 +1,319 @@
+// 방 하나. 들어오고 나가고, 준비하고, 시작하고, 방장이 나가면 이어받는다. 방 정보는 방장이 정하고 모두에게 나눠 준다.
+//   const s = await SnowNet.open({ node, name, device, code(들어갈 때만), hooks, speed, rules, items(새 방의 하늘 선물 켬/끔) })
+//   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
+//          army() → 내 부대. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
+//   s.setReady(참) · s.set({ size, map, level, pair, items })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
+// 방 정보: { code, device, size, map, level, pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team }], build }
+(function (N) {
+  'use strict';
+  const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
+  const GATHER = 6000, RETRY = 700, ARMY_WAIT = 8000, LOAD_WAIT = 30000;
+  const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+
+  // 창을 뒤로 보내면 브라우저가 화면 갱신과 타이머를 늦춘다. 작업자(Worker)의 시계는 덜 늦으므로 박자는 거기서 받는다
+  function clock(fn, ms) {
+    try {
+      const url = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},' + ms + ')'], { type: 'text/javascript' })), w = new Worker(url);
+      w.onmessage = fn;
+      return function () { w.terminate(); URL.revokeObjectURL(url); };
+    } catch (e) { const t = setInterval(fn, ms); return function () { clearInterval(t); }; }
+  }
+
+  class Session {
+    constructor(o) {
+      this.o = o; this.node = o.node; this.hooks = o.hooks; this.host = !o.code;
+      this.id = N.newId(); this.build = N.build();
+      this.links = new Map();       // 방장: id → { link, seen }
+      this.up = null; this.upSeen = 0;
+      this.room = null; this.match = null; this.closed = false; this.moving = false;
+      this.beat = 0;
+      this.node.onLink = (link) => this.incoming(link);
+      this.stopClock = clock(() => this.tick(), 20);
+    }
+    get mine() { return this.room && this.room.seats.find((s) => s.id === this.id); }
+
+    // ── 열기와 들어가기 ──
+    async create() {
+      let code = '';
+      for (let i = 0; i < 8 && !code; i++) {
+        const c = N.newCode(this.o.device);
+        try { await this.node.claim(c); code = c; } catch (e) { if (e.kind !== 'taken') throw e; }
+      }
+      if (!code) throw new Error('방을 만들지 못했어요. 다시 눌러 주세요.');
+      this.room = { code: code, device: this.o.device, size: 2, map: 'open', level: 'normal', pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
+      this.hooks.room(this.room);
+    }
+    seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, team: this.room ? N.emptier(this.room.seats) : 0 }; }
+    async join() {
+      const link = await this.node.dial(this.o.code);
+      await new Promise((ok, no) => {
+        const t = setTimeout(() => { link.close(); no(new Error('방장이 답하지 않아요. 잠시 뒤 다시 해 주세요.')); }, 10000);
+        const fail = (msg, kind) => { clearTimeout(t); const e = new Error(msg); e.kind = kind; no(e); };
+        link.onClose = () => fail('방장과 연결이 끊겼어요. 다시 해 주세요.');
+        link.onData = (m) => {
+          if (m.k === 'no') { link.close(); return fail(m.msg, m.kind); }
+          if (m.k !== 'in') return;
+          clearTimeout(t); this.follow(link); this.room = N.readSides(m.room); this.hooks.room(this.room); ok();
+        };
+        link.send({ k: 'hi', id: this.id, name: this.o.name, device: this.o.device, build: this.build, addr: this.node.addr });
+      });
+    }
+    follow(link) {
+      this.up = link; this.upSeen = performance.now();
+      link.onData = (m) => { if (this.up !== link || !m) return; this.upSeen = performance.now(); this.fromHost(m); };
+      link.onClose = () => { if (this.up === link) this.hostLost(); };
+    }
+
+    // ── 방장: 들어온 연결 ──
+    incoming(link) {
+      let id = null;
+      link.onClose = () => { if (id) this.drop(id); };
+      link.onData = (m) => {
+        if (this.closed || !m || typeof m !== 'object') return;
+        if (id) { const l = this.links.get(id); if (l && l.link === link) { l.seen = performance.now(); this.fromGuest(id, m); } return; }
+        if (m.k === 'again') { if (this.welcomeBack(link, m)) id = m.id; return; }
+        if (m.k !== 'hi') return;
+        const no = this.refusal(m);
+        if (no) { link.send(Object.assign({ k: 'no' }, no)); setTimeout(() => link.close(), 500); return; }
+        id = m.id;
+        this.links.set(id, { link: link, seen: performance.now() });
+        this.room.seats.push(this.seat(id, this.freeName(N.cleanName(m.name) || '친구'), String(m.addr)));
+        this.room.size = Math.max(this.room.size, this.room.seats.length); this.fitMap();
+        link.send({ k: 'in', room: this.room });
+        this.tell();
+      };
+    }
+    refusal(m) {
+      const R = this.room;
+      if (!this.host || !R) return { kind: 'missing', msg: '여기는 방장이 아니에요. 코드를 다시 확인해 주세요.' };
+      if (m.device !== R.device) return { kind: 'device', msg: N.refuse(R.device) };
+      if (m.build !== this.build) return { kind: 'build', msg: '게임이 새로 바뀌었어요. 방장과 함께 새로고침한 뒤 다시 들어와 주세요.' };
+      if (R.phase !== 'lobby' || this.asking) return { kind: 'busy', msg: '지금 싸우는 중이에요. 이 판이 끝나면 들어올 수 있어요.' };
+      if (R.seats.length >= N.MAX) return { kind: 'full', msg: '방이 꽉 찼어요. 한 방에 ' + N.MAX + '명까지예요.' };
+      if (typeof m.id !== 'string' || !m.id || R.seats.some((s) => s.id === m.id)) return { kind: 'twice', msg: '이미 들어와 있어요.' };
+      return null;
+    }
+    freeName(name) { let out = name; for (let i = 2; this.room.seats.some((s) => s.name === out); i++) out = name.slice(0, 8) + i; return out; }
+    all(m) { for (const l of this.links.values()) l.link.send(m); }
+    tell() { if (!this.host) return; this.all({ k: 'room', room: this.room }); this.hooks.room(this.room); }
+
+    fromGuest(id, m) {
+      const seat = this.room.seats.find((s) => s.id === id), M = this.match;
+      if (!seat) return;
+      if (m.k === 'bye') { this.drop(id); return; }
+      if (m.k === 'me' && this.room.phase === 'lobby') { seat.ready = m.ready === true; this.tell(); return; }
+      if (m.k === 'side') { this.move(seat, m.team); return; }
+      if (m.k === 'army' && this.asking) { this.asking.got(id, N.cleanArmy(m.army)); return; }
+      if (m.k === 'loaded' && this.loading) { this.loading.delete(id); this.tryGo(); return; }
+      if (!M) return;
+      if (m.k === 'c') M.fromGuest(M.cfg.players.findIndex((p) => p.id === id), m);
+      if (m.k === 'at') M.fromGuestAt(id, m);
+      if (m.k === 'miss' && Number.isInteger(m.n) && m.n >= 0) this.links.get(id).link.send({ k: 'f', n: m.n, l: M.frames.slice(m.n) });
+    }
+    drop(id) {
+      const l = this.links.get(id);
+      if (!l) return;
+      this.links.delete(id); l.link.close();
+      const seat = this.room.seats.find((s) => s.id === id);
+      this.room.seats = this.room.seats.filter((s) => s.id !== id);
+      if (this.asking) this.asking.got(id, null);
+      if (this.loading) { this.loading.delete(id); }
+      if (this.match && !this.match.battle.over) this.lose(id, seat ? seat.name : '친구');
+      this.tell();
+      this.tryGo();
+    }
+    lose(id, name) { this.match.left(id); this.all({ k: 'gone', id: id }); this.notice(name + N.tail(name) + '이 나갔어요. 컴퓨터가 이어서 싸워요'); }
+    notice(msg) { this.all({ k: 'note', msg: msg }); this.hooks.note(msg); }
+
+    // ── 대기실 ──
+    set(v) {
+      if (!this.host || this.room.phase !== 'lobby' || this.asking) return;
+      if (Number.isInteger(v.size)) this.room.size = Math.max(2, this.room.seats.length, Math.min(N.MAX, v.size));
+            if (['easy', 'normal', 'hard'].indexOf(v.level) >= 0) this.room.level = v.level;
+      if (typeof v.items === 'boolean') this.room.items = v.items;
+      if (typeof v.pair === 'boolean') { this.room.pair = v.pair; if (!N.sidesFit(this.room)) this.room.seats.forEach((s, i) => { s.team = i % 2; }); }
+      if (typeof v.map === 'string' && N.mapFits(v.map, this.room.size, N.paired(this.room))) this.room.map = v.map;
+      this.fitMap();
+      this.tell();
+    }
+    fitMap() { const R = this.room; if (!N.mapFits(R.map, R.size, N.paired(R))) R.map = N.mapsFor(R.size, N.paired(R))[0].id; }   // 사람 수가 바뀌어 안 맞게 된 맵은 그 수의 첫 맵으로
+    side(id, team) {
+      if (!this.host) { this.up.send({ k: 'side', team: team }); return; }
+      this.move(this.room.seats.find((s) => s.id === id), team);
+    }
+    move(seat, team) {
+      if (!seat || (team !== 0 && team !== 1) || !N.paired(this.room) || this.room.phase !== 'lobby' || this.asking) return;
+      seat.team = team; this.tell();
+    }
+    setReady(on) {
+      if (!this.mine) return;
+      if (this.host) { this.mine.ready = on; this.tell(); } else this.up.send({ k: 'me', ready: on });
+    }
+    canStart() { return this.host && this.room.phase === 'lobby' && !this.asking && this.room.seats.every((s) => s.ready) && N.sidesFit(this.room); }
+
+    // 부대는 시작을 누른 다음에 한꺼번에 걷는다. 그 전에는 방장의 컴퓨터에도 남의 부대가 없다
+    async start() {
+      if (!this.canStart()) return;
+      const armies = new Map([[this.id, N.cleanArmy(this.hooks.army())]]), ids = this.room.seats.map((s) => s.id);
+      await new Promise((ok) => {
+        const check = () => { if (ids.every((id) => armies.has(id))) ok(); };
+        this.asking = { got: (id, a) => { armies.set(id, a); check(); } };
+        this.all({ k: 'ask' });
+        setTimeout(ok, ARMY_WAIT);
+        check();
+      });
+      this.asking = null;
+      if (this.closed) return;
+      let bad = false;
+      for (const s of this.room.seats) {
+        const why = N.armyTrouble(armies.get(s.id));
+        if (!why) continue;
+        bad = true; s.ready = false;
+        const msg = '부대를 다시 골라 주세요. ' + why, l = this.links.get(s.id);
+        if (l) l.link.send({ k: 'note', msg: msg }); else this.hooks.note(msg);
+      }
+      if (bad) { this.tell(); return; }
+      const rand = function (n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; };
+      const pair = N.paired(this.room), players = this.room.seats.map((s) => Object.assign({ id: s.id, name: s.name, army: armies.get(s.id) }, pair ? { team: s.team } : null));
+      for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, name: '컴퓨터' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6))) }, pair ? { team: N.emptier(players) } : null));
+      for (let i = players.length - 1; i > 0; i--) { const j = rand(i + 1), t = players[i]; players[i] = players[j]; players[j] = t; }   // 캠프 자리는 판마다 섞는다
+      if (pair) { const left = rand(2); players.sort((a, b) => (a.team === left ? 0 : 1) - (b.team === left ? 0 : 1)); }   // 같은 편끼리 나란히(맵의 teams 가 [[0, 1], [2, 3]] 이다). 어느 편이 앞인지도 섞는다
+      const cfg = { seed: 1 + rand(1e6), map: this.room.map, level: this.room.level, rules: Object.assign({}, this.o.rules, { items: this.room.items === true }), speed: this.o.speed || 1, players: players };
+      if (pair) cfg.pair = true;
+      this.room.phase = 'battle';
+      this.all({ k: 'start', cfg: cfg });
+      this.tell();
+      this.begin(cfg);
+    }
+    begin(cfg) {
+      if (this.match) this.match.close();
+      const me = cfg.players.findIndex((p) => p.id === this.id);
+      const m = this.match = new N.Match({ cfg: cfg, me: me, host: this.host, hooks: { note: (t) => this.hooks.note(t) },
+        send: (v) => { if (this.host) this.all(v); else if (this.up) this.up.send(v); }, sendTo: (id, v) => { const l = this.links.get(id); if (l) l.link.send(v); } });
+      if (this.host) { this.loading = new Set(cfg.players.filter((p) => p.id).map((p) => p.id)); this.loadBy = performance.now() + LOAD_WAIT; for (const id of this.links.keys()) m.addGuest(id, cfg.players.findIndex((p) => p.id === id)); }
+      this.hooks.match(m);
+    }
+    loaded() { if (this.host) { if (this.loading) this.loading.delete(this.id); this.tryGo(); } else this.up.send({ k: 'loaded' }); }
+    tryGo(force) {
+      if (!this.host || !this.loading || (this.loading.size && !force)) return;
+      this.loading = null; this.all({ k: 'go' }); this.match.go();
+    }
+
+    // ── 참가자: 방장의 말 ──
+    fromHost(m) {
+      const M = this.match;
+      switch (m.k) {
+        case 'room': this.room = N.readSides(m.room); this.hooks.room(this.room); return;
+        case 'note': this.hooks.note(String(m.msg)); return;
+        case 'ask': this.up.send({ k: 'army', army: this.hooks.army() }); return;
+        case 'start': { const why = N.sidesTrouble(m.cfg) || N.mapTrouble(m.cfg) || m.cfg.players.map((p) => N.armyTrouble(N.cleanArmy(p && p.army))).find(Boolean); if (why) this.quit('방장이 보낸 판을 열지 못했어요. ' + why); else this.begin(m.cfg); return; }
+        case 'go': if (M) M.go(); return;
+        case 'gone': if (M) M.left(m.id); return;
+        case 'close': this.hostLost(); return;
+        default: if (M) M.fromHost(m);
+      }
+    }
+
+    // ── 박자: 전투를 나아가게 하고, 살아 있다고 알리고, 조용해진 사람을 찾는다 ──
+    tick() {
+      if (this.closed || !this.room) return;
+      if (this.match) this.match.pump();
+      if (this.host && this.room.phase === 'battle' && this.match && this.match.battle.over && !this.moving) { this.room.phase = 'lobby'; for (const s of this.room.seats) s.ready = false; this.tell(); }
+      const now = performance.now();
+      if (now - this.beat < PULSE) return;
+      const slept = this.beat && now - this.beat > 5000;   // 내가 잠들었다 깼다. 남이 조용했던 게 아니다
+      this.beat = now;
+      if (slept) { this.upSeen = now; for (const l of this.links.values()) l.seen = now; }
+      const limit = this.room.phase === 'battle' ? SILENT_BATTLE : SILENT_LOBBY;
+      if (!this.host) { if (this.up) { this.up.send({ k: 'pulse' }); if (now - this.upSeen > limit) this.hostLost(); } return; }
+      this.all({ k: 'pulse' });
+      for (const [id, l] of Array.from(this.links)) if (now - l.seen > limit) this.drop(id);
+      if (this.loading && now > this.loadBy) this.tryGo(true);
+    }
+
+    // ── 방장이 사라졌다: 자리 순서로 다음 사람이 이어받고, 나머지는 그 사람에게 다시 붙는다 ──
+    async hostLost() {
+      if (this.closed || this.host || this.moving) return;
+      this.moving = true;
+      if (this.up) { const old = this.up; this.up = null; old.close(); }
+      const M = this.match, fighting = M && !M.battle.over, oldId = this.room.host, was = this.room.seats.find((s) => s.id === oldId);
+      if (fighting) { M.held = true; if (M.hooks.wait) M.hooks.wait('새 방장'); }
+      this.room.seats = this.room.seats.filter((s) => s.id !== oldId);
+      if (fighting) M.left(oldId);
+      while (!this.closed) {
+        const next = this.room.seats[0];
+        if (next.id === this.id) return this.takeOver(was ? was.name : '방장');
+        const got = await this.moveTo(next);
+        if (got === 'in') { this.moving = false; if (M) M.held = false; return; }
+        if (got === 'busy') return this.end('연결이 끊겼어요. 방에 다시 들어와 주세요.');   // 나만 끊겼고 방은 그대로다
+        this.room.seats.shift();
+        if (fighting) M.left(next.id);
+      }
+    }
+    async moveTo(next) {
+      const till = performance.now() + GATHER + 4000;
+      let busy = false;
+      while (performance.now() < till && !this.closed) {
+        let link = null;
+        try { link = await this.node.dial(next.addr); } catch (e) { busy = false; await wait(RETRY); continue; }
+        const M = this.match, have = M ? M.frames.length : 0;
+        const answer = await new Promise((ok) => {
+          const t = setTimeout(() => ok(null), 3000);
+          link.onClose = () => { clearTimeout(t); ok(null); };
+          link.onData = (m) => { if (m.k === 'in' || m.k === 'later') { clearTimeout(t); ok(m); if (m.k === 'in') { this.follow(link); this.room = N.readSides(m.room); } } };
+          link.send({ k: 'again', id: this.id, code: this.room.code, have: have, from: Math.max(0, have - 600), tail: M ? M.frames.slice(-600) : [] });
+        });
+        if (answer && answer.k === 'in') { this.hooks.room(this.room); return 'in'; }
+        link.onClose = null; link.close();
+        busy = !!answer;
+        await wait(RETRY);
+      }
+      return busy ? 'busy' : 'gone';
+    }
+    async takeOver(name) {
+      const M = this.match, fighting = M && !M.battle.over;
+      this.expect = new Set(this.room.seats.map((s) => s.id).filter((id) => id !== this.id));
+      this.room.host = this.id; this.host = true; this.back = new Map();
+      const code = this.room.code;
+      if (fighting) { const till = performance.now() + GATHER; while (this.expect.size && performance.now() < till && !this.closed) await wait(50); }
+      if (this.closed) return;
+      if (fighting) {
+        for (const id of this.expect) M.left(id);
+        for (const [id, have] of this.back) { M.addGuest(id, M.cfg.players.findIndex((p) => p.id === id), M.battle.now); this.links.get(id).link.send({ k: 'f', n: have, l: M.frames.slice(have) }); }
+        this.room.seats = this.room.seats.filter((s) => !this.expect.has(s.id));
+        this.expect = null;
+        M.promote();
+        if (!M.running) { this.loading = null; this.all({ k: 'go' }); M.go(); }
+        this.all({ k: 'wait', name: '' });
+      } else setTimeout(() => { if (!this.expect) return; this.room.seats = this.room.seats.filter((s) => !this.expect.has(s.id)); this.expect = null; this.tell(); }, GATHER);
+      this.moving = false;
+      this.notice(name + N.tail(name) + '이 나가서 ' + this.mine.name + N.tail(this.mine.name) + '이 방장이 됐어요');
+      this.tell();
+      // 같은 코드로 새 친구를 받을 수 있게 이름을 이어받는다. 중개 서버가 옛 방장을 놓아 줄 때까지 걸릴 수 있다
+      for (let i = 0; i < 6 && !this.closed; i++) { try { await this.node.claim(code); return; } catch (e) { await wait(3000); } }
+      if (!this.closed) this.hooks.note('이 코드로는 새 친구가 못 들어와요. 부르려면 방을 새로 만들어 주세요');
+    }
+    // 새 방장: 다시 붙은 사람. 서로 다르게 받은 명령 묶음을 맞춘다
+    welcomeBack(link, m) {
+      if (!this.host || !this.expect || !this.expect.has(m.id) || m.code !== this.room.code) { link.send({ k: 'later' }); return false; }
+      this.expect.delete(m.id);
+      this.links.set(m.id, { link: link, seen: performance.now() });
+      if (this.match && Array.isArray(m.tail)) this.match.take(m.from, m.tail);
+      this.back.set(m.id, m.have);
+      link.send({ k: 'in', room: this.room });
+      return true;
+    }
+
+    // ── 나가기 ──
+    leave() { if (this.closed) return; if (this.host) this.all({ k: 'close' }); else if (this.up) this.up.send({ k: 'bye' }); this.shut(); }
+    quit(msg) { if (this.up) this.up.send({ k: 'bye' }); this.end(msg); }
+    end(msg) { if (this.closed) return; this.shut(); this.hooks.over(msg); }
+    shut() { this.closed = true; this.stopClock(); if (this.match) this.match.close(); setTimeout(() => this.node.close(), 200); }
+  }
+
+  N.open = async function (o) {
+    const s = new Session(o);
+    try { if (s.host) await s.create(); else await s.join(); } catch (e) { s.shut(); throw e; }
+    return s;
+  };
+})(window.SnowNet = window.SnowNet || {});
