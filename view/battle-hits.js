@@ -6,10 +6,10 @@
   const SPS = 30, H = {};
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
   const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60 }, NORMAL = 40;
-  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash']);
+  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern']);
   let b = null, me = 0, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
   H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; };
-  const mine = (e) => (e.how === 'atk' ? SHOTS.has(e.from) : e.how === 'boom' ? BOOMS.has(e.from) : true);
+  const mine = (e) => (e.how === 'atk' ? SHOTS.has(e.from) : e.how === 'boom' ? BOOMS.has(e.from) : e.how !== 'ember');
   H.event = (e) => {
     if (e.k === 'hand') {
       const u = b.units[e.id]; if (u.owner !== me) return;

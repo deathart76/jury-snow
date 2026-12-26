@@ -244,7 +244,7 @@
       if (u.slowT > 0 || u.chill > 0) { const deep = u.chill > 0; floor.lay(x, y, u.r + 0.3, deep ? '#6db9f5' : '#a5e0ff', 0.55, 0.0125); for (let q = 0; q < 3; q++) { const a = s.seed * 6 + q * 2.1; crowd.fx('shard', x + Math.cos(a) * (u.r + 0.3), 0.1, y + Math.sin(a) * (u.r + 0.3), 0.34, deep ? '#8fd0ff' : '#c9f0ff', [0, a * 57, 60]); } }
       if (u.hero) { floor.lay(x, y, u.r * 1.9, u.owner === V.player ? '#2f6cf5' : tint(u), 0.34, 0.01); if (u.team !== me) for (let q = 0; q < 10; q++) floor.lay(x + Math.cos(q * PI / 5) * u.r * 1.9, y + Math.sin(q * PI / 5) * u.r * 1.9, 0.17, tint(u), 0.8, 0.011); } // 영웅은 발밑 빛으로 내 편과 상대를 가른다. 상대 것은 둘레에 점이 돋아 흑백으로 봐도 갈린다
       if (u.guide) { crowd.fx('block', x, 1.55 + up, y, [0.05, 0.75, 0.05], '#a0683c'); crowd.fx('block', x + 0.24, 1.78 + up, y, [0.42, 0.26, 0.05], G.M.TEAMS[color(u)].color, [0, Math.sin(t * 5) * 14, 0]); }
-      const own = u.owner === V.player, on = own && sel.has(u.id); if (own && !on && part && !u.guide) floor.lay(x, y, u.r + 0.06, '#2f6cf5', 0.2, 0.012); if (own && u.order.type === 'hold') { const h = holds[u.slot + 1] || (holds[u.slot + 1] = [0, 0, 0]); h[0] += x; h[1] += y; h[2]++; }
+      const own = u.owner === V.player, on = own && sel.has(u.id); if (own && !on && !u.guide) floor.lay(x, y, u.r + 0.16, '#1f6bff', 0.5, 0.012); /* 고르지 않은 내 병사도 늘 파란 판 위에 선다. 다른 셋만 판이 있으면 난전에서 내 병사가 가장 안 보인다 */ if (own && u.order.type === 'hold') { const h = holds[u.slot + 1] || (holds[u.slot + 1] = [0, 0, 0]); h[0] += x; h[1] += y; h[2]++; }
       if (on) { if (many && (u.guide ? 'guide' : u.slot) === lead) heads.push([x, y, u.r]); else rest.push([x, y, u.r]); const o = u.order; if (o.type === 'attack' || (o.type === 'wall' && G.Ruse.unit(o.wall))) { const id = o.type === 'wall' ? o.wall : o.target; targets.set(id, (targets.get(id) || 0) + 1); } }
       // 썰매가 지쳤거나 겨누는 중이라는 표시
       if (u.act === 'windup' && u.atk.aimLine && u.actTarget >= 0 && G.Ruse.spot(u.actTarget)) { const q = G.Ruse.spot(u.actTarget), g = { x: q.rx ?? q.x, y: q.ry ?? q.y }, d = Math.hypot(g.x - x, g.y - y); if (d > 0.1) crowd.fx('rope', (x + g.x) / 2, 0.6, (y + g.y) / 2, [d, 0.05, 0.05], u.team === me ? '#aeeaff' : '#ff9a86', [0, Math.atan2(-(g.y - y), g.x - x) * 180 / PI, 0]); }
@@ -394,7 +394,9 @@
       G.friends.shape(o2, color(p), o.x - wide / 2 + 12, y, 6); o2.fillStyle = '#ffffff'; o2.textAlign = 'left'; o2.fillText(name, o.x - wide / 2 + 21, y + 4.5); o2.globalAlpha = 1;
     }
   }
+  let hovered; V.hoverAt = 0; // 가리킨 적에 마우스가 머문 때. 지나가는 마우스마다 말풍선이 떠 싸움을 가리지 않게 한다
   function paint(bars, targets, holds, dreads) {
+    if (G.hover !== hovered) { hovered = G.hover; V.hoverAt = wall; }
     o2.setTransform(ratio, 0, 0, ratio, 0, 0); o2.clearRect(0, 0, W.w, W.h); G.Moves.paint(o2); G.Ruse.paint(o2); whence();
     for (const h of holds) { if (!h) continue; const p = W.toScreen(h[0] / h[2], h[1] / h[2], 2), k = 15; o2.beginPath(); o2.moveTo(p.x, p.y - k); o2.lineTo(p.x + k * 0.8, p.y - k * 0.7); o2.quadraticCurveTo(p.x + k * 0.8, p.y + k * 0.5, p.x, p.y + k); o2.quadraticCurveTo(p.x - k * 0.8, p.y + k * 0.5, p.x - k * 0.8, p.y - k * 0.7); o2.closePath(); o2.fillStyle = '#ffffff'; o2.fill(); o2.save(); o2.translate(p.x, p.y); o2.scale(0.68, 0.68); o2.translate(-p.x, -p.y); o2.fillStyle = '#1f55d8'; o2.fill(); o2.restore(); } // 지키는 중인 부대마다 방패 하나
     for (const [u, s, x, y, on, huff, low] of bars) {
@@ -405,7 +407,7 @@
       if (u.owner === V.player && u.stealth && u.stealth.on) { const left = 1 - u.stealth.t / u.def.stealth.maxSteps; o2.fillStyle = '#9fe4ff'; o2.fillRect(px, py - h - 1, w * left, h * 0.7); }
       if (huff) text('헉헉', p.x, py - 4, 11, '#dbe6f8', 0.9);
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
-      if (G.hover === u.id && foe && !u.guide) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
+      if (G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.45) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
     }
     for (const q of dreads) broken(q);
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }
@@ -417,7 +419,7 @@
     G.Input.overlay(o2, text); G.Sneak.draw(o2); if (G.Input.mouseTip) mouse(G.Input.mouseTip);
     if (V.flare && !W.onScreen(W.toScreen(V.flare.x, V.flare.y), 20)) { const p = edge(V.flare, '#ffc93c', 7, 0.95); text('조명 폭죽', clamp(p.x, 50, W.w - 50), p.y + (p.y > W.h / 2 ? -26 : 34), 13, '#ffffff'); }
     // 부대가 다음 원 밖에 있으면 안전한 쪽을 가리킨다
-    const st = b.storm(), at = G.Input.core(), safe = st.next ? st.next.r : st.permille ? st.r : -1, away = at && safe >= 0 && G.playing && !b.over ? Math.hypot(at.x - st.x, at.y - st.y) - safe : -1;
+    const st = b.storm(), at = G.Input.core(), safe = st.next ? st.next.r : st.permille ? st.r : -1, away = at && safe >= 0 && G.playing && !b.over && b.live.some((u) => u.owner === V.player && !u.guide) ? /* 다 쓰러진 뒤에는 갈 부대가 없다 */ Math.hypot(at.x - st.x, at.y - st.y) - safe : -1;
     V.homeAt = V.stormAt = null; if (away > 0) { const p = W.toScreen(at.x, at.y, 0.3), q = W.toScreen(at.x + (st.x - at.x) * 0.1, at.y + (st.y - at.y) * 0.1, 0.3), a = Math.atan2(q.y - p.y, q.x - p.x), l = W.inset.l + 60, r = W.w - W.inset.r - 60, t = W.inset.t + 60, d = W.h - W.inset.b - 60, cx = (l + r) / 2, cy = (t + d) / 2, far = Math.min((r - l) / 2 / Math.max(0.01, Math.abs(Math.cos(a))), (d - t) / 2 / Math.max(0.01, Math.abs(Math.sin(a)))) + Math.sin(wall * 6) * 6, x = cx + Math.cos(a) * far, y = cy + Math.sin(a) * far; // 화면 가장자리에 둔다. 부대 앞에 두면 상대 무리에 겹쳐 적 표시로 보인다
       V.stormAt = { x, y }; o2.save(); o2.translate(x, y); o2.rotate(a); o2.fillStyle = '#ffffff'; o2.strokeStyle = '#1d2a4d'; o2.lineWidth = 5; o2.lineJoin = 'round'; o2.beginPath(); o2.moveTo(24, 0); o2.lineTo(2, -19); o2.lineTo(2, -8); o2.lineTo(-20, -8); o2.lineTo(-20, 8); o2.lineTo(2, 8); o2.lineTo(2, 19); o2.closePath(); o2.stroke(); o2.fill(); o2.restore(); text('원 안으로', x, y + 36, 14, '#ffffff'); }
     // 내 병사가 한 명도 화면에 없으면 어느 쪽에 있는지 가장자리에 작게 알린다. 화면을 저절로 옮기지는 않는다

@@ -453,7 +453,8 @@ window.SnowModels = (() => {
     const blob = inst(blobGeo, flat({ vertexColors: true }), max, -2), mark = TEAMS.map((team) => {
       // 외곽선 없이 속을 채운 반투명 도형. 같은 부대끼리 겹친 곳은 스텐실로 한 번만 칠해 진해지지 않는다.
       const g = new T.CircleGeometry(1.1 * team.grow, team.sides, team.turn * RAD).rotateX(-PI / 2);
-      return inst(g, flat({ side: T.DoubleSide, color: team.color, opacity: 0.38, stencilWrite: true, stencilRef: TEAMS.indexOf(team) + 1, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp }), max, -1);
+      // 같은 편은 옅게 깔아 뒤섞인 싸움에서 내 병사가 먼저 보이게 한다
+      return inst(g, flat({ side: T.DoubleSide, color: team.color, opacity: team.id === 'pal' ? 0.26 : 0.38, stencilWrite: true, stencilRef: TEAMS.indexOf(team) + 1, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp }), max, -1);
     });
 
     // 펭귄 발자국: 세 발가락. 흐려지는 정도를 색 자리에 싣는다.

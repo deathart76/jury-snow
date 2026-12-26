@@ -23,11 +23,15 @@
   const lead = (l) => { const own = (k) => k !== 'guide' && B().players[V.player].slots[k], hand = (k) => skillsOf(k).some((s) => !s.auto || !B().autoOn(V.player, k, s.id)); return l.find((k) => own(k) && G.D.byId[own(k).unit].hero) ?? l.find((k) => k !== 'guide' && hand(k)) ?? l[0]; };
   I.kinds = kinds; I.front = () => { const l = kinds(); if (!l.includes(front)) front = l.length ? lead(l) : null; return front; };
   // 예비대가 왔다. 모두 골라 두었으면(또는 다 쓰러졌으면) 온 병사도 함께 고르고, 한 병종을 모두 골라 두었으면 그 병종만 더한다. 전진하던 부대라면 전진도 이어받는다
+  let wiped = false; // 전진하던 부대가 다 쓰러졌다
   I.join = (ids) => {
     if (!live()) return; const fresh = new Set(ids), old = army().filter((u) => !fresh.has(u.id)), on = (l) => l.every((u) => G.sel.has(u.id)), whole = on(old), A = I.advance, all = A && old.every((u) => A.ids.includes(u.id));
     for (const id of ids) { const same = old.filter((u) => u.slot === unit(id).slot); if (whole || (same.length && on(same))) G.sel.add(id); }
     if (!tabbed && !I.aim && ids.some((id) => unit(id).hero && G.sel.has(id))) front = null; // 영웅이 (다시) 왔으면 Q W E R 은 도로 영웅의 것이다
-    if (all && old.length) A.ids.push(...ids); G.UI.dirty = true;
+    if (all && old.length) A.ids.push(...ids);
+    // 전진하던 부대가 다 쓰러진 뒤 온 병사는 하던 전진을 잇는다. 그 사이 다른 명령을 했으면 그 명령대로 둔다
+    else if ((A ? !A.ids.some(alive) : wiped) && ids.some((id) => !unit(id).hero)) { I.advance = { ids: ids.concat(old.filter((u) => u.order.type === 'idle').map((u) => u.id)), goal: null, at: -999 }; wiped = false; }
+    G.UI.dirty = true;
   };
   function nextFront(step) { const l = kinds(); if (l.length < 2) return; tabbed = true; front = l[(l.indexOf(I.front()) + step + l.length) % l.length]; if (I.aim && I.aim.kind === 'skill') cancel(); G.sound('pick'); G.UI.dirty = true; learn('tab'); }
   // slot: 'all' | 'guide' | 칸 번호
@@ -170,7 +174,7 @@
   // 전진하던 부대가 화면 밖에 있나. 이때 전진 단추는 그 부대를 보여 준다
   I.lost = () => { const A = I.advance; if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
   function march(first) {
-    const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; G.UI.dirty = true; return; }
+    const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; wiped = true; G.UI.dirty = true; return; }
     const main = us.filter((u) => !u.def.stealth), c = middle((main.length ? main : us).map((u) => u.id)), raw = likely(c), goal = Object.assign(raw, safe(raw)), moved = !A.goal || gapTo(goal, A.goal) > 4, war = us.filter(fighting).length * 3 > us.length;
     // 싸우는 동안에는 흔들지 않는다. 목표가 바뀌면 모두에게, 아니면 멈춰 선 사람에게만 다시 말한다
     // 스파이도 싸우며 가기로 보낸다: 엔진이 무리 뒤를 따르게 하고, 틈이 보이면 저절로 눈덩이를 묻으러 다녀온다. 돌아오는 길(move)은 끊지 않는다
@@ -178,7 +182,7 @@
     const list = us.filter((u) => !back(u) && !working(u) && (first || (!fighting(u) && (u.order.type === 'idle' || (!war && moved && B().now - A.at >= 30))))); if (!list.length) return; if (!first && gapTo(goal, c) < 1.5 && goal.kind !== 'foe') return;
     G.command({ player: V.player, type: 'amove', units: list.map((u) => u.id), x: goal.x, y: goal.y }); if (first || list.length * 2 > main.length) { A.goal = goal; A.at = B().now; } if (first) { V.mark('amove', goal.x, goal.y); }
   }
-  const halt = (ids) => { if (!I.advance) return; I.advance.ids = I.advance.ids.filter((id) => !ids.includes(id)); if (!I.advance.ids.length) { I.advance = null; G.UI.dirty = true; } };
+  const halt = (ids) => { wiped = false; if (!I.advance) return; I.advance.ids = I.advance.ids.filter((id) => !ids.includes(id)); if (!I.advance.ids.length) { I.advance = null; G.UI.dirty = true; } };
   // 할 일 없이 2초 넘게 서 있으면 전진 단추가 숨 쉰다
   function idle() {
     if (B().now % 15 !== 0) return; noteSeen(); const l = army().filter((u) => !u.guide), lazy = l.filter((u) => u.order.type === 'idle' && u.target < 0 && !u.job && u.act === '' && Math.hypot(u.vx, u.vy) < 0.3);
@@ -322,7 +326,7 @@
 
   // ───────── 매 장면 ─────────
   let core = null; I.core = () => core; // 내 부대의 한복판(화면과는 상관없다)
-  I.reset = () => { seats.clear(); I.follow = heading = null; core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
+  I.reset = () => { wiped = false; seats.clear(); I.follow = heading = null; core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
   // 부대의 한복판. 무리가 갈라지면 지금 보던 무리를 계속 본다(사이의 빈 땅을 비추지 않는다)
   // 가장 많이 모인 무리의 가운데. 싸우는 병사는 두 몫, 캠프에 막 온 예비대는 적게 쳐서 싸움터를 먼저 본다
   function flock(list) { let best = null, top = -1; const home = B().players[V.player].camp; for (const c of list) { const l = list.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) < 8), n = l.reduce((v, u) => v + (u.target >= 0 ? 2 : Math.hypot(u.x - home.x, u.y - home.y) < 12 ? 0.3 : 1), 0); if (n > top) { top = n; best = l; } } return best ? middle(best.map((u) => u.id)) : core; }

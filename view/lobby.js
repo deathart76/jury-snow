@@ -191,7 +191,7 @@
         const me = s.id === mine.id, boss = s.id === R.host, kind = kindOf(s.team, me);
         const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [art(kind, s.name), tag(kind, s.name, boss ? '방장' : s.ready ? '준비 완료' : '고르는 중', me ? 'mine' : '')]);
         // 2대2: 방장은 누구든, 나머지는 자기만 옮긴다
-        if (pair && calm && (host || me)) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
+        if (pair && calm && (host || me) && R.seats.length > 1 /* 사람이 혼자면 옮겨도 짝과 상대가 봇 그대로다 */) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
         return card;
       });
       // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다

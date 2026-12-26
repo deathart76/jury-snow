@@ -59,7 +59,8 @@
   };
   // 짜던 것을 접고 대기실로. done 이면 이 부대를 쓴다
   U.undress = (done) => {
-    if (!G.net.pick) return; draft = done ? null : { key: keyNow, slots, buff, flag }; if (done) G.Box.remember(slots, buff, flag); $('picker').hidden = true;
+    if (!G.net.pick) return; if (done && buff === 'tough' && G.PRESETS.some((p) => p.id === keyNow && isPreset(p) && G.Flag.same(flag, p.flag))) { done = false; keyNow = null; } // 추천 부대를 그대로 두고 나왔으면 그 추천 부대를 쓴다. '내가 짠 부대'를 만들지 않는다
+    draft = done || keyNow === null ? null : { key: keyNow, slots, buff, flag }; if (done) G.Box.remember(slots, buff, flag); $('picker').hidden = true;
     const pick = G.net.pick, army = done ? U.army(0) : null; if (solo) { slots = solo.slots; buff = solo.buff; flag = solo.flag; solo = null; } flagOpen = false; lost = []; openKit = null; mates = null; pick(army);
   };
   // 짜는 동안 방에 누가 있고 누가 준비했는지. list: [{ name, ready, me }], note: 방금 있었던 일
@@ -256,7 +257,7 @@
   U.fell = (e) => { const b = G.battle, q = b.units[e.id], me = b.players[V.player].team; if (q.guide) return; const by = e.by >= 0 && b.units[e.by]; if (by) { if (by.owner !== q.owner) G.tale.by[by.owner][q.owner]++; } else if (!e.self) G.tale.storm[q.owner]++;
     if (q.team !== me && b.players.length > 2 && !(by && by.owner === V.player)) return; fallen.push({ t: b.now, ours: q.owner === V.player, pal: q.team === me && q.owner !== V.player ? q.owner : -1, v: q.price }); };
   function tide(b, waves) {
-    fallen = fallen.filter((q) => b.now - q.t <= 10 * SPS); if (b.over || $('toast').classList.contains('on')) return; const lost = fallen.filter((q) => q.ours), won = fallen.filter((q) => !q.ours && q.pal < 0), pals = fallen.filter((q) => q.pal >= 0), sum = (l) => l.reduce((v, q) => v + q.v, 0);
+    fallen = fallen.filter((q) => b.now - q.t <= 10 * SPS); if (b.over || $('toast').classList.contains('on') || !b.live.some((u) => u.owner === V.player && !u.guide)) return; const lost = fallen.filter((q) => q.ours), won = fallen.filter((q) => !q.ours && q.pal < 0), pals = fallen.filter((q) => q.pal >= 0), sum = (l) => l.reduce((v, q) => v + q.v, 0);
     const lean = (x, y, few) => x.length >= few && x.length >= y.length * 2.5 && sum(x) >= sum(y) * 2.5, kind = lean(lost, won, 4) ? 'lost' : lean(won, lost, 6) ? 'won' : pals.length >= 6 ? 'pal' : '', fresh = kind !== leaned; if (!kind) leaned = ''; if (!kind || !fresh || b.now - (saidAt[kind] ?? -999) < 15 * SPS) return; leaned = kind; saidAt[kind] = b.now; // 기울어 있는 동안은 한 번만
     if (kind === 'pal') { U.toast(`${G.friends.sir(pals[0].pal) || '같은 편'}이 많이 잃고 있어요 (잃음 ${pals.length})`); return; }
     if (kind === 'won') { U.toast(`몰아붙이고 있어요 (쓰러뜨림 ${won.length}, 잃음 ${lost.length})`); return; }
@@ -392,7 +393,7 @@
     if (b.teams > 2) { // 셋 넷이 겨룬 판: 누가 이겼고, 나는 몇 등이고, 누구와 가장 많이 싸웠나
       const F = G.friends, me = V.player, who = b.players.find((p) => p.team === res.winner), all = Object.entries(b.stats[who.id]).sort(byDeeds)[0], full = (id) => F.esc(F.sir(id) || '상대'), call = win ? '내가' : `${full(who.id)}이`, T = G.tale.by, top = (l) => l.reduce((m, x, i) => (x > l[m] ? i : m), 0);
       // 영웅이 가장 큰 몫과 비슷하게(8할) 했으면 함께 말한다
-      const has = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, king = all && Object.entries(b.stats[who.id]).find(([id, x]) => D.byId[id].hero && id !== all[0] && x.kills > 0 && x.value >= all[1].value * 0.8), n = all && name(all[0]);
+      const has = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, king = all && Object.entries(b.stats[who.id]).find(([id, x]) => D.byId[id].hero && id !== all[0] && x.kills > 0 && x.value >= all[1].value * 0.8), n = all && (win ? '' : `${full(who.id)}의 `) + name(all[0]); // 진 사람이 제 병사의 수로 읽지 않게 누구의 병사인지 말한다
       const star = !all || !all[1].kills ? '' : king ? ` ${n}(${all[1].kills}명)${has(n) ? '과' : '와'} ${name(king[0])}(${king[1].kills}명)이 가장 많이 쓰러뜨렸어요.` : ` ${n}${has(n) ? '이' : '가'} ${all[1].kills}명을 쓰러뜨렸어요.`, foe = top(T.map((r) => r[me])), prey = top(T[me]), cold = G.tale.storm[me]; // cold: 눈폭풍에 쓰러진 내 병사
       const king1 = !win && b.units.some((q) => q.owner === me && q.hero && (q.alive || q.inReserve)) && !b.units.some((q) => q.owner === me && !q.hero && !q.guide && (q.alive || q.inReserve)); // 영웅은 남았는데 병사가 없어 졌다
       return [`${king1 ? '내 병사가 모두 쓰러지고 영웅만 남아서 졌어요. ' : ''}${res.reason === 'wipe' || res.reason === 'heroOnly' ? `${call} 끝까지 남았어요.` : `시간이 다 됐고, 남은 부대는 ${win ? '내' : full(who.id)} 것이 가장 컸어요.`}${star}`,

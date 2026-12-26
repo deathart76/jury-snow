@@ -1052,7 +1052,7 @@
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
-  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1 };
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1 };
 
   class Battle {
     constructor(cfg) {
@@ -4161,7 +4161,8 @@
     wellAimed(u, v, how) {
       const A = this.R.skill.aim, a = u.aimed;
       if (!A || this.now - a.t > A.span) { u.aimed = null; return; }
-      if ((how === 'atk' && !AIM_SHOTS[this.from]) || (how === 'boom' && !AIM_BOOMS[this.from]) || a.ids.includes(v.id)) return;
+      // 불씨의 지속 피해는 기술로 맞힌 것이 아니다(앞서 붙여 둔 불씨가 타는 것까지 세게 된다)
+      if (how === 'ember' || (how === 'atk' && !AIM_SHOTS[this.from]) || (how === 'boom' && !AIM_BOOMS[this.from]) || a.ids.includes(v.id)) return;
       a.ids.push(v.id);
       if (a.ids.length < A.min) return;
       const sk = u.skills[a.i], all = Math.floor(Math.min(A.cap, (a.ids.length - A.min + 1) * A.permille) * (u.hero ? A.heroPermille : 1000) / 1000), cut = Math.floor(sk.cooldown * (all - a.n) / 1000);
