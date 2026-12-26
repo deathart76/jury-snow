@@ -64,6 +64,9 @@
       slackPermille: 700, squeezeAfter: 2, squeezeIn: 0.34, squeezeOut: 0.08, squeezeDepth: 0.7, squeezeMax: 60,
       slowFloorPermille: 400, // 느려짐이 겹쳐도 속도는 원래의 40% 아래로 내려가지 않는다
       neckGap: 7,             // 양쪽이 막힌 틈이 이보다 좁으면 좁은 목이다. 그 안에서는 아군끼리 몸을 줄여 비집지 않는다
+      // 적 몸 돌아가기: near 칸 안의 목적지에는 안 쓰고, look 칸 앞까지 보고, every 스텝마다 다시 찾는다. 격자는 cell 칸짜리로 앞뒤 half 개.
+      // foe 는 적의 몸을 뚫고 가는 칸의 값(평지 한 칸이 10), pal 은 서서 싸우는 아군 몸의 값
+      skirt: { near: 0.8, look: 6, every: 10, cell: 0.35, half: 24, foe: 90, pal: 12 },
       turnDist: 6,            // 벽 모서리에서 이만큼 안에서는 무리와 발을 맞추지 않고 제 속도로 돈다
       gridCell: 0.5           // 길찾기 격자 한 칸
     },
@@ -167,6 +170,8 @@
       startCdPermille: 500,   // 판 시작 때 스킬 재사용은 절반만 찬 상태
       heroReady: true,        // 영웅은 처음 올 때 스킬이 모두 준비되어 있다. 부활해 올 때는 위의 비율만큼 남는다
       pressGap: 15,           // 같은 스킬을 다시 누를 수 있는 최소 간격
+      firm: 15,               // 손으로 쓴 기술의 선딜이 이보다 길지 않으면 뒤이은 이동 명령이 지우지 않고 기술 다음으로 미뤄진다
+      keep: 150,              // 손으로 쓴 기술이 멈칫하거나 길이 막혀도 이만큼은 다시 쓰려고 한다. 넘기면 까닭을 알리고 버린다
       aoeLock: 15,            // 같은 범위 공격은 한 눈사람에게 이 스텝에 한 번만 피해
       wallCap: 3,             // 한 사람이 세워 둘 수 있는 눈벽 수
       trapCap: 6              // 한 사람이 깔아 둘 수 있는 덫 수
@@ -741,8 +746,8 @@
       ],
       packs: [{ name: '앞장서는 대장', skills: ['hopSlam', 'ballKick', 'hindKick'], runes: ['captainRabbit'] }, { name: '혼자 다니는 사냥꾼', skills: ['ballKick', 'hopSlam', 'hindKick'], runes: ['loner'] }],
       skills: [
-        { id: 'hopSlam', name: '깡충 내려찍기', cast: 'point', who: 'one', range: 9, windup: 14, cooldown: 600,
-          p: { flight: 22, rIn: 2, rOut: 4.5, dtype: 'impact', damage: 60, stun: 30, edgeKnock: 2, edgeStun: 6, backswing: 20 } },
+        { id: 'hopSlam', name: '깡충 내려찍기', cast: 'point', who: 'one', range: 14, clamp: true, windup: 9, cooldown: 600,
+          p: { flight: 24, rIn: 2, rOut: 4.5, dtype: 'impact', damage: 60, stun: 30, edgeKnock: 2, edgeStun: 6, backswing: 20 } },
         // 처음 맞은 적 하나에게만 듣는다. 튕기는 것은 나중(builds.md 6.4절)
         { id: 'ballKick', name: '눈덩이 차기', cast: 'dir', who: 'one', windup: 9, cooldown: 240,
           p: { dtype: 'impact', damage: 50, range: 12, projSpeed: 18, width: 0.8, knock: 1.5, stun: 6, backswing: 8 } },

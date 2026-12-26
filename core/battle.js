@@ -1631,9 +1631,10 @@
       if (rule.walk) {   // 걸으면서 바로 쓰는 스킬(눈구덩이)
         let used = 0;
         for (const u of list) if (u.cds[at(u)] <= 0 && u.stun <= 0 && !u.forced && rule.canStart(self, u, null, sk.p)) { this.useNow(u, at(u)); used++; }
+        if (!used) this.ev({ k: 'no', player: c.player, skill: id, why: list.some(function (u) { return u.cds[at(u)] <= 0; }) ? 'cant' : 'cool' });
         return used > 0;
       }
-      let ready = list.filter(function (u) { return u.cds[at(u)] <= 0 && !u.job && !(u.act === 'windup' && u.actKind === 'skill') && u.fuse < 0; });
+      let ready = list.filter(function (u) { return u.cds[at(u)] <= 0 && (!u.job || (!u.job.hand && u.act !== 'windup')) && !(u.act === 'windup' && u.actKind === 'skill') && u.fuse < 0; });   // 저절로 쓰러 가던 일은 손으로 쓴 기술에 자리를 내준다
       const no = function (why) { self.ev({ k: 'no', player: c.player, skill: id, why: why }); return false; };
       if (!ready.length) {   // 다른 스킬을 쓰는 중인 병사뿐이면 그 동작이 끝나는 대로 잇는다. 잇는 것은 하나까지, 다른 명령을 받으면 버린다
         const wait = list.filter(function (u) { return u.cds[at(u)] <= 0 && u.fuse < 0 && u.castI >= 0 && u.skills[u.castI].id !== id; });
@@ -1650,26 +1651,29 @@
       if (sk.who === 'all') {
         let used = 0;
         for (const u of ready) {
-          const job = { x: u.x, y: u.y, target: -1 };
+          const job = { x: u.x, y: u.y, target: -1, hand: true, till: this.now + this.R.skill.keep };
           if (rule.aim) { job.target = rule.aim(this, u, sk.p); if (job.target < 0) continue; }
           this.dropWindup(u, 'refund');
           u.job = job; u.castI = at(u); used++;
         }
-        return used > 0;
+        return used > 0 || no('far');
       }
       let x = c.x, y = c.y, target = -1;
       if (sk.cast === 'target') {
         const t = this.foeOf(c.target);
-        if (!t.alive || t.team === list[0].team || !this.spots(list[0].team, t)) return false;
+        if (!t.alive || t.team === list[0].team || !this.spots(list[0].team, t)) return no('lost');
         target = t.id; x = t.x; y = t.y;
       }
-      if (rule.canStart && !rule.canStart(this, ready[0], { x: x, y: y }, sk.p)) return false;
+      if (rule.canStart) {   // 쓸 수 있는 병사가 하나라도 있으면 그가 쓴다(앞의 하나만 보고 포기하지 않는다)
+        ready = ready.filter(function (u) { return rule.canStart(self, u, { x: x, y: y }, sk.p); });
+        if (!ready.length) return no('cant');
+      }
       let best = null, bd = Infinity;
       if (sk.cast === 'instant') { x = ready[0].x; y = ready[0].y; }
       for (const u of ready) { const d = rule.best ? -rule.best(this, u, sk.p, c) : len(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
       if (sk.cast === 'instant') { x = best.x; y = best.y; }
       this.dropWindup(best, 'refund');
-      best.job = { x: x, y: y, target: target }; if (sk.aimed) { best.job.ax = c.x; best.job.ay = c.y; } best.castI = at(best);
+      best.job = { x: x, y: y, target: target, hand: true, till: this.now + this.R.skill.keep, near: Infinity }; if (sk.aimed) { best.job.ax = c.x; best.job.ay = c.y; } best.castI = at(best);
       best.repos = null;
       return true;
     }
@@ -1700,8 +1704,20 @@
         u.order = o; u.job = null; u.then = null; u.pending = null; u.target = o.target;
         return;
       }
+      const going = o.type !== 'idle' && o.type !== 'hold';
+      // 곧 나갈 기술은 뒤이은 이동·공격 명령이 지우지 않는다. 쓰고 나서 그 명령을 따른다. 멈춰·지켜는 바로 끊는다
+      if (going && this.firm(u)) { u.job.first = true; u.pending = o; return; }
+      // 때린 뒤의 동작은 이동 명령으로 바로 끊는다(스타크래프트의 무빙샷). 공격 쿨타임은 그대로 남는다
+      if (u.act === 'back' && u.actKind !== 'skill' && u.beat <= 0 && u.stun <= 0 && !u.forced && (o.type === 'move' || o.type === 'follow' || o.type === 'drive')) this.toBack(u, 0);
       if (u.act === 'back' || u.stun > 0 || u.forced) { u.pending = o; return; }
       this.replaceOrder(u, o);
+    }
+
+    // 손으로 쓴 기술이 곧 나갈 참인가: 준비 중이거나, 멈칫·밀림·때린 뒤의 동작이 끝나기를 기다리는 중
+    firm(u) {
+      const j = u.job;
+      if (!j || !j.hand || u.skills[u.castI].windup > this.R.skill.firm) return false;
+      return !j.walk;   // 멀어서 걸어가는 중이면 새 명령이 이긴다
     }
 
     replaceOrder(u, o) {
@@ -1731,7 +1747,11 @@
       const skill = u.actKind === 'skill';
       const total = skill ? u.skills[u.castI].cooldown : (u.actKind === 'alt' ? u.alt : u.atk).cooldown;
       const left = how === 'refund' ? 0 : Math.floor(total / 2);
-      if (skill) { u.cds[u.castI] = left; this.castCut(u); if (u.stealth) this.endSabotage(u); u.job = null; } else u.cd = left;
+      if (skill) {
+        const again = how === 'half' && u.job && u.job.hand;   // 멈칫이 풀리면 다시 쓴다. 쿨타임도 안 쓴다
+        u.cds[u.castI] = again ? 0 : left; this.castCut(u); if (u.stealth) this.endSabotage(u);
+        if (again) { u.job.cut = true; u.job.till = Math.max(u.job.till, this.now + this.R.skill.keep); } else u.job = null;
+      } else u.cd = left;
       u.act = ''; u.actT = 0; u.actTarget = -1; u.actWall = -1;
       if (u.beat > 0) this.toBack(u, u.beat);   // 가락이 울리는 동안은 제자리
     }
@@ -1974,12 +1994,13 @@
       const song = u.beat > 0 && u.act === 'back';   // 가락이 울리는 동안에도 다음 북은 칠 수 있다
       if (u.then && !u.job && u.stun <= 0 && !u.forced && (u.act === '' || song)) { const t = u.then; u.then = null; this.useSkill([u], t.c, t.id); }
       if (u.stun > 0 || u.forced || (u.act === 'back' && !riding && !(song && u.job)) || u.fuse >= 0 || u.dug > 0) return;
-      if (u.pending) this.replaceOrder(u, u.pending);
+      if (u.pending && !(u.job && u.job.first)) this.replaceOrder(u, u.pending);
       if (u.act === 'windup') {
         const good = this.windupStillGood(u);
         if (good && !riding) return;
         if (!good) this.dropWindup(u, 'refund');
       }
+      if (u.job && u.job.hand) { if (u.braceT > 0) this.endBrace(u, true); if (u.spinT > 0) this.endSpin(u, true); if (u.patchT > 0) this.endPatch(u, true); }   // 손으로 쓴 기술이 먼저다
       if (u.braceT > 0 || u.spinT > 0 || u.patchT > 0) return;
       if (u.repos) {
         if (--u.repos.t <= 0 || len(u.repos.x - u.x, u.repos.y - u.y) <= this.R.move.arriveDist) u.repos = null;
@@ -1990,6 +2011,7 @@
         if (u.skills[i].autoWhen === 'backline') this.autoBall(u, i); else if (u.skills[i].autoWhen) this.autoCast(u, i); else if (SKILLS[u.skills[i].id].walk) this.autoPit(u, i); else this.autoSprinkle(u, i);
       }
       if (u.job && this.doJob(u)) return;
+      if (u.pending) this.replaceOrder(u, u.pending);   // 기술 뒤로 미뤄 둔 명령
       if (u.order.type === 'idle' && u.queue.length) { this.finishOrder(u); return; }   // 바로 쓴 스킬 뒤에 세운 명령
       switch (u.order.type) {
         case 'move': this.travel(u); return;
@@ -2797,18 +2819,25 @@
 
     // ───────── 스킬 진행(13절). 참을 돌려주면 이 스텝은 스킬에 쓴다 ─────────
     doJob(u) {
-      const sk = u.skills[u.castI], job = u.job, rule = SKILLS[sk.id];
+      const sk = u.skills[u.castI], job = u.job, rule = SKILLS[sk.id], self = this;
+      const drop = function (why) { u.job = null; if (job.hand) self.ev({ k: 'no', player: u.owner, skill: sk.id, why: why }); return false; };   // 못 쓰고 버릴 때는 까닭을 알린다
+      if (job.hand && this.now > job.till) return drop('late');
       if (sk.cast !== 'instant') {
         const t = job.target >= 0 ? this.foeOf(job.target) : null;
         if (t) {
-          if (!t.alive || !this.spots(u.team, t)) { u.job = null; return false; }
+          if (!t.alive || !this.spots(u.team, t)) return drop('lost');
           job.x = t.x; job.y = t.y;
         }
         if (sk.id === 'tickBall') this.tryStealth(u);
         if (job.via) { if (len(job.via.x - u.x, job.via.y - u.y) > 1) { this.goTo(u, job.via.x, job.via.y, false); return true; } job.via = null; }
-        const reach = t ? edge(u, t) : len(job.x - u.x, job.y - u.y);
-        if (reach > sk.range || (t && AIMED[sk.id] && this.smoked(u, t))) { this.goTo(u, job.x, job.y, !t); return true; }   // 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
-        if (rule.canStart && !rule.canStart(this, u, job, sk.p)) { if (u.stealth) this.endSabotage(u); u.job = null; return false; }
+        let reach = t ? edge(u, t) : len(job.x - u.x, job.y - u.y);
+        if (sk.clamp && !t && reach > sk.range) {   // 뛰는 기술은 멀리 찍어도 걸어가지 않는다. 그쪽으로 닿는 데까지 바로 뛴다
+          const k = (sk.range - 0.01) / reach; job.x = u.x + (job.x - u.x) * k; job.y = u.y + (job.y - u.y) * k; reach = sk.range - 0.01;
+        }
+        job.walk = false;
+        if (reach > sk.range && job.first) { u.job = null; return false; }
+        if (reach > sk.range || (t && AIMED[sk.id] && this.smoked(u, t))) { job.walk = true; if (job.hand && reach < job.near - 0.3) { job.near = reach; job.till = this.now + this.R.skill.keep; } this.goTo(u, job.x, job.y, !t); return true; }   // 다가가고 있는 동안은 버리지 않는다. 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
+        if (rule.canStart && !rule.canStart(this, u, job, sk.p)) { if (u.stealth) this.endSabotage(u); return drop('cant'); }
         if (len(u.vx, u.vy) > this.R.move.stopSpeed) return true;
         if (u.siege && !this.planted(u)) return true;
         const d = len(job.x - u.x, job.y - u.y);
@@ -3041,6 +3070,7 @@
         let gx = u.gx, gy = u.gy, last = true;
         if (!u.steer && (this.rocks.length || this.walls.length)) { const w = this.route(u); if (w) { gx = w.x; gy = w.y; last = w.last; } else if (!u.go) max = 0; }
         if (this.pits.length && !u.steer && u.rp !== 'run' && u.rp !== 'line') { const w = this.aroundPit(u, gx, gy); if (w) { gx = w.x; gy = w.y; last = false; } }
+        if (!u.steer && !u.plow && u.rp === '') { const w = this.skirt(u, gx, gy); if (w) { gx = w.x; gy = w.y; last = false; } }
         let dx = gx - u.x, dy = gy - u.y;
         const d = len(dx, dy);
         const brake = u.gstop && last && d <= (u.vx * u.vx + u.vy * u.vy) / (2 * u.body.accel * M.brakeMult);
@@ -3319,6 +3349,103 @@
       return { x: p.x, y: p.y, last: u.pathI === u.path.length - 1 };
     }
 
+    // 적 몸 돌아가기: 이동·따라가기·지정 공격·기술을 쓰러 가는 걸음이 적의 몸에 걸리면, 둘레의 작은 격자에서 몸 사이로 빠질 길을 찾는다.
+    // 적의 몸은 여전히 못 지나간다. 틈이 없으면 적은 쪽으로 돌아간다. 돌아갈 일이 없으면 null
+    skirt(u, gx, gy) {
+      const K = this.R.move.skirt, o = u.order.type;
+      if (!(o === 'move' || o === 'follow' || o === 'attack' || u.job)) { u.sk = null; return null; }
+      const goal = u.job ? u.job.target : o === 'attack' ? u.order.target : -1, gd = len(gx - u.x, gy - u.y);
+      if (gd < K.near) { u.sk = null; return null; }
+      let s = u.sk;
+      if (!s || this.now >= s.t || len(s.gx - gx, s.gy - gy) > 1.5) {
+        s = u.sk = { t: this.now + K.every, gx: gx, gy: gy, way: null };
+        const far = Math.min(gd, K.look), dx = (gx - u.x) / gd, dy = (gy - u.y) / gd, R = K.half * K.cell, foes = [], pals = [];
+        let hit = false;
+        for (const e of this.bodies) {
+          if (e === u || e.id === goal || e.air) continue;
+          const x = e.x - u.x, y = e.y - u.y;
+          if (Math.abs(x) > R + 1 || Math.abs(y) > R + 1) continue;
+          if (e.team === u.team) { if (e.act !== '' || e.order.type === 'hold') pals.push(e); continue; }
+          if (!this.visible(u.team, e)) continue;
+          foes.push(e);
+          const on = x * dx + y * dy, off = Math.abs(x * dy - y * dx);
+          if (on > -0.2 && on < far && off < e.r + u.r + 0.1) hit = true;
+        }
+        if (hit) s.way = this.skirtWay(u, u.x + dx * Math.min(gd, R - 1), u.y + dy * Math.min(gd, R - 1), foes, pals);
+      }
+      const w = s.way;
+      if (!w) return null;
+      while (w.i < w.pts.length - 1 && len(w.pts[w.i].x - u.x, w.pts[w.i].y - u.y) < 0.6) w.i++;
+      return w.pts[w.i];
+    }
+    skirtWay(u, tx, ty, foes, pals) {
+      const K = this.R.move.skirt, n = K.half * 2 + 1, N = n * n, c = K.cell, F = this.field, x0 = u.x - K.half * c, y0 = u.y - K.half * c;
+      if (!this.skirtBuf) this.skirtBuf = { w: new Int32Array(N), cost: new Int32Array(N), from: new Int32Array(N), done: new Uint8Array(N) };
+      const B = this.skirtBuf, W = B.w; W.fill(0); B.cost.fill(0x7fffffff); B.from.fill(-1); B.done.fill(0);
+      const G = this.rocks.length || this.walls.length ? this.grid(u.r > 0.5) : null;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = x0 + i * c, y = y0 + j * c;
+        if (x < u.r || y < u.r || x > F.w - u.r || y > F.h - u.r) W[j * n + i] = -1;
+        else if (G && G.g[Math.min(G.h - 1, Math.floor(y / G.c)) * G.w + Math.min(G.w - 1, Math.floor(x / G.c))]) W[j * n + i] = -1;
+      }
+      const stamp = function (list, pay, slack) {
+        for (const e of list) {
+          const r = e.r + u.r - slack, i0 = Math.max(0, Math.ceil((e.x - r - x0) / c)), i1 = Math.min(n - 1, Math.floor((e.x + r - x0) / c)), j0 = Math.max(0, Math.ceil((e.y - r - y0) / c)), j1 = Math.min(n - 1, Math.floor((e.y + r - y0) / c));
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const k = j * n + i, x = x0 + i * c - e.x, y = y0 + j * c - e.y;
+            if (W[k] >= 0 && x * x + y * y < r * r) W[k] = Math.max(W[k], pay);
+          }
+        }
+      };
+      stamp(pals, K.pal, 0.15); stamp(foes, K.foe, 0.05);
+      const s = K.half * n + K.half, ei = Math.max(0, Math.min(n - 1, Math.round((tx - x0) / c))), ej = Math.max(0, Math.min(n - 1, Math.round((ty - y0) / c)));
+      W[s] = 0;
+      const guess = function (k) { const x = Math.abs(k % n - ei), y = Math.abs(((k / n) | 0) - ej); return x > y ? 10 * x + 4 * y : 10 * y + 4 * x; };
+      const heap = [];   // 값과 칸 번호를 한 수로 묶는다: 같은 값이면 번호가 작은 칸부터라 어느 기계에서나 같다
+      const put = function (v) { let i = heap.length; heap.push(v); while (i > 0) { const p = (i - 1) >> 1; if (heap[p] <= v) break; heap[i] = heap[p]; i = p; } heap[i] = v; };
+      const pop = function () {
+        const top = heap[0], v = heap.pop(), m = heap.length;
+        if (!m) return top;
+        let i = 0;
+        for (;;) { let q = 2 * i + 1; if (q >= m) break; if (q + 1 < m && heap[q + 1] < heap[q]) q++; if (heap[q] >= v) break; heap[i] = heap[q]; i = q; }
+        heap[i] = v; return top;
+      };
+      B.cost[s] = 0; put(guess(s) * N + s);
+      let best = s, bg = guess(s);
+      while (heap.length) {
+        const k = pop() % N;
+        if (B.done[k]) continue;
+        B.done[k] = 1;
+        const x = k % n, y = (k / n) | 0, q = guess(k);
+        if (q < bg) { bg = q; best = k; }
+        if (q === 0) break;
+        for (let b = Math.max(0, y - 1); b <= Math.min(n - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(n - 1, x + 1); a++) {
+          const j = b * n + a;
+          if (B.done[j] || W[j] < 0) continue;
+          const v = B.cost[k] + (a !== x && b !== y ? 14 : 10) + W[j];
+          if (v < B.cost[j]) { B.cost[j] = v; B.from[j] = k; put((v + guess(j)) * N + j); }
+        }
+      }
+      if (best === s) return null;
+      const line = [];
+      for (let k = best; k !== -1; k = B.from[k]) line.push(k);
+      line.reverse();
+      // 곧게 갈 수 있는 데까지 줄인다. 몸이 놓인 칸(값이 있는 칸)은 건너뛰지 않는다
+      const clear = function (p, q) {
+        const px = p % n, py = (p / n) | 0, dx = q % n - px, dy = ((q / n) | 0) - py, m = Math.max(Math.abs(dx), Math.abs(dy)) * 2;
+        for (let i = 1; i <= m; i++) if (W[Math.round(py + dy * i / m) * n + Math.round(px + dx * i / m)] !== 0) return false;
+        return true;
+      };
+      const pts = [];
+      let at = 0;
+      while (at < line.length - 1) {
+        let q = at + 1;
+        while (q + 1 < line.length && clear(line[at], line[q + 1])) q++;
+        pts.push({ x: x0 + (line[q] % n) * c, y: y0 + ((line[q] / n) | 0) * c }); at = q;
+      }
+      return { pts: pts, i: 0 };
+    }
+
     // 길이 완전히 막혔으면 가장 가까운 눈벽을 때린다(7.2절)
     breakThrough(u) {
       let best = null, bd = Infinity;
@@ -3498,6 +3625,7 @@
         a.palT = b.palT = this.now;
       } else if (a.plow && b.w < a.w) sa = 0;
       else if (b.plow && a.w < b.w) sa = 1;
+      else if ((a.order.type === 'hold') !== (b.order.type === 'hold') && (a.order.type === 'hold' ? a.w >= b.w : b.w >= a.w)) sa = a.order.type === 'hold' ? 0 : 1;   // 지키는 줄은 더 무겁지 않은 적에게 안 밀린다
       else if ((a.stun > 0) !== (b.stun > 0) && (a.stun > 0 ? vb : va) > 0) sa = a.stun > 0 ? 1 : 0;
       else {
         const pa = va > 0 ? va : 0, pb = vb > 0 ? vb : 0;
@@ -4185,7 +4313,7 @@
 
     // ───────── 상태 효과(10절) ─────────
     setStun(v, n, force) {
-      if (n <= 0 || (!force && (v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v)))) return;
+      if (n <= 0 || (!force && ((v.air && v.forced && v.forced.kind === 'leap') || v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v)))) return;
       this.dropWindup(v, 'half');
       v.stun = n; v.stunLen = n; v.vx = v.vy = 0;
       if (v.forced && (v.forced.kind === 'slide' || v.forced.kind === 'leap')) { v.forced = null; v.air = false; }
@@ -4199,6 +4327,7 @@
       if (charging) { u.rp = ''; u.target = -1; }
     }
     push(v, dx, dy, dist, steps) {
+      if (v.air && v.forced && v.forced.kind === 'leap') return;   // 높이 뛴 영웅은 땅에서 밀고 당기는 것에 안 걸린다
       const d = len(dx, dy) || 1, n = steps || this.R.status.knockSteps;
       v.air = false;
       v.forced = { kind: 'knock', dx: dx / d * dist / n, dy: dy / d * dist / n, left: n, bump: 0 };

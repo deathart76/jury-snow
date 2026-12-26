@@ -564,8 +564,8 @@
       if (by.pierce) this.line('pierce', by.pierce, foes, 11, 0.25, 110, function (e) { return e.size === 'S' ? 0.5 : e.size === 'M' ? 0.75 : 1; });
       if (by.longLine) this.reel(by.longLine, foes);
       if (by.hopSlam) {
-        const p = this.crowdAt(foes, [], 4.5, by.hopSlam, 9);
-        if (p && p.value >= Math.min(130, ranks * 30)) cast('hopSlam', by.hopSlam.filter(function (u) { return dist(u, p) < 9; }), { x: p.x, y: p.y });
+        const p = this.crowdAt(foes, [], 4.5, by.hopSlam, 13);
+        if (p && p.value >= Math.min(130, ranks * 30)) cast('hopSlam', by.hopSlam.filter(function (u) { return dist(u, p) < 13; }), { x: p.x, y: p.y });
       }
       if (by.ballKick) this.kick(by.ballKick[0], foes);
       if (by.hindKick) {

@@ -14,11 +14,11 @@
   // ───────── 고르기 ─────────
   // how: 없음 = 새로 고르기, 'add' = 더하기, 'flip' = 더하기, 이미 모두 골랐으면 빼기
   function pick(ids, how) {
-    const l = Array.from(ids), out = how === 'flip' && l.length > 0 && l.every((id) => G.sel.has(id)); if (!how) { G.sel.clear(); front = null; } for (const id of l) if (out) G.sel.delete(id); else G.sel.add(id);
+    const l = Array.from(ids), out = how === 'flip' && l.length > 0 && l.every((id) => G.sel.has(id)); if (!how) { G.sel.clear(); front = null; tabbed = false; } for (const id of l) if (out) G.sel.delete(id); else G.sel.add(id);
     G.sound('pick'); G.UI.dirty = true;
   }
   // 여러 병종을 골랐을 때 명령 칸에 스킬이 나오는 병종(앞에 선 병종). 새로 고르면 카드 차례로 첫 병종이고, Tab 으로 바꾼다
-  let front = null; const kindOf = (u) => (u.guide ? 'guide' : u.slot), kinds = () => { const on = new Set(picked().map((id) => kindOf(unit(id)))); return I.cards.concat('guide').filter((k) => on.has(k)); };
+  let front = null, tabbed = false; /* Tab 으로 손수 바꿨나 */ const kindOf = (u) => (u.guide ? 'guide' : u.slot), kinds = () => { const on = new Set(picked().map((id) => kindOf(unit(id)))); return I.cards.concat('guide').filter((k) => on.has(k)); };
   // 맨 처음 앞에 서는 병종: 영웅, 손으로 쓰는 스킬이 있는 병종, 카드 차례
   const lead = (l) => { const own = (k) => k !== 'guide' && B().players[V.player].slots[k], hand = (k) => skillsOf(k).some((s) => !s.auto || !B().autoOn(V.player, k, s.id)); return l.find((k) => own(k) && G.D.byId[own(k).unit].hero) ?? l.find((k) => k !== 'guide' && hand(k)) ?? l[0]; };
   I.kinds = kinds; I.front = () => { const l = kinds(); if (!l.includes(front)) front = l.length ? lead(l) : null; return front; };
@@ -26,9 +26,10 @@
   I.join = (ids) => {
     if (!live()) return; const fresh = new Set(ids), old = army().filter((u) => !fresh.has(u.id)), on = (l) => l.every((u) => G.sel.has(u.id)), whole = on(old), A = I.advance, all = A && old.every((u) => A.ids.includes(u.id));
     for (const id of ids) { const same = old.filter((u) => u.slot === unit(id).slot); if (whole || (same.length && on(same))) G.sel.add(id); }
+    if (!tabbed && !I.aim && ids.some((id) => unit(id).hero && G.sel.has(id))) front = null; // 영웅이 (다시) 왔으면 Q W E R 은 도로 영웅의 것이다
     if (all && old.length) A.ids.push(...ids); G.UI.dirty = true;
   };
-  function nextFront(step) { const l = kinds(); if (l.length < 2) return; front = l[(l.indexOf(I.front()) + step + l.length) % l.length]; if (I.aim && I.aim.kind === 'skill') cancel(); G.sound('pick'); G.UI.dirty = true; learn('tab'); }
+  function nextFront(step) { const l = kinds(); if (l.length < 2) return; tabbed = true; front = l[(l.indexOf(I.front()) + step + l.length) % l.length]; if (I.aim && I.aim.kind === 'skill') cancel(); G.sound('pick'); G.UI.dirty = true; learn('tab'); }
   // slot: 'all' | 'guide' | 칸 번호
   const slotIds = (slot) => (slot === 'guide' ? (guide() ? [guideId()] : []) : army().filter((u) => slot === 'all' || u.slot === slot).map((u) => u.id)); // army 에는 길잡이가 없다
   function middle(ids) { let x = 0, y = 0; for (const id of ids) { const u = unit(id); x += u.x; y += u.y; } return { x: x / ids.length, y: y / ids.length }; }
@@ -339,6 +340,7 @@
     if (sk.cast === 'dir') { const far = P.dist || P.range, d = Math.hypot(p.x - s.rx, p.y - s.ry) || 1, ux = (p.x - s.rx) / d, uy = (p.y - s.ry) / d, wide = (k) => (P.width || P.widthFrom + (P.widthTo - P.widthFrom) * k) / 2 + 0.1; const reach = who.r + far, stop = G.Rocks.block(B(), who, { x: who.x + ux * reach, y: who.y + uy * reach }), end = stop ? Math.hypot(stop.x - who.x, stop.y - who.y) : reach; for (let i = 1; i <= far * 3; i++) { const g = who.r + i / 3; crowd.zone({ x: s.rx + ux * g, z: s.ry + uy * g, radius: wide(g / far), hex: '#58c7ff', alpha: 0.45 }); if (stop && g >= end) break; }
       if (stop) { floor.lay(s.rx + ux * (end - 0.45), s.ry + uy * (end - 0.45), 0.45, '#ff8a7a', 0.75, 0.019); } // 바위에 막히는 곳
       const on = foes.map((u) => ({ u, g: (u.x - s.rx) * ux + (u.y - s.ry) * uy, o: Math.abs((u.x - s.rx) * uy - (u.y - s.ry) * ux) })).filter((q) => q.g > 0 && q.g - q.u.r <= far && q.g - q.u.r <= end && q.o <= q.u.r + wide(Math.min(1, q.g / far))).sort((q, z) => q.g - z.g); if (sk.id === 'rescue') { const v = B().live.filter((u) => u.team === team && u !== who && !u.guide && u.w <= P.pullMaxWeight).map((u) => ({ u, g: (u.x - s.rx) * ux + (u.y - s.ry) * uy, o: Math.abs((u.x - s.rx) * uy - (u.y - s.ry) * ux) })).filter((q) => q.g > 0 && q.g - q.u.r <= Math.min(far, end) && q.o <= q.u.r + P.width / 2).sort((q, z) => q.g - z.g)[0]; if (v) hit(v.u, '#2fe08a'); return; } if (sk.id === 'tailwind') { for (const u of B().windAt(who, P, p)) hit(u, '#2fe08a'); return; } for (const q of sk.id === 'longLine' || sk.id === 'ballKick' ? on.slice(0, 1) : on) hit(q.u); return; } // 나아갈 줄. 낚싯줄과 찬 눈덩이는 맨 앞 하나만
+    if (sk.clamp && gapTo(who, p) > sk.range) { const k = sk.range / gapTo(who, p); p = { x: who.x + (p.x - who.x) * k, y: who.y + (p.y - who.y) * k }; } // 뛰는 기술은 멀리 겨눠도 닿는 데까지 바로 뛴다
     const far = gapTo(who, p) > sk.range + 0.2, hex = far ? '#ffc93c' : '#58c7ff'; // 노란색이면 걸어가서 쓴다
     if (sk.cast === 'target') { if (G.hover !== undefined) { const e = unit(G.hover); if (e.hero && G.beatsHero(sk)) floor.lay(V.units.get(e.id).rx, V.units.get(e.id).ry, e.r + 1, '#ffb300', 0.7, 0.017); hit(e); if (sk.aimed) { const q = V.units.get(e.id), to = fling(e.id) || { x: q.rx * 2 - s.rx, y: q.ry * 2 - s.ry }, d = Math.hypot(to.x - q.rx, to.y - q.ry) || 1; for (let i = 1; i <= 8; i++) floor.lay(q.rx + (to.x - q.rx) / d * (e.r + i * 0.4), q.ry + (to.y - q.ry) / d * (e.r + i * 0.4), 0.3 - i * 0.025, '#ff3d1f', 0.7, 0.018); } } else floor.lay(p.x, p.y, 0.5, '#ff8a7a', 0.4); return; }
     if (P.length) { const dx = p.x - who.x, dy = p.y - who.y, d = Math.hypot(dx, dy) || 1, yaw = Math.atan2(-dx / d, -dy / d) * 180 / Math.PI; for (let i = 0; i < 5; i++) { const k = (i - 2) / 5 * P.length; crowd.fx('block', p.x - dy / d * k, 0.28, p.y + dx / d * k, [P.length / 5 * 0.96, 0.5, P.thick], i % 2 ? '#a9defa' : '#cdeeff', [0, yaw, 0]); } return; }
