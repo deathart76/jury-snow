@@ -43,7 +43,7 @@
     if (e.k === 'ember' && e.what === 'spread') { if (hops.length < 40) hops.push({ a: e.from, b: e.to, t: b.now / SPS }); return; }
     if (e.k === 'zone' && e.what === 'on' && (e.team === me || seen(e.x, e.y))) { if (e.kind === 'rain' || e.kind === 'meadow') { V.puff(e.x, e.y, 0.3, 10, e.r * 0.8, 0.22, YOUNG, 0.5); G.sound('breeze', loud(e.x, e.y) * 0.7); } else if (e.kind === 'bonfire' || e.kind === 'firebed') { V.puff(e.x, e.y, 0.3, 12, e.r * 0.8, 0.24, FIRE, 0.45); G.sound('smoke', loud(e.x, e.y) * 0.8); } return; }
     if (e.k === 'land') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen) return; lands.push({ x: e.x, y: e.y, r: e.r, t: b.now / SPS, own: u.team === me }); V.puff(e.x, e.y, 0.2, 18, e.r, 0.3, '#ffffff', 0.38); G.sound('thump', loud(e.x, e.y)); return; }
-    if (e.k === 'line') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen && !seen(e.x, e.y)) return; lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me })); V.puff(e.x + e.dx * e.r / 2, e.y + e.dy * e.r / 2, 0.2, 14, e.r / 2, 0.22, e.kind === 'fireLine' ? FIRE : '#ffffff', 0.4); G.sound(e.kind === 'fireLine' ? 'smoke' : 'thump', loud(e.x, e.y)); return; }
+    if (e.k === 'line') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen && !seen(e.x, e.y)) return; lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me })); V.puff(e.x + e.dx * e.r / 2, e.y + e.dy * e.r / 2, 0.2, 14, e.r / 2, 0.22, /^(fire|spark)/.test(e.kind) ? FIRE : e.kind === 'peaLance' ? YOUNG : '#ffffff', 0.4); G.sound(e.kind === 'fireLine' || e.kind === 'sparkDash' ? 'smoke' : e.kind === 'peaLance' ? 'throw' : 'thump', loud(e.x, e.y)); return; }
     if (e.k === 'rise') { const u = b.units[e.id]; if (u.team === me || seen(e.x, e.y)) { V.puff(e.x, e.y, 0.4, 14, 0.9, 0.24, YOUNG, 0.5); V.say(e.x, e.y - 1.2, '다시 돋아났어요!', '#ffffff', 18, 1.2); } }
   };
   R.step = () => {
@@ -72,7 +72,8 @@
       const n = Math.max(3, Math.round(q.r / 0.7)), age = t - q.t; for (let i = 0; i < n; i++) {
         const d = (i + 0.5) / n * q.r, up = clamp((age - i / n * 0.22) / 0.1, 0, 1) * clamp((0.75 - age) / 0.3, 0, 1); if (up <= 0) continue; const x = q.x + q.dx * d, y = q.y + q.dy * d, side = (i % 2 ? 1 : -1) * q.w * 0.4;
         floor.lay(x, y, q.w, q.own ? '#58c7ff' : '#ff7a4f', 0.3 * up, 0.013);
-        if (q.kind === 'fireLine') { flame(x - q.dy * side, 0.02, y + q.dx * side, 0.85 * up, t, i + q.id); flame(x + q.dy * side, 0.02, y - q.dx * side, 0.5 * up, t, i * 3 + q.id); }
+        if (q.kind === 'peaLance') { const g = clamp(age / 0.3, 0, 1) * q.r; if (i < 5 && g < q.r) crowd.fx('ball', q.x + q.dx * Math.max(0, g - i * 0.42), 0.62, q.y + q.dy * Math.max(0, g - i * 0.42), 0.24 - i * 0.03, YOUNG); } // 콩알 다섯이 줄지어 꿰뚫고 지나간다
+        else if (q.kind === 'fireLine' || q.kind === 'sparkDash') { flame(x - q.dy * side, 0.02, y + q.dx * side, 0.85 * up, t, i + q.id); flame(x + q.dy * side, 0.02, y - q.dx * side, 0.5 * up, t, i * 3 + q.id); }
         else for (const v of [side, -side * 0.7]) crowd.fx(q.kind === 'quake' ? 'block' : 'ball', x - q.dy * v, 0.28 * up, y + q.dx * v, q.kind === 'quake' ? [0.3, 0.42 * up, 0.24] : [0.1, 0.55 * up, 0.1], ROOT, [q.dy * 26, i * 47, -q.dx * 26]);
       }
     }

@@ -18,11 +18,14 @@
       onFall: { flame: 25000, radius: 2.5, count: 2 },   // 쓰러질 때 가까운 아군 둘의 불길이 25% 오른다
       skillSlots: 1, equipped: ['rush'],
       runes: [],
-      packs: [{ name: '와락 달라붙기', skills: ['rush'], runes: [null] }],
+      packs: [{ name: '와락 달라붙기', skills: ['rush'], runes: [null] }, { name: '줄 가로지르기', skills: ['sparkDash'], runes: [null] }],
       skills: [
         // 삽 타고 미끄러지기와 같은 틀: 가까운 적에게 달려들어 한 번 치고 불씨를 붙인다
         { id: 'rush', name: '와락', use: '짧게 달려들며 불씨를 붙인다. 느리고 뭉친 줄과 사수 떼를 상대할 때', cast: 'instant', who: 'all', windup: 4, cooldown: 360, auto: true, autoWhen: 'near',
-          p: { dist: 3.5, autoMin: 1, autoMax: 3.3, speed: 9, dtype: 'impact', damage: 4.6, ember: 1 } }
+          p: { dist: 3.5, autoMin: 1, autoMax: 3.3, speed: 9, dtype: 'impact', damage: 4.6, ember: 1 } },
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽으로 적 사이를 달려 지나친 적 모두에게 불씨를 붙인다. 달린 끝에서 적 한가운데에 남는다
+        { id: 'sparkDash', name: '불똥 달리기', use: '고른 쪽으로 적 사이를 달리며 불씨를 붙인다. 뭉친 줄을 가로지를 때', cast: 'dir', who: 'one', windup: 4, cooldown: 600, bot: { line: { reach: 5, half: 0.5, least: 120 } },
+          p: { dtype: 'impact', damage: 3, range: 5, width: 1.0, ember: 2, dist: 5, speed: 12 } }
       ]
     },
     // ── 사수: 짧은 거리에서 빠르게 던져 불씨를 겹겹이 붙인다 ──
@@ -39,8 +42,8 @@
         { id: 'matchbox', name: '성냥갑 던지기', use: '맞은 적과 옆의 둘에게 튀며 불씨를 두 겹씩 붙인다. 뭉친 줄을 상대할 때', cast: 'instant', who: 'all', windup: 20, cooldown: 360, auto: true, autoWhen: 'flock',
           p: { dtype: 'snow', damage: 6.5, range: 5, projSpeed: 13, hops: 2, hopRadius: 2.2, falloff: 700, backswing: 8, ember: 2, autoCount: 2 } },
         // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽으로 불 자국 장판을 한 줄 깐다. 직접 피해는 없다
-        { id: 'fireLine', name: '불 긋기', use: '고른 쪽으로 불 자국을 한 줄 긋는다. 길을 막거나 달아나는 길을 끊을 때', cast: 'dir', who: 'one', windup: 12, cooldown: 480,
-          p: { count: 6, gap: 1.0, zone: 'trail', radius: 0.8, dur: 150, backswing: 8 } }
+        { id: 'fireLine', name: '불 긋기', use: '고른 쪽으로 불 자국을 한 줄 긋는다. 길을 막거나 달아나는 길을 끊을 때', cast: 'dir', who: 'one', windup: 12, cooldown: 840, bot: { line: { reach: 5, half: 0.8, least: 150 } },
+          p: { count: 5, gap: 1.0, zone: 'trail', radius: 0.8, dur: 105, backswing: 8 } }
       ]
     },
     // ── 지원: 아군을 고치며 불길을 채우고, 모닥불을 피워 둘레를 되살린다 ──
@@ -109,7 +112,7 @@
         { id: 'wrestle', name: '씨름', use: '가장 가까운 적을 잡아 우리 쪽으로 던진다. 줄 한가운데의 사수를 끌어낼 때', cast: 'instant', who: 'all', windup: 8, cooldown: 360, auto: true, autoWhen: 'near',
           p: { range: 1.5, autoMin: 0, autoMax: 1.5, dist: 5, heavyDist: 2.5, heavyWeight: 6, steps: 15, dtype: 'impact', damage: 17.5, stun: 12, backswing: 8 } },
         // 손으로 겨눠 쓴다(저절로 없음). 한 줄의 적을 멈춰 세우고 불씨를 붙인다(core/tribes.js 의 한 줄 치기)
-        { id: 'quake', name: '방망이 내려치기', use: '고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다. 뭉쳐 오는 줄에', cast: 'dir', who: 'one', windup: 14, cooldown: 420,
+        { id: 'quake', name: '방망이 내려치기', use: '고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다. 뭉쳐 오는 줄에', cast: 'dir', who: 'one', windup: 14, cooldown: 420, bot: { line: { reach: 6, half: 0.7, least: 110 } },
           p: { dtype: 'impact', damage: 16, range: 6, width: 1.4, knock: 0.8, stun: 18, ember: 2, backswing: 12 } }
       ]
     }

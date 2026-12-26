@@ -46,6 +46,15 @@
         u.vx = u.vy = 0;
       }
     },
+    // 불똥 달리기(손): 고른 쪽 한 줄의 적에게 불씨를 붙이고, 그 줄을 따라 튀어 넘어가 끝에 선다(뛰어넘기와 같은 길이라 몸과 눈벽에 막히지 않는다)
+    sparkDash: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.strikeLine(u, job.x, job.y, p, 'sparkDash', { ember: p.ember });
+        b.dash(u, u.fx, u.fy, p, 'jump', true);
+        u.forced.over = true; u.air = true;   // 강제 이동이 끝나면 엔진이 air 를 내린다
+      }
+    },
     // 불 긋기(손): 고른 쪽으로 불 자국 장판을 한 줄 깐다. 직접 피해는 없고, 밟은 적에게 불씨가 붙는다
     fireLine: {
       warn: true,

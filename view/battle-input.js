@@ -162,9 +162,12 @@
   const isSafe = (p) => gapTo(safe(p), p) < 1.5;
   function likely(from) {
     const O = B().observe(V.player), unseen = (p) => !B().seesPoint(O.team, p.x, p.y), body = O.foes.filter((e) => !e.guide).concat(G.Ruse.list()); if (!seenGrid) noteSeen();
-    const by = (l) => closest(from, l.filter((p) => isSafe(p) || gapTo(p, from) < 14)), hit = by(body); if (hit) return { x: hit.x, y: hit.y, kind: 'foe' };
+    const twin = O.foeCamps.length === 3 ? (V.player ^ 1) - ((V.player ^ 1) > V.player ? 1 : 0) : -1, nearCamp = (l) => l.reduce((m, p) => (!m || gapTo(p, from) - p.bias < gapTo(m, from) - m.bias ? p : m), null); /* 넷이 싸울 때 거리가 같은 이웃이 둘이면 나를 치러 오는 쪽(commander.js firstFoe)으로 간다 */ const c = nearCamp(O.foeCamps.map((p, i) => ({ x: p.x, y: p.y, bias: i === twin ? 4 : 0 })).filter((p) => isSafe(p) && seenGrid[cellOf(p.x, p.y)] < 0));
+    // 싸우는 병사는 멀리서도 드러난다. 맵 반대쪽의 싸움에 끌려가면 코앞의 이웃과 엇갈리므로, 아직 안 본 가까운 캠프보다 먼 것은 뒤로 미룬다
+    const far = c ? Math.max(24, gapTo(c, from)) : Infinity;
+    const by = (l) => closest(from, l.filter((p) => (isSafe(p) || gapTo(p, from) < 14) && gapTo(p, from) <= far)), hit = by(body); if (hit) return { x: hit.x, y: hit.y, kind: 'foe' };
     const g = by(O.ghosts.filter(unseen)); if (g) return { x: g.x, y: g.y, kind: 'ghost' }; const d = by(O.dust().filter(unseen)); if (d) return { x: d.x, y: d.y, kind: 'dust' };
-    const c = closest(from, O.foeCamps.map((p) => ({ x: p.x, y: p.y })).filter((p) => isSafe(p) && seenGrid[cellOf(p.x, p.y)] < 0)); if (c) return { x: c.x, y: c.y, kind: 'camp' };
+    if (c) return { x: c.x, y: c.y, kind: 'camp' };
     const nx = Math.ceil(W.field.w / CELL); const home = closest(from, O.foeCamps); let best = null, top = Infinity; for (let i = 0; i < seenGrid.length; i++) { const p = inside({ x: (i % nx + 0.5) * CELL, y: (Math.floor(i / nx) + 0.5) * CELL }); if (!isSafe(p)) continue; const v = gapTo(p, from) + (home ? gapTo(p, home) * 0.7 : 0) + (seenGrid[i] < 0 ? 0 : 400 - Math.min(300, (B().now - seenGrid[i]) / 6)); if (v < top) { top = v; best = p; } } return best ? { x: best.x, y: best.y, kind: 'look' } : { x: B().storm().x, y: B().storm().y, kind: 'look' };
   }
   const working = (u) => u.job || (u.act === 'windup' && u.actKind === 'skill') || u.fuse >= 0 || (u.stealth && u.stealth.on), fighting = (u) => u.target >= 0 && u.order.type !== 'move';
@@ -350,7 +353,7 @@
     if (P.gap) { const spots = Array.from({ length: P.count }, (_, i) => b.clampSpot(who.x + ux * P.gap * (i + 1), who.y + uy * P.gap * (i + 1), P.radius)); return { spots, w: P.radius, hit: foes.filter((u) => spots.some((q) => gapTo(u, q) - u.r <= P.radius)) }; }
     const w = P.width / 2, r = P.range + who.r; return { r, w, hit: foes.filter((u) => { if (u.air) return false; const x = u.x - who.x, y = u.y - who.y, g = x * ux + y * uy; return g > 0 && g <= r + u.r && Math.abs(y * ux - x * uy) <= w + u.r; }) };
   };
-  const GROUND = ['rootLine', 'quake', 'fireLine', 'branchSweep'];
+  const GROUND = I.ground = ['rootLine', 'quake', 'fireLine', 'branchSweep', 'peaLance', 'sparkDash'];
 
   // ───────── 겨누는 동안 보여 줄 것: 닿는 거리, 범위, 맞을 적(고칠 친구) ─────────
   I.preview = (floor, crowd, reach) => {

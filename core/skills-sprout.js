@@ -96,6 +96,11 @@
           (b.leaps || (b.leaps = [])).push({ id: u.id, p: p });
         }
       },
+      // 콩깍지 창(손): 고른 쪽으로 한 줄의 적을 꿰뚫고 느리게 한다
+      peaLance: {
+        warn: true,
+        fire(b, u, job, p) { b.strikeLine(u, job.x, job.y, p, 'peaLance', { slow: p.slow, slowDur: p.slowDur }); }
+      },
       // 뿌리 줄기(손): 고른 쪽으로 한 줄의 적을 느리게 하고 멈칫시킨다
       rootLine: {
         warn: true,

@@ -26,6 +26,10 @@
   const CLOSE = { melee: 1, explode: 1, sweep: 1, burst: 1 };
   const FRONT = { melee: 1, ram: 1, spray: 1, sweep: 1, burst: 1 };
   const DELAY = [12, 18];
+  // 각자 싸우기의 첫 상대. 누구나 꼭 한 명에게만 노려진다.
+  // 넷은 가장 가까운 이웃과 서로를 친다(maps.js 의 넷용 맵은 모두 0·1번과 2·3번이 이웃이다). 전진 단추도 가까운 캠프로 가므로 사람이 전진하면 길 가운데에서 바로 만난다.
+  // 넷이 모두 "내 다음 번호"를 치면 한 방향으로 돌며 빈집에만 닿아 첫 싸움이 1분 가까이 늦어진다. 셋은 짝을 지을 수 없어 차례로 돈다
+  const firstFoe = (me, players, prey) => (players === 4 ? me ^ 1 : (me + 1 + (prey - 1) % (players - 1)) % players);
   const HUNT = 750;   // 이만큼(25초) 적을 못 보면 기다리지 않고 찾아 나선다. 상대가 캠프에서 버텨도 빈 시간이 길지 않게
   const LEVELS = {
     idle: {}, turtle: {}, runner: {},
@@ -63,7 +67,7 @@
       this.every = level === 'full' || level === 'kite' ? 3 : 6;
       this.busy = {}; this.fleeing = {};
       this.goal = null; this.started = false; this.contact = 0; this.pushT = -999; this.sweep = 0; this.sweepT = 0; this.huntFrom = -1;
-      this.prey = (opts && opts.prey) || 0;   // 셋 넷이 각자 싸울 때 맨 먼저 칠 사람: 내 번호에서 이만큼 뒤. 0 이면 한가운데로 간다
+      this.prey = (opts && opts.prey) || 0;   // 셋 넷이 각자 싸울 때 맨 먼저 칠 사람을 정하는 수(1~3, 셋일 때 쓴다). 0 이면 한가운데로 간다
       this.lead = opts && opts.lead >= 0 ? opts.lead : -1; this.leadAt = null;   // 함께 움직일 같은 편 사람의 번호(2대2 에서 사람과 짝이 된 봇). -1 이면 제 갈 길을 간다
       this.home = false; this.homeT = 0; this.trips = 0; this.isSpread = false; this.out = [];
     }
@@ -150,7 +154,7 @@
     push(v, foes, army) {
       if (this.beside(v, foes, army)) return;
       // 각자 싸우기에서는 저마다 다른 캠프로 간다. 모두 한가운데로 모이면 기다린 사람이 남은 것을 줍기만 해도 이긴다
-      const n = v.foeCamps.length, ffa = this.prey && !v.pair && n > 1, first = ffa ? (v.player + 1 + (this.prey - 1) % n) % (n + 1) : 0, from = first > v.player ? first - 1 : first;
+      const n = v.foeCamps.length, ffa = this.prey && !v.pair && n > 1, first = ffa ? firstFoe(v.player, n + 1, this.prey) : 0, from = first > v.player ? first - 1 : first;
       const camps = ffa ? v.foeCamps.slice(from).concat(v.foeCamps.slice(0, from)) : [v.foeCamps[0]], center = ffa ? camps[0] : v.flag;
       if (!this.started) {
         this.started = true;
@@ -602,6 +606,16 @@
         const guns = by.bigBoulder.filter(function (u) { return u.siege.st === 'set'; });
         const p = guns.length ? this.crowdAt(foes, army, 3.2, guns, 30) : null;
         if (p && p.value >= 130) cast('bigBoulder', guns.filter(function (u) { const d = dist(u, p); return d > 10 && d < 30; }), { x: p.x, y: p.y });
+      }
+      // 쓰는 법이 자료에 적힌 스킬(새 진영의 손 스킬). sk.bot = { line: { reach, half, least } }(한 줄로 가장 값진 쪽) 또는 { crowd: { radius, reach, least } }(가장 몰린 자리)
+      for (const id in by) {
+        const sk = by[id][0].skills.find(function (k) { return k.id === id; }), hint = sk && sk.bot;
+        if (!hint) continue;
+        if (hint.line) this.line(id, by[id], foes, hint.line.reach, hint.line.half, hint.line.least, null);
+        else if (hint.crowd) {
+          const c = hint.crowd, p = this.crowdAt(foes, [], c.radius, by[id], c.reach);
+          if (p && p.value >= c.least) cast(id, by[id].filter(function (u) { return dist(u, p) < c.reach; }), { x: p.x, y: p.y });
+        }
       }
     }
 
