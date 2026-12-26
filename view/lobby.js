@@ -96,7 +96,7 @@
         el('section', { className: 'hero' }, [
           el('div', { className: 'copy' }, [el('div', { className: 'tagline' }, [icon('snow'), '네 부대의 눈싸움']), el('h1', { innerHTML: 'Jury Snow<span>!</span>' }), el('p', { className: 'subtitle', textContent: '눈사람 부대 눈싸움' }),
             el('p', { textContent: '눈덩이는 병사가 알아서 던져요. 부대를 짜고, 어디서 싸울지 정해 이겨 보세요.' }), el('div', { className: 'traits' }, [el('span', {}, [icon('users'), '최대 4명']), el('span', {}, [icon('timer'), '한 판 약 5분'])])]),
-          opt.poster ? el('img', { className: 'poster', src: opt.poster(), alt: '' }) : null]),
+          opt.poster ? opt.poster() : null]),
         el('div', { className: 'grid' }, [
           el('section', { className: 'paper' }, [title('bunny', '내 캐릭터'), el('div', { className: 'me-card' }, [pic, el('div', {}, [el('label', { textContent: '닉네임', htmlFor: 'lobby-who' }), who])])]),
           el('section', { className: 'paper' }, [title('gamepad', code ? '초대받은 방' : '플레이'), ways, bad, el('div', { className: 'links' }, [act('snow', '혼자 싸우기 (봇과)', solo, 'sub'), opt.practice ? act('target', '1:1 조작 연습', practice, 'text') : null])])])

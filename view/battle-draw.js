@@ -475,11 +475,16 @@
     for (const team of hues) for (const id of ids) { const u = G.M.UNITS[id], top = u.top, need = Math.max(top + 0.35, u.long > 1 ? 1.9 : 1.6), d = need / (2 * Math.tan(13 * PI / 180)); cam.position.set(Math.sin(0.5) * Math.cos(0.32) * d, top * 0.5 + Math.sin(0.32) * d, Math.cos(0.5) * Math.cos(0.32) * d); cam.lookAt(0, top * 0.5, 0); cam.updateMatrixWorld(); c.begin(cam, N); c.add({ type: id, team, look: look || undefined, x: 0, z: 0, yaw: -0.55, time: 0.3, seed: 0.5, clip: 'idle', marks: false }); c.end(); gl.render(sc, cam); album[team][(look ? `${id}:${look.id}` : id) + (size ? `@${size}` : '')] = gl.domElement.toDataURL(); }
     c.dispose(); gl.dispose(); gl.forceContextLoss();
   };
-  // 여럿이 함께 선 한 장면(대기실의 큰 그림). list 는 crowd.add 에 그대로 넘긴다
-  V.scene = (w, h, list) => {
-    const gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(w, h); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: list.length + 2 }), cam = new T.PerspectiveCamera(24, w / h, 0.1, 80); c.force = 0;
-    cam.position.set(1, 3.6, 10.6); cam.lookAt(0.25, 0.72, 0); cam.updateMatrixWorld(); c.begin(cam, h); for (const [i, o] of list.entries()) c.add(Object.assign({ time: 0.3 + i, seed: i / list.length, marks: false }, o)); c.end(); gl.render(sc, cam);
-    const src = gl.domElement.toDataURL(); c.dispose(); gl.dispose(); gl.forceContextLoss(); return src;
+  // 여럿이 함께 선 움직이는 한 장면(대기실의 큰 그림). tick(t, crowd) 가 t 초의 병사 목록을 주고 날아가는 것도 직접 그린다. 화면에서 빠지면 스스로 치우고, 안 보이는 동안은 쉰다
+  V.stage = (w, h, max, tick) => {
+    const gl = new T.WebGLRenderer({ antialias: true, alpha: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(w, h, false); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: max + 2 }), cam = new T.PerspectiveCamera(24, w / h, 0.1, 80), box = gl.domElement; c.force = 0;
+    cam.position.set(1, 3.6, 10.6); cam.lookAt(0.25, 0.72, 0); cam.updateMatrixWorld(); let t = 0, last = 0, been = false;
+    const draw = () => { c.begin(cam, h); for (const [i, o] of tick(t, c).entries()) c.add(Object.assign({ time: 0.3 + i + t, seed: i / max, marks: false }, o)); c.end(); gl.render(sc, cam); };
+    const loop = (now) => {
+      if (box.isConnected) been = true; else if (been) { c.dispose(); gl.dispose(); gl.forceContextLoss(); return; }
+      requestAnimationFrame(loop); if (now - last < 30 || !box.offsetParent) return; t += Math.min(0.1, (now - last) / 1000); last = now; draw();
+    };
+    draw(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(loop); return box;
   };
   V.wall = () => wall;
   G.V = V;
