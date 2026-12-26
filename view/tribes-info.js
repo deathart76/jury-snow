@@ -3,19 +3,19 @@
 (function (root) {
   'use strict';
   const T = root.SnowTribes = {
-    // 새 진영을 고를 수 있나. 공개하기 전에는 주소에 ?tribes 를 붙였을 때만 켠다. 꺼져 있어도 파일은 모두가 읽으므로 켠 친구와 같은 방에서 싸울 수 있다
-    open: /[?&]tribes\b/.test(root.location ? root.location.search : ''),
+    // 새 진영을 고를 수 있나. v29 부터 모두에게 연다
+    open: true,
     LIST: [
       { id: 'snow', name: '눈사람', face: 'thrower', say: '고르게 튼튼해요. 벽과 덫으로 자리를 지켜요', edge: '불꽃에 강하고 새싹에 약해요' },
       { id: 'sprout', name: '새싹', face: 'stump', say: '오래 싸울수록 자라서 세져요. 멈춰 서면 뿌리내려 나아요', edge: '눈사람에 강하고 불꽃에 약해요' },
-      { id: 'fire', name: '불꽃', face: 'matcher', say: '빠르고 세요. 싸우는 동안 불길이 줄고, 쉬면 다시 타올라요', edge: '새싹에 강하고 눈사람에 약해요' }
+      { id: 'fire', name: '불꽃', face: 'matcher', say: '빠르고 세요. 곁에서 적이 쓰러지면 기운을 얻어요. 차가운 눈사람 몸에서는 불씨가 약하게 타요', edge: '새싹에 강하고 눈사람에 약해요' }
     ],
     // 추천 부대. 모양은 armies.js 와 같다
     ARMIES: [
       { id: 'peaBasic', tribe: 'sprout', name: '콩밭 정석', say: '그루터기가 막고 콩알을 퍼부어요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 28], ['waterer', 4, undefined, ['springRain']]] },
-      { id: 'meadow', tribe: 'sprout', name: '꽃밭 깔기', say: '홀씨로 꽃밭을 깔고 그 위에서 싸워요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sporer', 8, undefined, ['bigSpore']], ['stump', 11], ['pea', 16], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'meadow', tribe: 'sprout', name: '꽃밭 깔기', say: '꽃밭을 깔고 봄비로 고치며 싸워요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sporer', 3, undefined, ['bigSpore']], ['stump', 11], ['pea', 22], ['waterer', 7, undefined, ['springRain']]] },
       { id: 'grove', tribe: 'sprout', name: '어미 나무 숲', say: '어미 나무 곁에 모여 나으면서 버텨요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4, undefined, ['springRain']], ['sporer', 3, undefined, ['bigSpore']]] },
-      { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙이고 풍등으로 불밭을 깔아요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 14], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['foxRider', 8], ['lanterner', 6, undefined, ['bigLantern']]] },
+      { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙여요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 14], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['foxRider', 8], ['lanterner', 6, undefined, ['bigLantern']]] },
       { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 잔뜩 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
       { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '불여우가 둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] }
     ],

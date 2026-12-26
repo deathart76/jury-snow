@@ -51,7 +51,7 @@
   const TRIBES = {
     sprout: [
       [['stump', 12], ['pea', 28], ['waterer', 4]],
-      [['sporer', 8], ['stump', 11], ['pea', 16], ['waterer', 4]],
+      [['sporer', 3], ['stump', 11], ['pea', 22], ['waterer', 7]],
       [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]]
     ],
     fire: [

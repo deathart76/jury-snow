@@ -8,21 +8,37 @@
   const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), tail = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, eul = (w) => `${w}${tail(w) ? '을' : '를'}`;
   let spoke = -999, weight = 0, last = new Map(), was = {}, bye = 0, idle = '', way = '', mind = null, of = null; const hand = new Map();
 
-  // 누가 부관인가: 이름의 이스터에그가 먼저이고, 아니면 부대의 진영이 정한다. hat: 모자의 [왼쪽, 위, 너비, 기울기]. 없으면 모자를 안 쓴다
-  const AIDES = { snow: { type: 'scout', hat: [19, 1, 46, -6] }, sprout: { type: 'pea', hat: null }, fire: { type: 'emberKid', hat: null } };
+  // 누가 부관인가: 이름의 이스터에그가 먼저이고, 아니면 부대의 진영이 정한다
+  const AIDES = { snow: 'officer', sprout: 'pea', fire: 'emberKid', human: 'soldier' };
   function who() {
-    const look = window.SnowLooks.aideFor(G.match.net ? G.friends.nameOf(V.player) : G.friends.myName()); if (look) return { type: 'rabbitHero', look, tall: true };
-    const first = G.battle.players[V.player].slots[0]; return AIDES[(first && D.byId[first.unit].tribe) || 'snow'] || AIDES.snow;
+    const look = window.SnowLooks.aideFor(G.match.net ? G.friends.nameOf(V.player) : G.friends.myName()); if (look) return { type: 'rabbitHero', look };
+    const me = G.battle.players[V.player], first = me.slots[0]; return { type: AIDES[me.tribe || (first && D.byId[first.unit].tribe) || 'snow'] || AIDES.snow };
   }
-  function show(text) {
-    const e = $('aide'); clearTimeout(bye);
-    if (!e.firstChild) { e.innerHTML = '<span class="who"><img alt="부관"><svg viewBox="0 0 64 30"><path d="M8 20Q6 5 32 3q26 2 24 17z" fill="#1f55d8" stroke="#1d2a4d" stroke-width="3"/><path d="M7 19q25-7 50 0l3 6q-28-7-56 0z" fill="#1d2a4d"/><path d="M32 7l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7z" fill="#ffd45e"/></svg></span><b></b>'; }
-    const a = who(), h = e.querySelector('svg'); e.querySelector('img').src = V.face(a.type, G.COLOR.me, a.look, 256); e.classList.toggle('tall', !!a.tall); h.style.display = a.hat ? '' : 'none'; if (a.hat) h.style.cssText = `left:${a.hat[0]}px;top:${a.hat[1]}px;width:${a.hat[2]}px;transform:rotate(${a.hat[3]}deg)`; const b = e.lastChild; b.innerHTML = text; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; e.hidden = false;
+  // 몸짓: 말할 때마다 하나. 풀이 죽은 것(sad)만 다음 말까지 이어진다. 병사와 같은 모형과 동작이라 숨 쉬고 눈을 깜빡인다
+  const MOODS = {
+    talk: (t) => (t < 0.9 ? { y: Math.abs(Math.sin(t * 7)) * 0.05, turn: Math.sin(t * 7) * 0.12 } : {}),
+    hello: (t) => (t < 1 ? { y: Math.sin(Math.min(1, t / 0.6) * Math.PI) * 0.32, turn: -Math.PI * 2 * (1 - Math.pow(1 - Math.min(1, t / 0.7), 3)) } : {}),
+    go: (t) => (t < 1.8 ? { clip: 'move', turn: 0.35 } : {}),
+    skill: (t) => (t < 1.2 ? { zeal: Math.sin(Math.min(1, t / 1.2) * Math.PI), beat: (t * 2.5) % 1, y: Math.max(0, Math.sin(t * 5.2)) * 0.1 } : {}),
+    happy: (t) => (t < 1.6 ? { y: Math.abs(Math.sin(t * 7.8)) * 0.2, turn: Math.sin(t * 7.8) * 0.3 } : {}),
+    alarm: (t) => (t < 1.8 ? { clip: 'move', turn: Math.sin(t * 9) * 0.7 } : {}),
+    sad: (t) => ({ sag: Math.min(1, t * 3) * 0.5, turn: Math.sin(t * 2.4) * 0.18 })
+  };
+  let body = '', mood = 'talk', since = 0;
+  function stand(box) {
+    const a = who(), key = a.type + (a.look ? a.look.id : ''); if (key === body) return; body = key; const look = a.look, u = G.M.UNITS[a.type], tall = (look ? 1.62 : u.top) + 0.42, far = tall / (2 * Math.tan(13 * Math.PI / 180)); // 뛰어올라도 잘리지 않게 위를 비운다
+    const c = V.stage(208, 240, 2, () => { const m = MOODS[mood]((performance.now() - since) / 1000), turn = -0.55 + (m.turn || 0); return [Object.assign({ type: a.type, look, team: G.COLOR.me, x: 0, z: 0, clip: 'idle', empty: true, slide: 0 }, m, { yaw: turn, turn: undefined, scale: 1 })]; }, { from: [Math.sin(0.5) * Math.cos(0.26) * far, tall * 0.47 + Math.sin(0.26) * far, Math.cos(0.5) * Math.cos(0.26) * far], at: [0, tall * 0.47, 0], fov: 26 });
+    c.setAttribute('aria-hidden', 'true'); box.replaceChildren(c);
+  }
+  function show(text, how = 'talk') {
+    const e = $('aide'); clearTimeout(bye); if (!e.firstChild) e.innerHTML = '<span class="who"></span><b></b>';
+    if (how !== mood || how !== 'sad') { mood = how; since = performance.now(); }
+    stand(e.firstChild); const b = e.lastChild; b.innerHTML = text; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; e.hidden = false;
   }
   const hide = () => { clearTimeout(bye); $('aide').hidden = true; };
   // 무거운 말(3 물러나기·폭풍, 2 스킬·선물, 1 나아가기)은 가벼운 말을 곧바로 밀어낸다
-  function say(now, w, key, text) {
-    if (now - (last.get(key) ?? -999) < AGAIN || now - spoke < (w > weight ? SPS : GAP)) return; last.set(key, now); spoke = now; weight = w; show(text);
+  function say(now, w, key, text) { // 몸짓은 말의 갈래가 정한다
+    if (now - (last.get(key) ?? -999) < AGAIN || now - spoke < (w > weight ? SPS : GAP)) return; last.set(key, now); spoke = now; weight = w; show(text, key === 'home' ? 'sad' : key === 'storm' ? 'alarm' : key.startsWith('skill') ? 'skill' : key === 'heap' || key === 'spread' ? 'talk' : 'go');
   }
 
   // 이번에 내린 명령들과 봇 머리의 상태를 보고 할 말을 고른다. 앞의 것일수록 중요하다
@@ -50,7 +66,7 @@
       else add(1, 'look', '적을 <i>찾아 나설게요</i>');
     }
     l.sort((a, c) => c[0] - a[0]); for (const q of l) { const before = spoke; say(b.now, ...q); if (spoke !== before) return; }
-    if (b.now - spoke > 6 * SPS && men.length) { const t = state(b, v, m, men, foes); if (t !== idle) { idle = t; spoke = b.now; weight = 0; show(t); } }
+    if (b.now - spoke > 6 * SPS && men.length) { const t = state(b, v, m, men, foes); if (t !== idle) { idle = t; spoke = b.now; weight = 0; show(t, m.home || t.startsWith('적이 더') ? 'sad' : t.includes('앞서요') ? 'happy' : t.endsWith('가는 중이에요') ? 'go' : 'talk'); } }
   }
   // 달리 할 말이 없을 때: 하고 있는 일과 형세. 형세는 부대 가까이(14칸) 보이는 적과 견준 값 × 남은 체력이다
   function state(b, v, m, men, foes) {
@@ -61,14 +77,20 @@
   }
   const mine = (b, id) => b.now - (hand.get(id) ?? -HAND) < HAND || (!!I.advance && I.advance.ids.includes(id));
 
+  // 손으로 쓰게 둔 자동 스킬(봄비, 큰 풍등…)은 봇 머리도 자동 시전에 맡긴다. 그래서 부관이 있는 동안만 켜고, 돌려줄 때 제가 켠 것만 끈다
+  let lent = [];
+  const auto = (l, on) => l.forEach(([slot, skill]) => G.battle.command({ player: V.player, type: 'autoSkill', slots: [slot], skill, on }));
+  const byHand = (b) => b.players[V.player].slots.flatMap((s, i) => { const u = b.units.find((o) => o.owner === V.player && o.slot === i); return u ? u.skills.filter((k) => k.auto && !b.autoOn(V.player, i, k.id)).map((k) => [i, k.id]) : []; });
+
   G.pilot = {
     on: false,
     touch(ids) { if (this.on) for (const id of ids) hand.set(id, G.battle.now); },
-    reset() { this.on = false; mind = null; hand.clear(); hide(); },
+    reset() { this.on = false; mind = null; lent = []; hand.clear(); hide(); },
     set(on) {
       if (on === this.on || (on && (!G.playing || G.watching || G.battle.over))) return;
       this.on = on; hand.clear(); mind = null; last = new Map(); was = {}; idle = way = ''; weight = 3; spoke = G.battle.now; G.sound('pick'); UI.dirty = true;
-      if (on) { I.cancel(); I.advance = null; show('제가 맡을게요! <i>직접 명령한 병사</i>는 잠시 그대로 둘게요'); } else { show('<i>지휘를 돌려드려요</i>'); bye = setTimeout(hide, 1600); }
+      if (on) lent = byHand(G.battle); auto(lent, on); if (!on) lent = [];
+      if (on) { I.cancel(); I.advance = null; show('제가 맡을게요! <i>직접 명령한 병사</i>는 잠시 그대로 둘게요', 'hello'); } else { show('<i>지휘를 돌려드려요</i>'); bye = setTimeout(hide, 1600); }
     },
     step(b) {
       if (!this.on) return; if (b.over || G.watching) { this.reset(); return; }

@@ -90,7 +90,7 @@
     const F = b.R.tribe.flame;
     return v * mult(F.speedLow, F.speedHigh, u.flame, F.max) / 1000;
   }
-  // 쓰러졌다: 불씨와 뿌리를 정리하고, onFall(가까운 아군의 불길)과 쓰러뜨린 쪽의 onKill(제 불길)을 처리한다
+  // 쓰러졌다: 불씨와 뿌리를 정리하고, onFall(가까운 아군의 불길)과 쓰러뜨린 쪽의 onKill(제 불길), 불쏘시개(곁의 불꽃 병사가 체력을 되찾음)를 처리한다
   function onFall(b, u, by) {
     if (u.ember > 0) b.clearEmber(u);
     if (u.rooted || u.uprootT > 0) dropRoot(b, u, 'fall');
@@ -106,6 +106,19 @@
       for (const e of near.slice(0, F.count)) addFlame(b, e.o, F.flame);
     }
     if (by && by.alive && by.team !== u.team && !u.guide && by.def.onKill && by.gk === 'flame') addFlame(b, by, by.def.onKill.flame);
+    // 불쏘시개(RULES.tribe.flame.kindle): 적이 쓰러지면 그 둘레 radius 칸의 불꽃 병사가 체력을 되찾는다. 쓰러진 적의 값 100마다 최대 체력의 permille‰, 한 번에 cap‰ 까지.
+    // 누가 쓰러뜨렸는지는 따지지 않는다(곁에서 쓰러지기만 하면 된다). 찬바람을 맞고 있으면 안 낫는다
+    const K = b.R.tribe.enabled ? b.R.tribe.flame.kindle : null;
+    if (K && K.permille > 0 && !u.guide) {
+      const part = Math.min(K.cap, Math.floor(K.permille * u.price / 100)), ids = [];
+      for (const o of b.bodies) {
+        if (!o.alive || o.team === u.team || o.gk !== 'flame' || o.hp >= o.maxHp || o.chill > 0) continue;
+        if (len(o.x - u.x, o.y - u.y) > K.radius) continue;
+        b.addHeal(o, Math.floor(o.maxHp * part / 1000), null);
+        ids.push(o.id);
+      }
+      if (ids.length) b.ev({ k: 'kindle', from: u.id, x: u.x, y: u.y, ids: ids });   // 화면용: 쓰러진 적(from)의 자리에서 불꽃 병사들(ids)이 기운을 얻었다
+    }
   }
   function addFlame(b, u, n) { u.flame = Math.max(0, Math.min(b.R.tribe.flame.max, u.flame + n)); }
   function addGrow(b, u, n) { u.grow = Math.max(0, Math.min(b.R.tribe.grow.max, u.grow + n)); }
@@ -363,7 +376,8 @@
       if (!(u.ember > 0)) continue;
       if (--u.emberT <= 0) { b.clearEmber(u); continue; }
       if (b.now % E.every !== 0) continue;
-      const src = u.emberBy >= 0 ? b.units[u.emberBy] : null, dmg = u.ember * E.per;
+      const cold = E.hurtPermille ? E.hurtPermille[u.tribe] : undefined;   // 맞는 몸의 진영에 따른 불씨 피해 배율(‰, 없으면 1000). 눈사람의 찬 몸에서는 불씨가 약하게 탄다
+      const src = u.emberBy >= 0 ? b.units[u.emberBy] : null, dmg = cold === undefined ? u.ember * E.per : Math.floor(u.ember * E.per * cold / 1000);
       if (src) b.addDamage(u, dmg, src, 'ember'); else { u.pd += dmg; u.pBy = -1; }   // 붙인 유닛이 없으면 피해만
       if (u.ember < E.spreadAt || b.now - u.emberSpreadT < E.spreadLock) continue;
       let to = null, best = E.spreadR;

@@ -12,8 +12,8 @@
     // ── 앞줄: 가장 싼 떼. 달라붙어 불씨를 붙이고, 꺼지면서 곁의 아군에게 불을 넘긴다 ──
     {
       id: 'emberKid', no: 201, name: '불씨 꼬마', tier: 1, price: 25, hand: 1, tribe: 'fire', group: 'front',
-      body: { size: 'S', radius: 0.34, weight: 1, hp: 34, armor: 0, speed: 5.3, accel: 20, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 4.6, range: 0.4, cooldown: 20, windup: 3, backswing: 4,
+      body: { size: 'M', radius: 0.34, weight: 1, hp: 34, armor: 0, speed: 5.3, accel: 20, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 4.05, range: 0.4, cooldown: 20, windup: 3, backswing: 4,
         acquire: 6, prefer: 'near', onHit: { ember: 1 } },
       onFall: { flame: 25000, radius: 2.5, count: 2 },   // 쓰러질 때 가까운 아군 둘의 불길이 25% 오른다
       skillSlots: 1, equipped: ['rush'],
@@ -22,17 +22,17 @@
       skills: [
         // 삽 타고 미끄러지기와 같은 틀: 가까운 적에게 달려들어 한 번 치고 불씨를 붙인다
         { id: 'rush', name: '와락', use: '짧게 달려들며 불씨를 붙인다. 느리고 뭉친 줄과 사수 떼를 상대할 때', cast: 'instant', who: 'all', windup: 4, cooldown: 360, auto: true, autoWhen: 'near',
-          p: { dist: 3.5, autoMin: 1, autoMax: 3.3, speed: 9, dtype: 'impact', damage: 4.6, ember: 1 } },
+          p: { dist: 3.5, autoMin: 1, autoMax: 3.3, speed: 9, dtype: 'impact', damage: 4.05, ember: 1 } },
         // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽으로 적 사이를 달려 지나친 적 모두에게 불씨를 붙인다. 달린 끝에서 적 한가운데에 남는다
         { id: 'sparkDash', name: '불똥 달리기', use: '고른 쪽으로 적 사이를 달리며 불씨를 붙인다. 뭉친 줄을 가로지를 때', cast: 'dir', who: 'one', windup: 4, cooldown: 480, bot: { every: 450, line: { reach: 5, half: 0.5, least: 100 } },
-          p: { dtype: 'impact', damage: 3, range: 5, width: 1.0, ember: 2, dist: 5, speed: 12 } }
+          p: { dtype: 'impact', damage: 2.65, range: 5, width: 1.0, ember: 2, dist: 5, speed: 12 } }
       ]
     },
     // ── 사수: 짧은 거리에서 빠르게 던져 불씨를 겹겹이 붙인다 ──
     {
       id: 'matcher', no: 202, name: '성냥 던지기꾼', tier: 1, price: 40, hand: 1, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.38, weight: 2, hp: 36, armor: 0, speed: 3.7, accel: 30, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 3.7, range: 4, cooldown: 22, windup: 3, backswing: 4,
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.25, range: 4, cooldown: 22, windup: 3, backswing: 4,
         projSpeed: 16, acquire: 5, prefer: 'near', onHit: { ember: 1 }, kite: 3 },
       skillSlots: 1, equipped: ['matchbox'],
       runes: [],
@@ -40,13 +40,13 @@
       skills: [
         // 튕기는 눈덩이와 같은 틀: 맞은 적과 그 옆의 둘에게 불씨 두 겹
         { id: 'matchbox', name: '성냥갑 던지기', use: '맞은 적과 옆의 둘에게 튀며 불씨를 두 겹씩 붙인다. 뭉친 줄을 상대할 때', cast: 'instant', who: 'all', windup: 20, cooldown: 360, auto: true, autoWhen: 'flock',
-          p: { dtype: 'snow', damage: 6.5, range: 5, projSpeed: 13, hops: 2, hopRadius: 2.2, falloff: 700, backswing: 8, ember: 2, autoCount: 2 } },
+          p: { dtype: 'snow', damage: 5.7, range: 5, projSpeed: 13, hops: 2, hopRadius: 2.2, falloff: 700, backswing: 8, ember: 2, autoCount: 2 } },
         // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽으로 불 자국 장판을 한 줄 깐다. 직접 피해는 없다
         { id: 'fireLine', name: '불 긋기', use: '고른 쪽으로 불 자국을 한 줄 긋는다. 길을 막거나 달아나는 길을 끊을 때', cast: 'dir', who: 'one', windup: 12, cooldown: 600, bot: { every: 600, line: { reach: 6, half: 0.8, least: 120 } },
           p: { count: 6, gap: 1.0, zone: 'trail', radius: 0.8, dur: 150, backswing: 8 } }
       ]
     },
-    // ── 지원: 아군을 고치며 불길을 채우고, 모닥불을 피워 둘레를 되살린다 ──
+    // ── 지원: 아군을 고치며 불길을 채우고, 모닥불을 피워 둘레의 아군을 고친다 ──
     {
       id: 'logger', no: 203, name: '장작지기', tier: 1, price: 65, hand: 1, tribe: 'fire', group: 'help',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 68, armor: 0, speed: 3.2, accel: 15, sight: 8, line: 2, slides: false },
@@ -56,7 +56,7 @@
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['bonfire'],
       runes: [],
-      packs: [{ name: '둘레 되살리기', skills: ['bonfire'], runes: [null] }],
+      packs: [{ name: '둘레 고치기', skills: ['bonfire'], runes: [null] }],
       skills: [
         // 함박눈과 같은 틀(저절로 쓰는 조건도 같다): 8초 동안 안의 아군은 불길이 오르고 조금 낫는다. 안에 들어온 적은 불씨가 붙는다
         { id: 'bonfire', name: '모닥불', use: '불길을 채우고 조금 고치는 모닥불을 피운다. 들어온 적은 불씨가 붙는다. 길게 끄는 싸움에서', cast: 'point', who: 'one', range: 5, windup: 20, cooldown: 750, auto: true,
@@ -68,7 +68,7 @@
       id: 'lanterner', no: 204, name: '풍등지기', tier: 1, price: 110, hand: 2, tribe: 'fire', group: 'siege',
       body: { size: 'M', radius: 0.50, weight: 4, hp: 58, armor: 0, speed: 2.5, accel: 6, sight: 8, line: 2, slides: false },
       // 곡사의 폭발은 불씨를 붙이지 못한다(엔진이 폭발의 뒷일에 때린 쪽을 넘기지 않는다). 불씨는 남은 불밭이 붙인다
-      attack: { kind: 'lob', dtype: 'impact', damage: 14, range: 14, minRange: 5, cooldown: 120, windup: 30, backswing: 12,
+      attack: { kind: 'lob', dtype: 'impact', damage: 12.3, range: 14, minRange: 5, cooldown: 120, windup: 30, backswing: 12,
         flight: 105, rIn: 1.0, rOut: 2.0, acquire: 14, prefer: 'cluster', reveal: 60, kite: 5,
         leave: { zone: 'firebed', radius: 2.0, dur: 120 } },
       skillSlots: 1, equipped: ['bigLantern'],
@@ -77,14 +77,14 @@
       skills: [
         // 큰 눈뭉치와 같은 틀에 불밭을 더했다. 저절로 쓰기는 core/tribes.js 의 큰 곡사 길(autoLob)
         { id: 'bigLantern', name: '큰 풍등', use: '크게 날려 넓은 불밭을 남긴다. 뿌리내린 큰 몸과 자리 잡은 포를 상대할 때', cast: 'point', who: 'one', range: 14, windup: 40, cooldown: 900, auto: true,
-          p: { autoLob: true, autoCount: 3, minRange: 5, dtype: 'impact', damage: 20, flight: 120, rIn: 1.5, rOut: 3.0, friendlyNum: 1, friendlyDen: 2, leave: { zone: 'firebed', radius: 3.0, dur: 180 } } }
+          p: { autoLob: true, autoCount: 3, minRange: 5, dtype: 'impact', damage: 17.6, flight: 120, rIn: 1.5, rOut: 3.0, friendlyNum: 1, friendlyDen: 2, leave: { zone: 'firebed', radius: 3.0, dur: 180 } } }
       ]
     },
     // ── 기동: 빠르게 달리며 지나간 자리에 불 자국을 남긴다. 적을 둘러 달리면 불 울타리가 된다 ──
     {
       id: 'foxRider', no: 205, name: '불여우 기수', tier: 1, price: 85, hand: 3, tribe: 'fire', group: 'move',
       body: { size: 'M', radius: 0.50, weight: 3, hp: 108, armor: 0, speed: 6.4, accel: 10, sight: 8, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 10, range: 0.5, cooldown: 22, windup: 4, backswing: 5,
+      attack: { kind: 'melee', dtype: 'impact', damage: 8.8, range: 0.5, cooldown: 22, windup: 4, backswing: 5,
         acquire: 7, prefer: 'back', onHit: { ember: 1 } },
       trail: { minSpeed: 4.0, every: 9, zone: 'trail', radius: 0.8, dur: 60 },   // 빠르게(4칸/초 이상) 달리면 자국이 남는다
       skillSlots: 1, equipped: ['foxLap'],
@@ -99,8 +99,8 @@
     // ── 고유: 불꽃 진영에서 오래 싸우는 하나뿐인 버팀목. 쓰러뜨릴 때마다 다시 타오른다 ──
     {
       id: 'fireGoblin', no: 206, name: '불도깨비', tier: 1, price: 260, hand: 2, tribe: 'fire', group: 'own',
-      body: { size: 'L', radius: 0.80, weight: 9, hp: 260, armor: 1, speed: 3.2, accel: 8, sight: 7, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 22, range: 0.6, cooldown: 38, windup: 12, backswing: 12,
+      body: { size: 'L', radius: 0.80, weight: 9, hp: 300, armor: 1, speed: 3.2, accel: 8, sight: 7, line: 0, slides: false },
+      attack: { kind: 'sweep', dtype: 'impact', damage: 21, range: 0.6, cooldown: 38, windup: 12, backswing: 12,
         radius: 1.3, acquire: 5, prefer: 'near', onHit: { knock: 0.6, stun: 6, ember: 1 } },
       gauge: { decayPermille: 600 },   // 불길이 남보다 천천히 준다
       onKill: { flame: 100000 },       // 적을 쓰러뜨리면 불길이 가득 찬다
@@ -110,10 +110,10 @@
       skills: [
         // 뒷발차기와 같은 틀. 가장 가까운 적 하나를 잡아 제 캠프 쪽으로 던진다(던질 자리는 스킬이 정한다)
         { id: 'wrestle', name: '씨름', use: '가장 가까운 적을 잡아 우리 쪽으로 던진다. 줄 한가운데의 사수를 끌어낼 때', cast: 'instant', who: 'all', windup: 8, cooldown: 360, auto: true, autoWhen: 'near',
-          p: { range: 1.5, autoMin: 0, autoMax: 1.5, dist: 5, heavyDist: 2.5, heavyWeight: 6, steps: 15, dtype: 'impact', damage: 17.5, stun: 12, backswing: 8 } },
+          p: { range: 1.5, autoMin: 0, autoMax: 1.5, dist: 5, heavyDist: 2.5, heavyWeight: 6, steps: 15, dtype: 'impact', damage: 15.4, stun: 12, backswing: 8 } },
         // 손으로 겨눠 쓴다(저절로 없음). 한 줄의 적을 멈춰 세우고 불씨를 붙인다(core/tribes.js 의 한 줄 치기)
         { id: 'quake', name: '방망이 내려치기', use: '고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다. 뭉쳐 오는 줄에', cast: 'dir', who: 'one', windup: 14, cooldown: 420, bot: { line: { reach: 6, half: 0.7, least: 110 } },
-          p: { dtype: 'impact', damage: 16, range: 6, width: 1.4, knock: 0.8, stun: 18, ember: 2, backswing: 12 } }
+          p: { dtype: 'impact', damage: 14.1, range: 6, width: 1.4, knock: 0.8, stun: 18, ember: 2, backswing: 12 } }
       ]
     }
   ];

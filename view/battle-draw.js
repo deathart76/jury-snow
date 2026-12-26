@@ -61,6 +61,14 @@
     rawFx(kind, x, y, z, s, hex, rot, m);
   };
   const loud = (x, y) => { const d = Math.hypot(x - W.x, y - W.y); return clamp(1.25 - d / Math.max(22, W.w / W.px * 0.7), 0, 1); };
+  // 상성: 고른 부대 가운데 앞에 선 병종이 이 적을 잘 때리나(1), 못 때리나(-1), 보통인가(0). 공격 종류와 몸 크기의 배율표에서 바로 읽는다
+  let hunter = null;
+  function hunting() { // 적에게 마우스를 댔거나 공격할 곳을 겨누는 동안만 표시한다. 늘 띄우면 싸움이 안 보인다
+    const I = G.Input, h = G.hover !== undefined && b.units[G.hover], on = G.playing && !G.watching && !b.over && ((h && h.team !== me && !h.guide) || (I.aim && I.aim.kind === 'amove')), slot = on ? I.front() : null, u = slot === null || slot === 'guide' ? null : b.bodies.find((o) => o.owner === V.player && o.slot === slot && G.sel.has(o.id) && !o.guide);
+    const row = u && u.def.attack.damage && G.D.RULES.typeMult[u.def.attack.dtype]; if (!row) { hunter = null; return; } const l = Object.values(row), top = Math.max(...l), low = Math.min(...l); hunter = top === low ? null : { name: u.def.name, row, top, low };
+  }
+  const suits = (u) => (!hunter ? 0 : hunter.row[u.body.size] === hunter.top ? 1 : hunter.row[u.body.size] === hunter.low ? -1 : 0);
+  function edgeMark(x, y, k) { o2.save(); o2.translate(x, y); o2.beginPath(); if (k > 0) { o2.moveTo(0, -9); o2.lineTo(9, 2); o2.lineTo(4, 2); o2.lineTo(4, 9); o2.lineTo(-4, 9); o2.lineTo(-4, 2); o2.lineTo(-9, 2); } else { o2.moveTo(-7, -3); o2.lineTo(7, -3); o2.lineTo(7, 3); o2.lineTo(-7, 3); } o2.closePath(); o2.lineWidth = 5; o2.lineJoin = 'round'; o2.strokeStyle = '#1d2a4d'; o2.stroke(); o2.fillStyle = k > 0 ? '#4dff9d' : '#c3cbe0'; o2.fill(); o2.restore(); }
   // 눈폭풍 속에 있는 내 병사: 발밑이 붉게 깜빡이고, 위쪽 시계가 몇 명인지 알린다
   function exposed(t) {
     V.outside = 0; const s = b.storm(); if (!s.permille || b.over || G.watching) return;
@@ -286,7 +294,7 @@
       const o = G.Ruse.any(q.target), own = q.team === me; if (!o || !o.alive || !(own ? G.Ruse.open(o) : o.team === me)) continue; const s = G.Ruse.spot(o.id), k = clamp((q.t - alpha) / q.dur, 0, 1), hex = own ? '#58c7ff' : '#ff3d1f'; floor.lay(s.rx, s.ry, o.r + 0.35 + 1.7 * k, hex, 0.34, 0.016); floor.lay(s.rx, s.ry, o.r + 0.35, hex, 0.4, 0.018);
       if (own || shown(b.units[q.id])) { const a = V.units.get(q.id), d = Math.hypot(s.rx - a.rx, s.ry - a.ry); if (d > 0.1) crowd.fx('rope', (a.rx + s.rx) / 2, 0.7, (a.ry + s.ry) / 2, [d, 0.07, 0.07], hex, [0, Math.atan2(-(s.ry - a.ry), s.rx - a.rx) * 180 / PI, 0]); }
     }
-    projectiles(t, alpha); effects(t); exposed(t); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
+    projectiles(t, alpha); effects(t); exposed(t); hunting(); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
     crest.count = 0; for (const q of landed) G.RuneFx.ring(crest, ...q);
     floor.seal(); strip.seal(); extent.seal(); chosen.seal(); gust.seal(); crest.seal(); crowd.end(); W.fog.frame(real); paint(bars, targets, holds, dreads);
   };
@@ -416,8 +424,11 @@
       if (u.owner === V.player && u.stealth && u.stealth.on) { const left = 1 - u.stealth.t / u.def.stealth.maxSteps; o2.fillStyle = '#9fe4ff'; o2.fillRect(px, py - h - 1, w * left, h * 0.7); }
       if (huff) text('헉헉', p.x, py - 4, 11, '#dbe6f8', 0.9);
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
-      if (G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.8 && wall - V.hoverAt < 3.4) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
+      if (!hunter && G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.8 && wall - V.hoverAt < 3.4) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
     }
+    if (hunter) for (const u of b.live) { // 잘 통하는 적에게는 모두, 안 통하는 적에게는 마우스를 댔을 때만
+      const k = u.team === me || u.guide || !b.visible(me, u) ? 0 : suits(u), on = G.hover === u.id; if (!k || (k < 0 && !on)) continue; const q = V.units.get(u.id); if (!q) continue;
+      const p = W.toScreen(q.rx, q.ry, G.M.UNITS[u.type].top + 0.25); edgeMark(p.x, p.y - (on ? 32 : 12), k); if (on) chip([[`내 ${hunter.name}${(hunter.name.charCodeAt(hunter.name.length - 1) - 0xAC00) % 28 ? '이' : '가'} ${k > 0 ? '강해요' : '약해요'}`, k > 0 ? '#7dffb0' : '#ffc79c']], p.x, Math.max(148, p.y - 58)); }
     for (const q of dreads) broken(q);
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }
     for (const [id] of targets) { const u = G.Ruse.find(id), s = V.units.get(id); if (!u || !u.alive || !s.seen) continue; const p = W.toScreen(s.rx, s.ry, (G.M.UNITS[u.guide ? 'scout' : u.type].top || 1.3) + 0.45), y = p.y - (G.hover === id ? 26 : 8) - Math.abs(Math.sin(wall * 5)) * 6; o2.fillStyle = '#ff3d1f'; o2.strokeStyle = '#ffffff'; o2.lineWidth = 3; o2.lineJoin = 'round'; o2.beginPath(); o2.moveTo(p.x - 9, y - 11); o2.lineTo(p.x + 9, y - 11); o2.lineTo(p.x, y); o2.closePath(); o2.stroke(); o2.fill(); } // 노리는 적 위의 화살
@@ -483,9 +494,10 @@
     c.dispose(); gl.dispose(); gl.forceContextLoss();
   };
   // 여럿이 함께 선 움직이는 한 장면(대기실의 큰 그림). tick(t, crowd) 가 t 초의 병사 목록을 주고 날아가는 것도 직접 그린다. 화면에서 빠지면 스스로 치우고, 안 보이는 동안은 쉰다
-  V.stage = (w, h, max, tick) => {
-    const gl = new T.WebGLRenderer({ antialias: true, alpha: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(w, h, false); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: max + 2 }), cam = new T.PerspectiveCamera(24, w / h, 0.1, 80), box = gl.domElement; c.force = 0;
-    cam.position.set(1, 3.6, 10.6); cam.lookAt(0.25, 0.72, 0); cam.updateMatrixWorld(); let t = 0, last = 0, been = false;
+  // eye: 카메라 { from, at, fov }. 안 주면 대기실 그림의 것
+  V.stage = (w, h, max, tick, eye = { from: [1, 3.6, 10.6], at: [0.25, 0.72, 0], fov: 24 }) => {
+    const gl = new T.WebGLRenderer({ antialias: true, alpha: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(w, h, false); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: max + 2 }), cam = new T.PerspectiveCamera(eye.fov, w / h, 0.1, 80), box = gl.domElement; c.force = 0;
+    cam.position.set(...eye.from); cam.lookAt(...eye.at); cam.updateMatrixWorld(); let t = 0, last = 0, been = false;
     const draw = () => { c.begin(cam, h); for (const [i, o] of tick(t, c).entries()) c.add(Object.assign({ time: 0.3 + i + t, seed: i / max, marks: false }, o)); c.end(); gl.render(sc, cam); };
     const loop = (now) => {
       if (box.isConnected) been = true; else if (been) { c.dispose(); gl.dispose(); gl.forceContextLoss(); return; }
