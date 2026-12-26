@@ -35,11 +35,13 @@
     };
     return (M.last ? [one('last', '내가 짠 부대', M.last)] : []).concat(M.saved.map(function (a, i) { return a && one(String(i), a.name, a); }).filter(Boolean));
   }
-  // 첫 화면의 그림: 네 사람의 부대를 저마다의 색으로
-  function crew() { return [['thrower', 'shield'], ['rabbitHero', 'shovel'], ['sled', 'healer'], ['sniper', 'drummer']].map(function (l, i) { return l.map(function (id) { return G.V.face(id, i); }); }); }
-  G.lobby = window.SnowLobby.mount(box, { crew: crew, practice: function () { G.friends.close(); }, play: play, edit: edit, editEnd: function () { G.UI.undress(false); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
-    // 자리의 그림: 사람은 눈토끼 영웅(이름 이스터에그 여섯 가지면 그 차림새), 컴퓨터는 던지기꾼. 전투와 같이 나는 파랑, 같은 편은 보라(2), 상대는 빨강이다. 어떤 부대인지는 알려 주지 않는다
-    art: function (kind, name) { const C = G.COLOR; if (kind === 'bot') return G.V.face('thrower', C.foe); return G.V.face('rabbitHero', kind === 'pal' ? 2 : C[kind], window.SnowLooks.lookFor(name)); },
+  // 첫 화면의 큰 그림: 눈토끼 부대와 상대가 눈싸움하는 한 장면. 한 번만 찍는다
+  let shot = ''; const FIGHT = [['rabbitHero', 1, -0.6, 1.7, -0.75, 'idle', 0], ['thrower', 1, -2.2, 1.1, -0.35, 'attack', 0.1], ['shield', 1, 1.1, 0.4, -0.45, 'idle', 0], ['sled', 2, -2.7, -1.5, -0.3, 'idle', 0], ['drummer', 3, 0.3, -1.7, -0.8, 'idle', 0], ['healer', 2, -1, -0.9, -0.6, 'idle', 0], ['thrower', 0, 2.9, 1.3, -2.5, 'attack', 0.1], ['sniper', 0, 3, -0.9, -2.6, 'idle', 0]];
+  function poster() { return shot || (shot = G.V.scene(1080, 600, FIGHT.map(function (o) { return { type: o[0], team: o[1], x: o[2], z: o[3], yaw: o[4], clip: o[5], t: o[6] }; }))); }
+  // 사람과 봇의 모습. 색은 전투에서 볼 색이고, 어떤 부대인지는 알려 주지 않는다. 사람은 눈토끼(이름 이스터에그 여섯 가지면 그 차림새), 봇은 눈사람이다
+  const HUE = { me: G.COLOR.me, pal: 2, foe1: 0, foe2: 2, foe3: 3 };
+  function portrait(kind, name, bot) { return G.V.face(bot ? 'thrower' : 'rabbitHero', HUE[kind], bot ? null : window.SnowLooks.lookFor(name), 340); }
+  G.lobby = window.SnowLobby.mount(box, { poster: poster, portrait: portrait, practice: function () { G.friends.close(); }, play: play, edit: edit, editEnd: function () { G.UI.undress(false); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
     unit: function (id) { return G.V.face(id, G.COLOR.me); }
   });
 })(window.SnowGame);

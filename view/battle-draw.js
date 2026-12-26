@@ -459,11 +459,17 @@
   const album = {}; V.faces = album[G.COLOR.me] = {}; V.foes = album[G.COLOR.foe] = {};
   // 셋 넷이 겨룬 결과 화면에서만 쓰는 색은 그때 찍는다
   // look: 영웅의 차림새(looks.js). 기본이 아니면 따로 한 장 찍는다
-  V.face = (id, k, look) => { const own = look && look.fur && G.D.byId[id].hero ? look : null, key = own ? `${id}:${own.id}` : id; if (!album[k]) album[k] = {}; if (!album[k][key]) V.shoot([id], [k], own); return album[k][key]; };
-  V.shoot = (ids, hues = [G.COLOR.me, G.COLOR.foe], look = null) => {
-    const N = 168, gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(N, N); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: 2 }), cam = new T.PerspectiveCamera(26, 1, 0.1, 50); c.force = 0;
-    for (const team of hues) for (const id of ids) { const u = G.M.UNITS[id], top = u.top, need = Math.max(top + 0.35, u.long > 1 ? 1.9 : 1.6), d = need / (2 * Math.tan(13 * PI / 180)); cam.position.set(Math.sin(0.5) * Math.cos(0.32) * d, top * 0.5 + Math.sin(0.32) * d, Math.cos(0.5) * Math.cos(0.32) * d); cam.lookAt(0, top * 0.5, 0); cam.updateMatrixWorld(); c.begin(cam, N); c.add({ type: id, team, look: look || undefined, x: 0, z: 0, yaw: -0.55, time: 0.3, seed: 0.5, clip: 'idle', marks: false }); c.end(); gl.render(sc, cam); album[team][look ? `${id}:${look.id}` : id] = gl.domElement.toDataURL(); }
+  V.face = (id, k, look, size) => { const own = look && look.fur && G.D.byId[id].hero ? look : null, key = (own ? `${id}:${own.id}` : id) + (size ? `@${size}` : ''); if (!album[k]) album[k] = {}; if (!album[k][key]) V.shoot([id], [k], own, size); return album[k][key]; };
+  V.shoot = (ids, hues = [G.COLOR.me, G.COLOR.foe], look = null, size = 0) => {
+    const N = size || 168, gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(N, N); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: 2 }), cam = new T.PerspectiveCamera(26, 1, 0.1, 50); c.force = 0;
+    for (const team of hues) for (const id of ids) { const u = G.M.UNITS[id], top = u.top, need = Math.max(top + 0.35, u.long > 1 ? 1.9 : 1.6), d = need / (2 * Math.tan(13 * PI / 180)); cam.position.set(Math.sin(0.5) * Math.cos(0.32) * d, top * 0.5 + Math.sin(0.32) * d, Math.cos(0.5) * Math.cos(0.32) * d); cam.lookAt(0, top * 0.5, 0); cam.updateMatrixWorld(); c.begin(cam, N); c.add({ type: id, team, look: look || undefined, x: 0, z: 0, yaw: -0.55, time: 0.3, seed: 0.5, clip: 'idle', marks: false }); c.end(); gl.render(sc, cam); album[team][(look ? `${id}:${look.id}` : id) + (size ? `@${size}` : '')] = gl.domElement.toDataURL(); }
     c.dispose(); gl.dispose(); gl.forceContextLoss();
+  };
+  // 여럿이 함께 선 한 장면(대기실의 큰 그림). list 는 crowd.add 에 그대로 넘긴다
+  V.scene = (w, h, list) => {
+    const gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setSize(w, h); gl.setClearColor(0, 0); const sc = new T.Scene(), c = G.M.createCrowd(sc, { max: list.length + 2 }), cam = new T.PerspectiveCamera(24, w / h, 0.1, 80); c.force = 0;
+    cam.position.set(1, 3.6, 10.6); cam.lookAt(0.25, 0.72, 0); cam.updateMatrixWorld(); c.begin(cam, h); for (const [i, o] of list.entries()) c.add(Object.assign({ time: 0.3 + i, seed: i / list.length, marks: false }, o)); c.end(); gl.render(sc, cam);
+    const src = gl.domElement.toDataURL(); c.dispose(); gl.dispose(); gl.forceContextLoss(); return src;
   };
   V.wall = () => wall;
   G.V = V;

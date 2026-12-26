@@ -6,7 +6,7 @@
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v26.1">
+<link rel="stylesheet" href="lobby.css?v=v26.2">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -172,6 +172,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 .cmd[data-k=retreat].on{background:#0b7a53;color:#fff;box-shadow:inset 0 0 0 3px #8dffc4}
 #cmds .skill.next{outline:3px dashed #1672d6;outline-offset:-3px}#cmds .skill.next .rdy{font-size:13px}#cmds .skill.far{opacity:.62}/* 준비 화면의 높이는 부대를 고르기 전에도 같다. 상대 솜씨와 맵 줄이 움직이지 않는다 */#setup .sheet{display:flex;flex-direction:column;min-height:min(100%,680px)}#setup .sheet>#start{margin-top:auto}@media(max-width:1180px){#setup .sheet{min-height:min(100%,760px)}}#left .skills .gone{outline:2px dashed var(--go2);outline-offset:-2px}#left .skills .gone small{color:var(--go2)}#cmds .skill.mute .rdy{font-size:13px;left:14px;right:2px;white-space:nowrap;letter-spacing:-.4px}#cmds .skill.mute{background:#5b2f3a}.kit small em{font-style:normal;color:#0c4a34;font-size:15px;font-weight:800}#result .kit small{font-size:14px}#result #sides .flags small{font-size:15.5px!important;font-weight:800;color:var(--ink)}#toast button{min-height:0;margin:0 -12px 0 6px;background:#fff;color:var(--ink);border-radius:99px;padding:2px 12px;font-size:14px;font-weight:800}#front.come{background:var(--go);border-radius:9px;padding:0 8px}#front.come .key{background:#fff}.kit small em i,.flags i{font-style:normal;color:var(--dim)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.cmd.breathe{box-shadow:inset 0 0 0 4px #1672d6}}
+/* 대기실(lobby.css)과 이어지는 화면은 같은 종이와 단추를 쓴다: 부대 짜기, 병종 고르기, 결과 */
+#setup,#result,#picker{--ink:#2b2340;--dim:#665c6d;--paper:#fffefe;--line:#e8dfe3;--go:#d74f7f;--go2:#ad315b;font-family:"Avenir Next","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+#setup{background:radial-gradient(ellipse at 90% 90%,#f9f3ff66,transparent 45%),#fffafa}#setup .sheet,#result .sheet{border:1px solid var(--line);border-radius:23px;box-shadow:0 3px 0 #f1e8ec}
+#setup .big,#result .big{color:#fff;border:1px solid #be3f6d;box-shadow:0 3px 0 #aa365d;border-radius:13px}#setup .big:hover,#result .big:hover{background:#cb4674}#setup .big:disabled{background:#e9a9c0;border-color:#e3a0b8;box-shadow:none}
+#setup .preset,#setup .slot:not(.hero){background:#faf4f8}#setup .preset:hover{background:#f6eaf1}#setup .preset[aria-pressed=true]{background:#fff0f5;color:var(--ink);box-shadow:inset 0 0 0 3px var(--go)}#setup .preset[aria-pressed=true] p{color:#4c3f56}#setup .preset[aria-pressed=true] .hand{color:var(--go2)}
+#setup #start .seg button,#setup #start .row button{white-space:nowrap;padding-left:9px;padding-right:9px}
 </style></head>
 <body>
 <canvas id="view"></canvas><canvas id="over"></canvas>
@@ -197,45 +203,45 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v26.1"></script>
-<script src="../vendor/three.min.js?v=v26.1"></script>
-<script src="../core/units.js?v=v26.1"></script>
-<script src="../core/battle.js?v=v26.1"></script>
-<script src="../core/commander.js?v=v26.1"></script>
-<script src="../core/rivals.js?v=v26.1"></script>
-<script src="../core/maps.js?v=v26.1"></script>
-<script src="../net/config.js?v=v26.1"></script>
-<script src="../net/room.js?v=v26.1"></script>
-<script src="../net/transport.js?v=v26.1"></script>
-<script src="../net/match.js?v=v26.1"></script>
-<script src="../net/session.js?v=v26.1"></script>
-<script src="maps-pick.js?v=v26.1"></script>
-<script src="armies.js?v=v26.1"></script>
-<script src="models.js?v=v26.1"></script>
-<script src="looks.js?v=v26.1"></script>
-<script src="battle-info.js?v=v26.1"></script>
-<script src="battle-runes.js?v=v26.1"></script>
-<script src="battle-faction.js?v=v26.1"></script>
-<script src="battle-box.js?v=v26.1"></script>
-<script src="battle-sound.js?v=v26.1"></script>
-<script src="battle-world.js?v=v26.1"></script>
-<script src="battle-rocks.js?v=v26.1"></script>
-<script src="battle-deeds.js?v=v26.1"></script>
-<script src="battle-sneak.js?v=v26.1"></script>
-<script src="battle-draw.js?v=v26.1"></script>
-<script src="battle-song.js?v=v26.1"></script>
-<script src="battle-moves.js?v=v26.1"></script>
-<script src="battle-ruse.js?v=v26.1"></script>
-<script src="battle-runefx.js?v=v26.1"></script>
-<script src="battle-items.js?v=v26.1"></script>
-<script src="battle-ease.js?v=v26.1"></script>
-<script src="battle-input.js?v=v26.1"></script>
-<script src="battle-path.js?v=v26.1"></script>
-<script src="battle-ui.js?v=v26.1"></script>
-<script src="battle-tip.js?v=v26.1"></script>
-<script src="battle-friends.js?v=v26.1"></script>
-<script src="battle-main.js?v=v26.1"></script>
-<script src="lobby.js?v=v26.1"></script>
-<script src="lobby-battle.js?v=v26.1"></script>
-<script src="fresh.js?v=v26.1"></script>
+<script src="../net/version.js?v=v26.2"></script>
+<script src="../vendor/three.min.js?v=v26.2"></script>
+<script src="../core/units.js?v=v26.2"></script>
+<script src="../core/battle.js?v=v26.2"></script>
+<script src="../core/commander.js?v=v26.2"></script>
+<script src="../core/rivals.js?v=v26.2"></script>
+<script src="../core/maps.js?v=v26.2"></script>
+<script src="../net/config.js?v=v26.2"></script>
+<script src="../net/room.js?v=v26.2"></script>
+<script src="../net/transport.js?v=v26.2"></script>
+<script src="../net/match.js?v=v26.2"></script>
+<script src="../net/session.js?v=v26.2"></script>
+<script src="maps-pick.js?v=v26.2"></script>
+<script src="armies.js?v=v26.2"></script>
+<script src="models.js?v=v26.2"></script>
+<script src="looks.js?v=v26.2"></script>
+<script src="battle-info.js?v=v26.2"></script>
+<script src="battle-runes.js?v=v26.2"></script>
+<script src="battle-faction.js?v=v26.2"></script>
+<script src="battle-box.js?v=v26.2"></script>
+<script src="battle-sound.js?v=v26.2"></script>
+<script src="battle-world.js?v=v26.2"></script>
+<script src="battle-rocks.js?v=v26.2"></script>
+<script src="battle-deeds.js?v=v26.2"></script>
+<script src="battle-sneak.js?v=v26.2"></script>
+<script src="battle-draw.js?v=v26.2"></script>
+<script src="battle-song.js?v=v26.2"></script>
+<script src="battle-moves.js?v=v26.2"></script>
+<script src="battle-ruse.js?v=v26.2"></script>
+<script src="battle-runefx.js?v=v26.2"></script>
+<script src="battle-items.js?v=v26.2"></script>
+<script src="battle-ease.js?v=v26.2"></script>
+<script src="battle-input.js?v=v26.2"></script>
+<script src="battle-path.js?v=v26.2"></script>
+<script src="battle-ui.js?v=v26.2"></script>
+<script src="battle-tip.js?v=v26.2"></script>
+<script src="battle-friends.js?v=v26.2"></script>
+<script src="battle-main.js?v=v26.2"></script>
+<script src="lobby.js?v=v26.2"></script>
+<script src="lobby-battle.js?v=v26.2"></script>
+<script src="fresh.js?v=v26.2"></script>
 </body></html>

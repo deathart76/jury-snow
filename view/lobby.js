@@ -25,6 +25,11 @@
     for (let tier = root.SnowUnits.RULES.buff.maxTier; tier > 0; tier--) { const army = whole({ slots: slots, buff: { kind: 'tough', tier: tier } }); if (!N.armyTrouble(army)) return army; }
     return whole({ slots: slots });
   }
+  const ICONS = { book: 'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14', flag: 'M5 21V3m0 1q4-3 8 0t7 0v9q-4 2-7-1t-8 0', users: 'M4 20v-2a5 5 0 0 1 10 0v2 M18 14q3 1 3 6 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0m4-3q5 0 3 6', timer: 'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M9 2h6m-3 0v4m0 4v4l3 1',
+    bunny: 'M6 12Q2 0 6 2q3 0 5 8h2q2-9 5-8 3 1-1 10 5 3 2 7-2 3-7 3t-7-3q-2-4 1-7z M8 16h.1m7.9 0h.1m-5.2 2q1.2 1 2.4 0', gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-6q1-5 4-5z M5.5 11h5m-2.5-2.5v5m7-3h.2m3 2h.2', plus: 'M12 5v14m-7-7h14', key: 'M14 3a6 6 0 1 1-2 11l-7 7H2v-4l7-7a6 6 0 0 1 5-7z M16 7h.1', copy: 'M8 8h12v13H8z M5 16H3V3h13v2',
+    snow: 'M12 2v20M3.300 7l17.400 10M3.300 17l17.400-10M9.500 3.500 12 6l2.500-2.500M9.500 20.500 12 18l2.500 2.500', target: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 1v6m0 10v6M1 12h6m10 0h6' };
+  const BADGE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#bfe6ff"/><g stroke="#2b2340" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"><circle cx="24" cy="31" r="11" fill="#fff"/><circle cx="24" cy="17" r="8" fill="#fff"/><path d="M15.500 21.500q8.500 5 17 0l-1 4q-7.500 3.500-15 0z" fill="#d74f7f"/><path d="M21 16h.1m5.800 0h.1" stroke-width="3.200"/></g><path d="m24 18 6 1.500-6 1.300z" fill="#ff8a3d"/></svg>';
+  const HOW = [[['왼쪽 끌기'], '병사 고르기'], [['A', '왼쪽 클릭'], '가다가 적을 만나면 싸우기'], [['오른쪽 클릭'], '이동. 적을 누르면 그 적만 공격'], [['Q', 'W', 'E', 'R'], '고른 병사의 스킬'], [['1', '2', '3'], '부대 부르기. 두 번 누르면 그리로 화면']];
   const NICK = '눈토끼'; // 이름을 안 적은 사람. 겹치면 방장이 뒤에 숫자를 붙인다
   const TIP = '친구와 같은 와이파이에서 해 보세요. VPN 은 끄고, 회사 인터넷이면 다른 인터넷으로 바꿔 보세요.';
   const read = function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
@@ -37,7 +42,22 @@
     let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0;
     const el = function (tag, props, kids) { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids || []) if (k) e.append(k); return e; };
     const btn = function (text, on, cls) { return el('button', { type: 'button', textContent: text, onclick: on, className: cls || '' }); };
-    function show(id, kids, small) { L.screen = id; const s = el('div', { className: 'sheet' + (small ? ' small' : '') }, kids); s.dataset.screen = id; box.replaceChildren(s); }
+    // 그림 표시. 선 모양은 Jury Run 의 game/ui.js 와 같다
+    const icon = function (id) { const e = el('span', { className: 'ico', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[id] + '"/></svg>' }); return e; };
+    const act = function (id, text, on, cls) { const b = btn('', on, cls); b.append(icon(id), text); return b; };
+    const title = function (id, text, tag) { return el('div', { className: 'title' }, [icon(id), el(tag || 'h2', { textContent: text })]); };
+    // 어느 화면이든 맨 위에는 같은 줄이 있다: 이름표와 게임 방법
+    function show(id, kids, small) {
+      L.screen = id; const s = el('main', { className: (id === 'home' ? 'home' : 'sheet') + (small ? ' small' : '') }, kids); s.dataset.screen = id;
+      const brand = el('div', { className: 'brand', innerHTML: BADGE + '<span>Jury Snow<i>!</i></span>' });
+      box.replaceChildren(el('header', { className: 'bar-top' }, [el('div', {}, [brand, act('book', '게임 방법', how, 'text')])]), s);
+    }
+    // 게임 방법: 처음 온 사람이 첫 판에 쓸 것만. 나머지는 전투 중 F1 에 있다
+    function how() {
+      const d = el('dialog', { className: 'how' }, [title('book', '게임 방법'), el('p', { textContent: '상대의 병사를 모두 쓰러뜨리면 이겨요. 싸우는 것은 병사가 알아서 하고, 어디서 싸울지는 내가 정해요.' }),
+        el('ul', {}, HOW.map(function (o) { return el('li', {}, [el('span', {}, o[0].map(function (k) { return el('kbd', { textContent: k }); })), el('b', { textContent: o[1] })]); })), btn('알겠어요', function () { d.close(); }, 'go')]);
+      d.onclose = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.close(); }; box.append(d); d.showModal();
+    }
     function toast(text) { if (editing) { opt.mates(null, text); return; } if (view && opt.toast) { opt.toast(text); return; } const old = box.querySelector('.toast'); if (old) old.remove(); const t = el('div', { className: 'toast', textContent: text }); t.setAttribute('role', 'status'); box.append(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4500); }
 
     // ── 첫 화면 ──
@@ -58,20 +78,27 @@
       };
       at.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) go(false); };
       who.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) go(!at.value); }; // 링크로 온 사람은 그 방으로, 아니면 새 방으로
-      const crew = opt.crew ? el('div', { className: 'crew' }, opt.crew().map(function (l) { return el('span', {}, l.map(function (src) { return el('img', { src: src, alt: '' }); })); })) : null;
-      const card = function (title, text, kids, cls) { return el('section', { className: 'way ' + (cls || '') }, [el('h2', { textContent: title }), el('p', { textContent: text })].concat(kids)); };
-      const join = card(code ? '초대받은 방' : '친구 방에 들어가기', code ? '이름을 적고 들어가면 돼요.' : '친구가 보낸 코드를 적어요.', [el('div', { className: 'row' }, [at, btn('들어가기', function () { go(false); }, code ? 'go' : '')]), bad], code ? 'main' : '');
-      const open = card('친구와 하기', '방을 만들고 링크를 보내요. 최대 네 명, 빈자리는 컴퓨터가 채워요.', [btn('새 방 만들기', function () { go(true); }, code ? '' : 'go')], code ? '' : 'main');
-      at.setAttribute('aria-label', '받은 방 코드');
-      show('home', [crew, el('h1', { textContent: 'Jury Snow!' }), el('p', { className: 'lead', textContent: '저마다 부대를 짜 와서, 최대 네 명이 한 눈밭에서 겨뤄요.' }),
-        el('div', { className: 'called' }, [el('label', { textContent: '이름', htmlFor: 'lobby-who' }), who]),
-        el('div', { className: 'ways' }, code ? [join, open] : [open, join]),
-        el('div', { className: 'alone' }, [btn('혼자 하기', function () { name = N.cleanName(who.value); keep(name); enter('', '', true); }), el('span', { textContent: '컴퓨터 셋까지와 겨뤄요' }), opt.practice ? btn('1:1 조작 연습', function () { name = N.cleanName(who.value); keep(name); opt.practice(); }, 'plain') : null])
+      const solo = function () { name = N.cleanName(who.value); keep(name); enter('', '', true); }, practice = function () { name = N.cleanName(who.value); keep(name); opt.practice(); };
+      at.setAttribute('aria-label', '접속 코드');
+      // 코드 칸은 '코드로 참가'를 누른 뒤에 나온다. 링크로 온 사람에게는 처음부터 나와 있다
+      const make = act('plus', '방 만들기', function () { go(true); }, 'go'), type = act('key', '코드로 참가', function () { ways.replaceChildren(enterRow); at.focus(); }, 'sub');
+      const enterRow = el('div', { className: 'join' }, [at, btn('들어가기', function () { go(false); }, 'go'), btn(code ? '새로 만들기' : '뒤로', function () { say(''); if (code) { forget(); home(); } else ways.replaceChildren(make, type); }, 'sub')]);
+      const ways = el('div', { className: 'ways' }, code ? [enterRow] : [make, type]);
+      const pic = opt.portrait ? el('img', { className: 'me-pic', src: opt.portrait('me', name), alt: '' }) : null;
+      if (pic) who.oninput = function () { const src = opt.portrait('me', N.cleanName(who.value)); if (pic.src !== src) pic.src = src; };
+      show('home', [
+        el('section', { className: 'hero' }, [
+          el('div', { className: 'copy' }, [el('div', { className: 'tagline' }, [icon('snow'), '네 부대의 눈싸움']), el('h1', { innerHTML: 'Jury Snow<span>!</span>' }), el('p', { className: 'subtitle', textContent: '눈사람 부대 눈싸움' }),
+            el('p', { textContent: '눈덩이는 병사가 알아서 던져요. 부대를 짜고, 어디서 싸울지 정해 이겨 보세요.' }), el('div', { className: 'traits' }, [el('span', {}, [icon('users'), '최대 4명']), el('span', {}, [icon('timer'), '한 판 약 5분'])])]),
+          opt.poster ? el('img', { className: 'poster', src: opt.poster(), alt: '' }) : null]),
+        el('div', { className: 'grid' }, [
+          el('section', { className: 'paper' }, [title('bunny', '내 캐릭터'), el('div', { className: 'me-card' }, [pic, el('div', {}, [el('label', { textContent: '닉네임', htmlFor: 'lobby-who' }), who])])]),
+          el('section', { className: 'paper' }, [title('gamepad', code ? '초대받은 방' : '플레이'), ways, bad, el('div', { className: 'links' }, [act('snow', '혼자 싸우기', solo, 'text'), opt.practice ? act('target', '1:1 조작 연습', practice, 'text') : null])])])
       ]);
       if (!name) who.focus();
     }
     function refused(msg) {
-      show('refused', [el('h1', { textContent: msg }), el('p', { textContent: '컴퓨터는 컴퓨터끼리, 휴대폰은 휴대폰끼리 겨뤄요.' }), btn('새 방 만들기', function () { forget(); home(); }, 'go')], true);
+      show('refused', [el('h1', { textContent: msg }), el('p', { textContent: '컴퓨터는 컴퓨터끼리, 휴대폰은 휴대폰끼리 겨뤄요.' }), btn('방 만들기', function () { forget(); home(); }, 'go')], true);
     }
     // 끝내 붙지 못했다
     function failed(code, msg) {
@@ -150,12 +177,14 @@
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
       if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
       const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby', left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
-      const art = function (kind, name) { return opt.art ? el('img', { className: 'art', src: opt.art(kind, name), alt: '' }) : null; };
+      // 색은 이 판의 전투에서 내가 볼 색이다(battle-info.js 의 hue 와 같은 차례): 나, 같은 편, 상대 1·2·3
+      let foes = 0; const kindOf = function (team, me) { if (me) return 'me'; if (pair) return team === mine.team ? 'pal' : foes++ % 2 ? 'foe3' : 'foe1'; return 'foe' + (++foes); };
+      const art = function (kind, name, bot) { return opt.portrait ? el('img', { className: 'art', src: opt.portrait(kind, name, bot), alt: '' }) : null; };
+      const tag = function (kind, name, note, cls) { return el('div', { className: 'tag ' + (cls || '') }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: name }), note ? el('small', { textContent: note }) : null]); };
       // 자리 넷. 방장은 준비가 따로 없고 시작을 누르면 그대로 나간다
       const seats = R.seats.map(function (s) {
-        const me = s.id === mine.id, boss = s.id === R.host, pal = pair && s.team === mine.team;
-        const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [
-          art(me ? 'me' : pal ? 'pal' : 'foe', s.name), el('b', { className: 'nm', textContent: s.name }), el('small', { textContent: (boss ? '방장' : s.ready ? '준비 끝!' : '부대 고르는 중') + (me ? ' · 나' : '') })]);
+        const me = s.id === mine.id, boss = s.id === R.host, kind = kindOf(s.team, me);
+        const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [art(kind, s.name), tag(kind, s.name, boss ? '방장' : s.ready ? '준비 완료' : '고르는 중', me ? 'mine' : '')]);
         // 2대2: 방장은 누구든, 나머지는 자기만 옮긴다
         if (pair && calm && (host || me)) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
         return card;
@@ -163,15 +192,15 @@
       // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다
       const nBots = Math.max(0, R.size - R.seats.length), botTeam = pair ? N.botSides(R) : [];
       const bots = Array.from({ length: nBots }, function (_, i) {
-        const label = '컴퓨터' + (nBots > 1 ? i + 1 : ''), s = el('select', { disabled: !host, onchange: function () { S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
+        const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), s = el('select', { disabled: !host, onchange: function () { S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
         s.value = R.bots[i]; s.setAttribute('aria-label', label + ' 솜씨');
         const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
         if (off) off.setAttribute('aria-label', label + ' 빼기');
-        return el('div', { className: 'seat bot' }, [off, art('bot'), el('b', { className: 'nm', textContent: label }), s, L.solo ? null : el('small', { textContent: '친구가 오면 비켜 줘요' })]);
+        return el('div', { className: 'seat bot' }, [off, art(kind, '', true), el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s])]);
       });
       if (!pair) {
         seats.push.apply(seats, bots);
-        for (let i = R.size; i < N.MAX; i++) seats.push(host ? btn('+ 컴퓨터', function () { S.set({ size: R.size + 1 }); }, 'seat none') : el('div', { className: 'seat none', textContent: '빈자리' }));
+        for (let i = R.size; i < N.MAX; i++) seats.push(host ? act('plus', '봇', function () { S.set({ size: R.size + 1 }); }, 'seat none') : el('div', { className: 'seat none', textContent: '빈자리' }));
       }
       const side = function (t) {
         const l = seats.filter(function (e, i) { return R.seats[i].team === t; });
@@ -193,29 +222,29 @@
         b.setAttribute('aria-pressed', String(o.id === (R.anyMap ? MAP.ANY : R.map))); b.setAttribute('aria-label', o.name + '. ' + o.say); return b;
       });
       const noPhone = dev === 'phone' && !opt.phoneBattle, can = host && calm && !S.asking && !left && fit2 && !noPhone;
-      const start = host ? Object.assign(btn('시작', function () {
+      const start = host ? Object.assign(act('flag', '경기 시작', function () {
         start.disabled = true; S.setReady(true);
         if (S.room.anyMap) { const l = N.mapsFor(S.room.size, N.paired(S.room)); S.set({ map: l[Math.floor(Math.random() * l.length)].id }); }
         S.start().then(function () { if (!view && L.session) room(L.session.room); });
-      }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비', function () { S.setReady(!mine.ready); }, mine.ready ? 'big' : 'go'), { id: 'lobby-ready' });
-      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '' : '링크를 보내 친구를 불러요. 컴퓨터와 바로 시작해도 돼요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
+      }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비 완료', function () { S.setReady(!mine.ready); }, mine.ready ? 'go ok' : 'go'), { id: 'lobby-ready' });
+      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '함께 싸울 봇과 솜씨를 정하고 시작하세요' : '링크를 보내 친구를 불러요. 친구가 오면 봇이 자리를 비켜 줘요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
       const at = box.scrollTop, focus = box.contains(document.activeElement) ? Array.from(box.querySelectorAll('button,select')).indexOf(document.activeElement) : -1;
       show('room', [clash(R),
         el('div', { className: 'top' }, [
-          L.solo ? el('h1', { textContent: '혼자 하기' }) : el('div', { className: 'code', textContent: R.code, title: '방 코드' }),
-          L.solo ? null : btn('초대 링크 복사', share, 'invite'),
+          title('flag', '게임 대기실', 'h1'),
           R.size === N.MAX ? seg('lobby-pair', [[{ pair: false }, '각자 싸우기', false], [{ pair: true }, '2대2', true]], pair) : null,
-          btn('나가기', leave, 'plain')]),
+          L.solo ? null : el('div', { className: 'ticket' }, [el('div', {}, [el('small', { textContent: '접속 코드' }), el('strong', { className: 'code', textContent: R.code })]), act('copy', '초대 링크 복사', share, 'sub invite')])]),
+        el('p', { className: 'say' + (fit2 ? '' : ' bad'), textContent: say }),
         pair ? el('div', { className: 'sides' }, [side(mine.team), el('b', { className: 'vs', textContent: 'VS' }), side(1 - mine.team)]) : el('div', { className: 'seats' }, seats),
         el('div', { className: 'two' }, [
           el('section', {}, [
-            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit ? btn('직접 짜기', function () { edit(choice.key); }, 'edit') : null]),
+            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
             el('div', { className: 'picks' }, pickRow)]),
           el('section', {}, [
             el('div', { className: 'deck' }, [el('h2', { textContent: '맵' }), host ? null : el('small', { textContent: '방장이 골라요' })]),
             el('div', { className: 'maps' + (maps.length < 5 ? ' few' : '') }, maps),
             dev === 'pc' ? el('div', { className: 'gift' }, [el('span', { textContent: '하늘 선물' }), seg('lobby-items', [[{ items: true }, '켬', true], [{ items: false }, '끔', false]], R.items)]) : null])]), // 휴대폰 전투 화면은 아직 선물을 그리지 않는다
-        el('div', { className: 'foot' }, [el('span', { className: fit2 ? '' : 'bad', textContent: say }), start])
+        el('div', { className: 'foot' }, [start, btn('나가기', leave, 'sub')])
       ]);
       box.scrollTop = at; if (focus >= 0) { const e = box.querySelectorAll('button,select')[focus]; if (e) e.focus({ preventScroll: true }); }
     }
