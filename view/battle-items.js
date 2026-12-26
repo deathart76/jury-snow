@@ -251,7 +251,7 @@
   const spot = $('giftAt'), peg = $('giftPeg'); spot.tip = () => (aim ? about(b.now < aim.landAt ? null : aim.kind).replace('병사를 보내면 집어요', '오른쪽 클릭은 병사 보내기, 왼쪽 클릭은 보기') : ''); peg.tip = () => about(peg.kind);
   let boxes = [], boxAt = -1, spotKey = '', aim = null;
   spot.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (!aim) return; if (G.Input.fetch(e, aim)) { const s = spot.lastElementChild; s.classList.add('hop'); setTimeout(() => s.classList.remove('hop'), 1100); return; } if (!e.button) G.Input.lookAt(aim.x, aim.y); }; spot.oncontextmenu = (e) => e.preventDefault();
-  const solid = () => { if (wall - boxAt < 0.2 && wall >= boxAt) return boxes; boxAt = wall; boxes = [...document.querySelectorAll('#clock,#flagsUp,#wave,#boons,#toast.on,#tools,#map,#squads>*,#cmds,#hint,#aimBar,#kills')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); return boxes; };
+  const solid = () => { if (wall - boxAt < 0.2 && wall >= boxAt) return boxes; boxAt = wall; boxes = [...document.querySelectorAll('#clock,#who,#flagsUp,#wave,#boons,#toast.on,#tools,#map,#squads>*,#cmds,#hint,#aimBar,#kills')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); return boxes; };
   function aside() {
     const it = !b.over && G.playing && b.items ? b.items[0] : null, hide = () => { if (!spot.hidden) spot.hidden = true; aim = null; }; if (!it) return hide();
     const p = W.toScreen(it.x, it.y, 0.6), R = 0.75 * W.px, l = solid(), over = (r) => Math.max(0, Math.min(p.x + R, r.right) - Math.max(p.x - R, r.left)) * Math.max(0, Math.min(p.y + R, r.bottom) - Math.max(p.y - R, r.top)), hid = l.reduce((v, r) => v + over(r), 0) / (4 * R * R);

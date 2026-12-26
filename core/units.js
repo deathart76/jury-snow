@@ -286,8 +286,8 @@
       flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 930, dmgHigh: 1120, speedLow: 970, speedHigh: 1070, contact: { snow: -1000, sprout: 1500 } },
       grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -300 } },
       // 공용 틀(core/tribes.js). 아직 쓰는 병종이 없다. 수치는 모두 시작값(미검증)
-      // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 5 면 한 번에 0.5, every 15 라 겹 하나가 초당 1). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
-      ember: { per: 5, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
+      // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 10 이면 한 번에 1, every 15 라 겹 하나가 초당 2). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
+      ember: { per: 10, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
       // 되살아남: 씨앗 장판이 dur 스텝 남으면 hpPermille 의 체력으로 일어난다. 적이 trample 스텝 넘게 이어서 안에 서 있으면 밟혀 못 일어난다
       rise: { dur: 150, hpPermille: 500, trample: 30 }
     },

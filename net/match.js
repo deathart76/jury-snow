@@ -46,7 +46,8 @@
       b.command = (c) => this.order(c);
     }
     addAi(p, level) {
-      this.ais.set(p, window.SnowRivals.commander(level, p, this.cfg.seed));   // 부대와 솜씨는 core/rivals.js 의 것
+      const P = this.cfg.players, lead = this.cfg.pair ? P.findIndex((q, i) => i !== p && q.team === P[p].team && q.id !== null && !q.gone) : -1;   // 2대2 에서 짝이 사람이면 그 사람과 함께 움직인다
+      this.ais.set(p, window.SnowRivals.commander(level, p, this.cfg.seed, lead));   // 부대와 솜씨는 core/rivals.js 의 것
     }
     go() { this.running = true; this.last = performance.now(); this.bank = 0; }
     close() { this.closed = true; }

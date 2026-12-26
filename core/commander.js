@@ -64,6 +64,7 @@
       this.busy = {}; this.fleeing = {};
       this.goal = null; this.started = false; this.contact = 0; this.pushT = -999; this.sweep = 0; this.sweepT = 0; this.huntFrom = -1;
       this.prey = (opts && opts.prey) || 0;   // 셋 넷이 각자 싸울 때 맨 먼저 칠 사람: 내 번호에서 이만큼 뒤. 0 이면 한가운데로 간다
+      this.lead = opts && opts.lead >= 0 ? opts.lead : -1; this.leadAt = null;   // 함께 움직일 같은 편 사람의 번호(2대2 에서 사람과 짝이 된 봇). -1 이면 제 갈 길을 간다
       this.home = false; this.homeT = 0; this.trips = 0; this.isSpread = false; this.out = [];
     }
 
@@ -125,8 +126,29 @@
     // 곧 안전한 원의 반지름(좁아지기 5초 전부터는 다음 원을 본다)
     safeR(v) { const s = v.storm; return s.next && v.now >= s.next.from - 150 ? s.next.r : s.r; }
 
+    // 같은 편 사람의 가장 큰 무리 곁에 머문다. 둘 가까이에 적이 있으면 하던 대로 싸운다. 그 사람의 병사가 셋보다 적거나, 45초 동안 한자리에 서 있기만 하면 혼자 간다
+    beside(v, foes, army) {
+      if (this.lead < 0) return false;
+      const lead = this.lead, l = v.allies.filter(function (u) { return u.owner === lead && !u.stealth; });
+      if (l.length < 3) return false;
+      let core = l[0], most = 0;
+      for (const u of l) { const n = l.filter(function (o) { return dist(o, u) < 7; }).length; if (n > most) { most = n; core = u; } }
+      core = mid(l.filter(function (o) { return dist(o, core) < 7; }));
+      if (!this.leadAt || dist(this.leadAt, core) > 4) this.leadAt = { x: core.x, y: core.y, t: v.now };
+      const me = mid(army);
+      if (foes.some(function (e) { return dist(e, core) < 16 || dist(e, me) < 14; })) { this.leadAt.t = v.now; return false; }
+      if (v.now - this.leadAt.t > 1350) return false;
+      this.started = true; this.contact = v.now;   // 곁에 있는 동안은 따로 찾아 나서지 않는다
+      if (v.now - this.pushT < 30) return true;
+      const gapNow = Math.max(0.1, dist(me, core)), k = Math.min(1, 7 / gapNow), side = { x: core.x + (me.x - core.x) * k, y: core.y + (me.y - core.y) * k };   // 겹쳐 서지 않고 오던 쪽 옆에 선다
+      const away = army.filter((u) => this.free(v, u) && !u.job && u.target < 0 && u.stun <= 0 && dist(u, side) > 5 && !(u.order.type === 'amove' && len(u.order.x - side.x, u.order.y - side.y) < 8));
+      if (away.length) { this.pushT = v.now; this.goal = side; this.say('amove', away, side); }
+      return true;
+    }
+
     // 처음에는 모두 목적지로. 싸움이 끝나 멈춰 선 유닛은 다시 보낸다
     push(v, foes, army) {
+      if (this.beside(v, foes, army)) return;
       // 각자 싸우기에서는 저마다 다른 캠프로 간다. 모두 한가운데로 모이면 기다린 사람이 남은 것을 줍기만 해도 이긴다
       const n = v.foeCamps.length, ffa = this.prey && !v.pair && n > 1, first = ffa ? (v.player + 1 + (this.prey - 1) % n) % (n + 1) : 0, from = first > v.player ? first - 1 : first;
       const camps = ffa ? v.foeCamps.slice(from).concat(v.foeCamps.slice(0, from)) : [v.foeCamps[0]], center = ffa ? camps[0] : v.flag;
@@ -236,8 +258,9 @@
       for (const u of army) {
         if (u.stun > 0 || u.job || (u.act === 'windup' && !u.atk.moving)) continue;
         const heal = u.atk.kind === 'heal';
-        if (!KITE[u.type] && !heal) continue;
-        const lim = KITE[u.type] || 4;
+        const kite = KITE[u.type] || u.atk.kite;   // 표에 있으면 표가 먼저, 없으면 병종 자료의 공격에 적은 kite
+        if (!kite && !heal) continue;
+        const lim = kite || 4;
         const e = near.length ? nearest(u, near) : null;
         const danger = e && gap(u, e) <= lim && (!heal || v.now - u.lastHurt < 15);
         const wait = u.type === 'cannon' || heal || u.atk.moving || u.cd > 7;

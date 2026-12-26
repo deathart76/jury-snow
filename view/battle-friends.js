@@ -34,16 +34,19 @@
   const down = (b, p) => out(b, p.team) || !b.units.some((u) => u.owner === p.id && !u.guide && (u.alive || u.inReserve || (u.hero && u.canReturn)));
 
   // 왼쪽 위의 이름표: 누가 어느 색인지, 누가 쓰러졌는지
-  let key = '';
+  let key = '', full = null, fullOf = null;
   function legend(b, me) {
     const box = $('who'), m = net(); box.hidden = !m; if (!m) return;
-    const l = m.cfg.players.map((p, i) => ({ i, name: p.name, hue: G.hue(b, me, i), gone: p.gone, out: down(b, b.players[i]), pal: i !== me && b.players[i].team === b.players[me].team })).sort((x, y) => (y.i === me) - (x.i === me) || y.pal - x.pal || x.i - y.i);
+    const l = m.cfg.players.map((p, i) => ({ i, name: p.name, hue: G.hue(b, me, i), gone: p.gone, out: down(b, b.players[i]), pal: i !== me && b.players[i].team === b.players[me].team })); { if (fullOf !== b) { fullOf = b; full = Math.max(...b.might()); } const m = b.might(), top = Math.max(...m); for (const q of l) { q.left = m[q.i] > 0 ? Math.max(5, Math.round(m[q.i] / full * 20) * 5) : 0; q.lead = b.teams > 2 && b.now > 900 && m[q.i] === top; } } // 남은 부대의 막대. 셋 넷이 각자 싸우면 앞선 사람에게 왕관
+    l.sort((x, y) => (y.i === me) - (x.i === me) || y.pal - x.pal || x.i - y.i);
     const can = (q) => G.watching && (G.noFog || q.pal); const now = JSON.stringify([l, G.watching, G.noFog]); if (now === key && box.firstChild) return; key = now;
-    box.innerHTML = l.map((q) => `<${can(q) ? `button data-i="${q.i}"` : 'span'} class="${q.out ? 'out' : ''}">${mark(q.hue)}<b>${esc(q.name)}</b>${q.i === me ? '나' : q.pal ? '같은 편' : ''}${q.gone ? '<small>나가서 컴퓨터가 싸워요</small>' : ''}${q.out ? '<small>다 쓰러짐</small>' : ''}</${can(q) ? 'button' : 'span'}>`).join('');
+    box.innerHTML = l.map((q) => `<${can(q) ? `button data-i="${q.i}"` : 'span'} class="${q.out ? 'out' : ''}">${mark(q.hue)}<b>${esc(q.name)}</b><i class="left"><i style="width:${q.left}%;background:${TEAMS[q.hue].color}"></i></i>${q.lead ? '<svg class="lead" viewBox="0 0 16 16"><path d="M1.500 12.500V4l3.700 3L8 2.500 10.800 7l3.700-3v8.500z"/></svg>' : ''}${q.i === me ? '나' : q.pal ? '같은 편' : ''}${q.gone ? '<small>나가서 컴퓨터가 싸워요</small>' : ''}${q.out ? '<small>다 쓰러짐</small>' : ''}</${can(q) ? 'button' : 'span'}>`).join('');
     // 구경하는 동안에는 이름을 누르면 그 부대로 간다. 2대2 에서는 같은 편만: 안개 속 상대의 자리를 알려 주지 않는다
-    for (const e of box.querySelectorAll('button')) e.onclick = () => look(b, Number(e.dataset.i));
+    for (const e of box.querySelectorAll('button')) e.onclick = () => follow(b, Number(e.dataset.i));
   }
 
+  // 구경하는 동안: 이 사람의 부대를 화면이 따라간다. 화면을 직접 움직이면 풀린다
+  function follow(b, id) { look(b, id); G.Input.follow = () => b.live.filter((u) => u.owner === id && !u.guide); }
   // 이 사람의 가장 많이 모인 무리를 화면 가운데로
   function look(b, id) {
     const l = b.live.filter((u) => u.owner === id && !u.guide); if (!l.length) return; let best = l[0], most = 0;
@@ -64,6 +67,6 @@
   }
   function close() { const e = box(); eye.disconnect(); if (e) e.remove(); G.lobby = null; $('setup').inert = false; address(false); G.UI.setup(); }
 
-  G.friends = { net, myName, rename, lookOf, nameOf, sir, out, down, legend, look, shape, mark, esc, open, show, close };
+  G.friends = { net, myName, rename, lookOf, nameOf, sir, out, down, legend, look, follow, shape, mark, esc, open, show, close };
   addEventListener('load', watch);
 })(window.SnowGame);

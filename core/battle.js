@@ -423,7 +423,7 @@
   }
   // 화면이 고를 수 있는 것을 읽는 목록(지금 엔진에 있는 것만)
   function choices(id, data) {
-    const D = data || BASE, def = D.UNITS.find(function (u) { return u.id === id; });
+    const D = data || BASE, def = D.UNITS.find(function (u) { return u.id === id; }) || (D.unit ? D.unit(id) : null);   // 다른 진영의 병종은 units-tribes.js 가 찾는다
     if (!def) throw new Error('없는 병종입니다: ' + id);
     const show = function (kind) { return function (r) { return { id: r.id, name: r.name, use: r.use, kind: kind, group: r.group || '', color: r.color || '', good: r.good, bad: r.bad }; }; };
     return {
@@ -1672,7 +1672,7 @@
         for (const u of ready) {
           const job = { x: u.x, y: u.y, target: -1, hand: true, till: this.now + this.R.skill.keep };
           if (rule.aim) { job.target = rule.aim(this, u, sk.p); if (job.target < 0) continue; }
-          this.dropWindup(u, 'refund');
+          this.dropWindup(u, 'refund'); if (u.pending) this.replaceOrder(u, u.pending);
           u.job = job; u.castI = at(u); used++;
         }
         return used > 0 || no('far');
@@ -1692,6 +1692,7 @@
       for (const u of ready) { const d = rule.best ? -rule.best(this, u, sk.p, c) : len(u.x - x, u.y - y); if (d < bd) { bd = d; best = u; } }
       if (sk.cast === 'instant') { x = best.x; y = best.y; }
       this.dropWindup(best, 'refund');
+      if (best.pending) this.replaceOrder(best, best.pending);   // 먼저 내린 명령이 아직 밀려 있으면 지금 갈아 둔다. 뒤늦게 갈리면서 이 스킬을 지우지 않게
       best.job = { x: x, y: y, target: target, hand: true, till: this.now + this.R.skill.keep, near: Infinity }; if (sk.aimed) { best.job.ax = c.x; best.job.ay = c.y; } best.castI = at(best);
       best.repos = null;
       return true;
@@ -4616,6 +4617,7 @@
     fall(u, by) {
       if (u.runes.length) this.rune(u, 'fall', by);
       u.hp = 0; u.alive = false;
+      if (u.job && u.job.hand && u.castI >= 0 && u.skills[u.castI].who === 'one') this.ev({ k: 'no', player: u.owner, skill: u.skills[u.castI].id, why: 'down', id: u.id });   // 쓰러 가다 쓰러졌다. 말이 없으면 스킬이 안 먹은 줄 안다
       if (by && by.team !== u.team && !u.guide) this.count(by.owner, by.type, 'kills', 1);
       if (!u.guide && !u.hero) this.lastFell[u.team] = !by;
       this.ev({ k: 'die', id: u.id, by: u.pBy });
@@ -4942,6 +4944,13 @@
     }
 
     // 그 사람 편에게 보이는 것만(5절). own 은 유닛 그대로, 적은 겉으로 보이는 것만 베껴 준다
+    // 사람마다 남은 부대의 크기: 서 있는 병사는 값 × 남은 체력, 올 예비대는 제값. 왼쪽 위의 막대가 읽는다
+    might() {
+      const m = this.players.map(function () { return 0; });
+      for (const u of this.units) if (!u.guide && (u.alive || u.inReserve)) m[u.owner] += u.alive ? u.price * u.hp / u.maxHp : u.price;
+      return m;
+    }
+
     observe(player) {
       const p = this.players[player], team = p.team, self = this;
       const own = [], allies = [], foes = [];

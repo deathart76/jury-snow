@@ -2,7 +2,7 @@
 // - 브라우저: units.js, battle.js, commander.js 다음에 <script src="core/rivals.js"> → window.SnowRivals
 //   SnowRivals.LEVELS                      [{ id, name, say, every(몇 스텝마다 생각하나), mind, off, delay(보고 나서 움직이기까지 [최소, 최대] 스텝), spend(돈을 쓰는 몫) }]
 //   SnowRivals.army(난이도 id, 시드)       → { slots: [{ unit, count, skills, runes }], buff, faction }  SnowBattle.create 의 players 에 team 만 더해 그대로 넣는다. 같은 시드면 같은 부대
-//   SnowRivals.commander(난이도 id, 사람 번호, 시드) → { every, mind }   if (b.now % every === 0) for (const c of mind.think(b.observe(사람))) b.command(c)
+//   SnowRivals.commander(난이도 id, 사람 번호, 시드, 함께 움직일 사람 번호(없으면 -1)) → { every, mind }   if (b.now % every === 0) for (const c of mind.think(b.observe(사람))) b.command(c)
 // 상대에게 체력이나 피해를 몰래 더 주지 않는다. 차이는 부대 구성, 룬, 판단의 빠르기와 솜씨뿐이다. 승률은 node tools/levels.cjs 로 잰다(docs/rts/balance-log.md)
 (function (root) {
   'use strict';
@@ -11,13 +11,13 @@
 
   const LEVELS = [
     { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
-    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 곧장 걸어와요', mind: 'amove', every: 30, delay: [24, 36], spend: 0.8 },
+    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide'], spend: 0.8 },
     { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus'], spend: 1 },
     { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], spend: 1 }
   ];
   // [병종, 수, 묶음 번호(안 적으면 첫 추천 묶음, -1 이면 룬 없음)]
   const ARMIES = {
-    // 쉬움: 룬이 없고 돈을 다 쓰지 않는다. 지휘는 전진만 한다
+    // 쉬움: 룬이 없고 돈을 다 쓰지 않는다. 전진하며 스킬만 쓴다. 손을 놓고 있으면 지기도 한다
     easy: [
       [['cannon', 8, -1], ['shovel', 30, -1], ['thrower', 10, -1]],
       [['shovel', 26, -1], ['thrower', 14, -1], ['healer', 4, -1], ['drummer', 2, -1]],
@@ -62,9 +62,10 @@
     const first = any(F.small), second = any(F.small.filter(function (q) { return q.color !== first.color; }));
     return { slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak'; })).id, small: [first.id, second.id] } };
   }
-  function commander(id, player, seed) {
+  // lead: 짝이 된 같은 편 사람의 번호. 주면 그 사람의 부대와 함께 움직인다
+  function commander(id, player, seed, lead) {
     const L = level(id);
-    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1, prey: 1 + (seed >>> 0) % 3 }) };
+    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1, prey: 1 + (seed >>> 0) % 3, lead: lead }) };
   }
 
   const api = { LEVELS: LEVELS, ARMIES: ARMIES, army: army, commander: commander };

@@ -6,7 +6,7 @@
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v28">
+<link rel="stylesheet" href="lobby.css?v=v28.1">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -115,7 +115,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 #front{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;height:25px;padding:0 6px 0 2px;font-weight:800;font-size:14px;white-space:nowrap}#front>span{display:flex;align-items:center;gap:4px}#front img{width:30px;height:30px;margin:-4px 0}#front>span>img:first-child{width:24px;height:24px;margin:-2px 3px -2px 2px;border-radius:50%;background:#8dffc4;box-shadow:0 0 0 3px #2f6cf5}#front small{color:var(--dim);font-size:13px}#front .key{position:static;background:#dbe8f9;padding:1px 6px}
 #cmds .skill{grid-column:span 3;width:auto;height:50px;padding:4px 3px 0 22px;font-size:12px;line-height:1.08;display:flex;align-items:flex-start;justify-content:center;text-align:center}.skill .rdy{left:20px;bottom:2px;font-size:12px;line-height:14px}.skill.cooling .rdy{font-size:16px;line-height:18px;bottom:1px}.digit{left:6px;top:1px;font-size:21px}.skill .auto{position:absolute;right:auto;left:3px;top:auto;bottom:3px;font-size:12px;padding:0 3px;line-height:14px;background:#22c98c;color:#07352a;border-radius:5px;z-index:1}.skill .aims{display:none;position:absolute;left:4px;top:24px;width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;z-index:1}.skill.picks-spot .aims{display:block}#cmds .skill.none{background:#e3ecf8;pointer-events:none}.skill.none .digit{color:#b9c9e2}
 .cmd{grid-column:span 2;height:41px;padding-bottom:3px}.cmd:not(.main) .key~svg{transform:translateX(7px)}.cmd.main{grid-column:span 6;height:42px;flex-direction:row;align-items:center;justify-content:center;gap:7px;padding:0;font-size:18px}.cmd[data-k=spread]{font-size:12px}
-#who{left:12px;top:44px;display:grid;gap:4px;justify-items:start}#who[hidden]{display:none}#who span{display:flex;align-items:center;gap:6px;background:#1d2a4d;color:#fff;border-radius:99px;padding:3px 12px 3px 9px;font-weight:800;font-size:13px}#who button{display:flex;align-items:center;gap:6px;background:#1d2a4d;color:#fff;border-radius:99px;padding:3px 12px 3px 9px;font-weight:800;font-size:13px;min-height:0}#who button:hover{background:#34508f}#who small{font-size:12px;color:#c9d6f2}#who .out{opacity:.7}#who .out b{text-decoration:line-through}.mark{width:13px;height:13px;flex:none;stroke:#fff;stroke-width:1.5}.name .mark{width:15px;height:15px;stroke:var(--ink);vertical-align:-2px;margin-right:6px}.name em{font-style:normal;color:var(--ok);font-size:13px}#sides.each section{display:contents}#sides.each h2[hidden]{display:none}
+#who{left:12px;top:44px;display:grid;gap:4px;justify-items:start}#who[hidden]{display:none}#who .left{display:block;width:46px;height:7px;border-radius:4px;background:#46557f;overflow:hidden}#who .left>i{display:block;height:100%;border-radius:4px}#who .lead{width:14px;height:14px;fill:#ffd24a}#who span{display:flex;align-items:center;gap:6px;background:#1d2a4d;color:#fff;border-radius:99px;padding:3px 12px 3px 9px;font-weight:800;font-size:13px}#who button{display:flex;align-items:center;gap:6px;background:#1d2a4d;color:#fff;border-radius:99px;padding:3px 12px 3px 9px;font-weight:800;font-size:13px;min-height:0}#who button:hover{background:#34508f}#who small{font-size:12px;color:#c9d6f2}#who .out{opacity:.7}#who .out b{text-decoration:line-through}.mark{width:13px;height:13px;flex:none;stroke:#fff;stroke-width:1.5}.name .mark{width:15px;height:15px;stroke:var(--ink);vertical-align:-2px;margin-right:6px}.name em{font-style:normal;color:var(--ok);font-size:13px}#sides.each section{display:contents}#sides.each h2[hidden]{display:none}
 #sides.many{grid-template-columns:minmax(0,.82fr) minmax(0,1fr);gap:22px;align-items:start}#board td,#board th{padding:5px 5px}#board tr[data-p]{cursor:pointer}#board tr[data-p]:hover td{background:#eef4fd}#board tr.on td{background:#dbe8f9}#board .heads th{padding:0 5px 3px}#board .mark{width:14px;height:14px;stroke:var(--ink);vertical-align:-2px}#board .mid{text-align:center}#board .who{background:none;padding:3px 0;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink);min-height:0}#board .who i{font-style:normal;color:var(--dim);font-size:12px}#board .zero{color:var(--dim);font-weight:500}#board .self{background:repeating-linear-gradient(135deg,#e3ebf8 0 3px,transparent 3px 7px)!important}#board .storm td{color:var(--dim)}#board th:nth-child(2){text-align:left}#board td:first-child{white-space:nowrap}
 #hud.watch #squads,#hud.watch #cmds,#hud.watch #wave{display:none}#watch{left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:9px 10px 9px 18px;font-weight:700;display:flex;gap:14px;align-items:center;white-space:nowrap}#watch[hidden]{display:none}#hud #watch button{background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;font-weight:800}
 #setup .head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}#called{display:flex;align-items:center;gap:7px;margin-left:auto;font-weight:700;font-size:13.5px;color:var(--dim)}#called input{width:128px;font:inherit;color:var(--ink);background:#eef4fc;border:0;border-radius:9px;padding:7px 10px}#mode button{padding:0 18px;min-height:42px;font-size:15px}#lobby #solo{padding:7px 13px;font-size:14px;margin:-8px 0 14px -6px;background:none;color:var(--dim)}
@@ -203,46 +203,46 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v28"></script>
-<script src="../vendor/three.min.js?v=v28"></script>
-<script src="../core/units.js?v=v28"></script>
-<script src="../core/battle.js?v=v28"></script>
-<script src="../core/commander.js?v=v28"></script>
-<script src="../core/rivals.js?v=v28"></script>
-<script src="../core/maps.js?v=v28"></script>
-<script src="../net/config.js?v=v28"></script>
-<script src="../net/room.js?v=v28"></script>
-<script src="../net/transport.js?v=v28"></script>
-<script src="../net/match.js?v=v28"></script>
-<script src="../net/session.js?v=v28"></script>
-<script src="maps-pick.js?v=v28"></script>
-<script src="armies.js?v=v28"></script>
-<script src="models.js?v=v28"></script>
-<script src="looks.js?v=v28"></script>
-<script src="battle-info.js?v=v28"></script>
-<script src="battle-runes.js?v=v28"></script>
-<script src="battle-faction.js?v=v28"></script>
-<script src="battle-box.js?v=v28"></script>
-<script src="battle-sound.js?v=v28"></script>
-<script src="battle-world.js?v=v28"></script>
-<script src="battle-rocks.js?v=v28"></script>
-<script src="battle-deeds.js?v=v28"></script>
-<script src="battle-hits.js?v=v28"></script>
-<script src="battle-sneak.js?v=v28"></script>
-<script src="battle-draw.js?v=v28"></script>
-<script src="battle-song.js?v=v28"></script>
-<script src="battle-moves.js?v=v28"></script>
-<script src="battle-ruse.js?v=v28"></script>
-<script src="battle-runefx.js?v=v28"></script>
-<script src="battle-items.js?v=v28"></script>
-<script src="battle-ease.js?v=v28"></script>
-<script src="battle-input.js?v=v28"></script>
-<script src="battle-path.js?v=v28"></script>
-<script src="battle-ui.js?v=v28"></script>
-<script src="battle-tip.js?v=v28"></script>
-<script src="battle-friends.js?v=v28"></script>
-<script src="battle-main.js?v=v28"></script>
-<script src="lobby.js?v=v28"></script>
-<script src="lobby-battle.js?v=v28"></script>
-<script src="fresh.js?v=v28"></script>
+<script src="../net/version.js?v=v28.1"></script>
+<script src="../vendor/three.min.js?v=v28.1"></script>
+<script src="../core/units.js?v=v28.1"></script>
+<script src="../core/battle.js?v=v28.1"></script>
+<script src="../core/commander.js?v=v28.1"></script>
+<script src="../core/rivals.js?v=v28.1"></script>
+<script src="../core/maps.js?v=v28.1"></script>
+<script src="../net/config.js?v=v28.1"></script>
+<script src="../net/room.js?v=v28.1"></script>
+<script src="../net/transport.js?v=v28.1"></script>
+<script src="../net/match.js?v=v28.1"></script>
+<script src="../net/session.js?v=v28.1"></script>
+<script src="maps-pick.js?v=v28.1"></script>
+<script src="armies.js?v=v28.1"></script>
+<script src="models.js?v=v28.1"></script>
+<script src="looks.js?v=v28.1"></script>
+<script src="battle-info.js?v=v28.1"></script>
+<script src="battle-runes.js?v=v28.1"></script>
+<script src="battle-faction.js?v=v28.1"></script>
+<script src="battle-box.js?v=v28.1"></script>
+<script src="battle-sound.js?v=v28.1"></script>
+<script src="battle-world.js?v=v28.1"></script>
+<script src="battle-rocks.js?v=v28.1"></script>
+<script src="battle-deeds.js?v=v28.1"></script>
+<script src="battle-hits.js?v=v28.1"></script>
+<script src="battle-sneak.js?v=v28.1"></script>
+<script src="battle-draw.js?v=v28.1"></script>
+<script src="battle-song.js?v=v28.1"></script>
+<script src="battle-moves.js?v=v28.1"></script>
+<script src="battle-ruse.js?v=v28.1"></script>
+<script src="battle-runefx.js?v=v28.1"></script>
+<script src="battle-items.js?v=v28.1"></script>
+<script src="battle-ease.js?v=v28.1"></script>
+<script src="battle-input.js?v=v28.1"></script>
+<script src="battle-path.js?v=v28.1"></script>
+<script src="battle-ui.js?v=v28.1"></script>
+<script src="battle-tip.js?v=v28.1"></script>
+<script src="battle-friends.js?v=v28.1"></script>
+<script src="battle-main.js?v=v28.1"></script>
+<script src="lobby.js?v=v28.1"></script>
+<script src="lobby-battle.js?v=v28.1"></script>
+<script src="fresh.js?v=v28.1"></script>
 </body></html>

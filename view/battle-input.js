@@ -165,7 +165,7 @@
   }
   const working = (u) => u.job || (u.act === 'windup' && u.actKind === 'skill') || u.fuse >= 0 || (u.stealth && u.stealth.on), fighting = (u) => u.target >= 0 && u.order.type !== 'move';
   I.go = () => { // 전진 단추. 고른 병사가 없으면 모두에게
-    if (!live()) return; if (I.lost()) { I.visit(flock(I.advance.ids.filter(alive).map(unit))); return; } if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
+    if (!live()) return; if (I.lost()) { const ids = I.advance.ids; I.visit(flock(ids.filter(alive).map(unit))); I.follow = () => ids.filter(alive).map(unit); return; } /* 부대 보기를 누르면 화면을 직접 움직일 때까지 그 부대를 따라간다 */ if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
   };
   // 전진하던 부대가 화면 밖에 있나. 이때 전진 단추는 그 부대를 보여 준다
   I.lost = () => { const A = I.advance; if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
@@ -275,11 +275,18 @@
     if (wait.length) { const c = middle(wait), rest = l.filter((q) => gapTo(q, c) > 8); l.length = 0; l.push(...rest); if (!picked().length || army().every((u) => V.waiting.has(u.id))) l.unshift(c); else l.push(c); } // 캠프에 남은 병사: 싸우는 부대가 없으면 맨 먼저
     if (!l.length) { const c = flock(army()); if (c) I.visit(c); return; } backN = t - backAt < 2500 ? (backN + 1) % l.length : 0; backAt = t; I.visit(l[backN]); learn('scroll');
   }
+  // 화면 자리 기억하기(스타크래프트의 Shift+F3, F4). 저장하고, 그 글쇠를 누르면 그 자리로 간다
+  const seats = new Map();
+  function seat(code, keep) {
+    if (!live()) return; const n = code; if (keep) { seats.set(n, { x: W.x, y: W.y }); G.sound('pick'); G.UI.toast(`이 자리를 기억했어요. ${n}을 누르면 여기로 와요`); return; }
+    const q = seats.get(n); if (!q) { G.UI.toast(`Shift+${n}을 누르면 지금 보는 자리를 기억해요`); G.sound('no'); return; } I.lookAt(q.x, q.y); learn('scroll');
+  }
   const KEY = { KeyA: () => I.aimAt('amove'), KeyM: () => I.aimAt('move'), KeyP: () => I.aimAt('patrol'), KeyS: act.stop, KeyH: act.hold, Space: lastEvent, Escape: () => { if (I.aim) cancel(); else G.UI.escape(); }, F10: () => G.UI.pause(), F1: () => G.UI.help() }; for (const k of MAP.all) KEY[k] = () => squad('all');
   addEventListener('keydown', (e) => {
     I.shift = e.shiftKey; if (e.metaKey) keys.clear(); if (!G.playing || e.target.tagName === 'INPUT') return; if (e.code === 'Tab') { if (e.altKey || e.ctrlKey) return; e.preventDefault(); nextFront(e.shiftKey ? -1 : 1); return; } // 다음 병종을 앞에. 초점이 단추로 옮겨 가 글쇠를 빼앗기는 것도 막는다
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (digit && !e.metaKey) { e.preventDefault(); if (e.repeat) return; const n = Number(digit[1]); if (e.altKey) assign(n, 'move'); else if (e.ctrlKey) assign(n, 'new'); else if (e.shiftKey) assign(n, 'add'); else recall(n); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) squad('all'); return; } // 전체 고르기. 맥에서는 F2 가 밝기 글쇠라 막힌다
+    if ((e.code === 'F3' || e.code === 'F4') && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) seat(e.code, e.shiftKey || e.ctrlKey); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return; const nth = MAP.skills.indexOf(e.code); if (nth >= 0) { e.preventDefault(); if (!e.repeat) cast(nth); return; }
     if (DIR[e.code]) { keys.add(e.code); e.preventDefault(); return; } if (e.code === 'Equal' || e.code === 'Minus') { zoom(e.code === 'Equal' ? 1.12 : 1 / 1.12); return; } const f = KEY[e.code]; if (!f) return; e.preventDefault(); if (!e.repeat) f();
   });
@@ -291,7 +298,11 @@
   // 작은 지도, 부대 번호 두 번, 스페이스: 그 자리로 바로 간다. 맵 밖은 비추지 않되, 끝의 병사가 단추에 가리지 않을 만큼은 더 간다
   // near: 부대가 설 수 있는 끝줄도 가운데에 올 만큼(가로 7칸, 세로 1칸)은 늘 갈 수 있다
   const BEYOND = 5; function rein(x, y) { const F = W.field, hx = W.w / 2 / W.px, hy = (W.h - W.inset.t - W.inset.b) / 2 / W.px / 0.82, one = (v, h, top, near) => { const e = Math.min(h - BEYOND, near); return h * 2 >= top + BEYOND * 2 ? top / 2 : clamp(v, e, top - e); }; return [one(x, hx, F.w, 7), one(y, hy, F.h, 1)]; }
-  I.lookAt = (x, y) => { W.jump(...rein(x, y)); };
+  I.follow = null; I.lookAt = (x, y) => { I.follow = null; W.jump(...rein(x, y)); };
+  let heading = null, headAt = 0; // 따라가는 무리의 한복판
+  function chase(dt) {
+    const l = I.follow(); if (!l.length || B().over) { I.follow = null; return; } const t = performance.now(); if (!heading || t - headAt > 250) { headAt = t; heading = flock(l); } const [x, y] = rein(heading.x, heading.y - 0.5), k = 1 - Math.exp(-dt * 3); if (Math.hypot(x - W.x, y - W.y) > 0.05) W.jump(W.x + (x - W.x) * k, W.y + (y - W.y) * k);
+  }
   // 부대로 가기(번호 두 번, 스페이스). 싸우는 중이면 둘레 12칸의 우리와 보이는 적을 모두 담아 가운데에 두고, 한 화면에 다 안 들면 우리 앞줄과 적만 담는다. 그래야 맞붙은 적이 아래 판에 깔리지 않는다
   I.visit = (c) => {
     const me = B().players[V.player].team, near = (r) => (e) => Math.hypot(e.x - c.x, e.y - c.y) < r, foes = B().live.filter((e) => e.team !== me && !e.guide && B().visible(me, e)).filter(near(12)), own = army().filter(near(12)); if (!foes.length || !own.length) { I.lookAt(c.x, c.y); return; }
@@ -305,13 +316,13 @@
     const x = !on || !c.over ? 0 : c.x < Z ? -1 : c.x >= W.w - Z ? 1 : 0, y = !on || !c.over ? 0 : c.y < Z ? -1 : c.y >= W.h - Z ? 1 : 0; if (!x && !y) { rimAt = 0; I.rim = null; return null; } if (!rimAt) rimAt = t; if (t - rimAt < 90) return null; I.rim = { x, y }; return I.rim;
   }
   I.camera = (dt) => {
-    let dx = 0, dy = 0; for (const k of keys) { dx += DIR[k][0]; dy += DIR[k][1]; } const rim = edgePush(); if (rim) { dx = clamp(dx + rim.x, -1, 1); dy = clamp(dy + rim.y, -1, 1); } const s = (SPEED[G.conf.scroll] || SPEED.normal) * dt / W.zoom; if (dx || dy) learn('scroll');
+    let dx = 0, dy = 0; for (const k of keys) { dx += DIR[k][0]; dy += DIR[k][1]; } const rim = edgePush(); if (rim) { dx = clamp(dx + rim.x, -1, 1); dy = clamp(dy + rim.y, -1, 1); } const s = (SPEED[G.conf.scroll] || SPEED.normal) * dt / W.zoom; if (dx || dy) learn('scroll'); else if (I.follow) { chase(dt); return; } else { W.jump(...rein(W.x, W.y)); return; }
     I.lookAt(W.x + dx * s, W.y + dy * s);
   };
 
   // ───────── 매 장면 ─────────
   let core = null; I.core = () => core; // 내 부대의 한복판(화면과는 상관없다)
-  I.reset = () => { core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
+  I.reset = () => { seats.clear(); I.follow = heading = null; core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
   // 부대의 한복판. 무리가 갈라지면 지금 보던 무리를 계속 본다(사이의 빈 땅을 비추지 않는다)
   // 가장 많이 모인 무리의 가운데. 싸우는 병사는 두 몫, 캠프에 막 온 예비대는 적게 쳐서 싸움터를 먼저 본다
   function flock(list) { let best = null, top = -1; const home = B().players[V.player].camp; for (const c of list) { const l = list.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) < 8), n = l.reduce((v, u) => v + (u.target >= 0 ? 2 : Math.hypot(u.x - home.x, u.y - home.y) < 12 ? 0.3 : 1), 0); if (n > top) { top = n; best = l; } } return best ? middle(best.map((u) => u.id)) : core; }

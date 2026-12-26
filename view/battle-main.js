@@ -53,7 +53,7 @@
   // 셋 넷이 겨루다 내 병사가 다 쓰러지면 끝날 때까지 전장 전체를 본다. 같은 편이 남아 있으면 그대로 우리 편 시야다
   function spectate(b) {
     if (G.watching || !G.match.net || b.over || b.players.length < 3 || !G.friends.down(b, b.players[V.player])) return; const pal = b.teams < 3 && b.players.find((p) => p.id !== V.player && p.team === mine(b));
-    if (pal) { G.watching = true; I.cancel(); G.sel.clear(); UI.watch(`내 병사는 다 쓰러졌어요. ${G.friends.sir(pal.id, true)}이 아직 싸우고 있어요`); G.friends.look(b, pal.id); return; }
+    if (pal) { G.watching = true; I.cancel(); G.sel.clear(); UI.watch(`내 병사는 다 쓰러졌어요. ${G.friends.sir(pal.id, true)}이 아직 싸우고 있어요`); G.friends.follow(b, pal.id); return; }
     G.watching = G.noFog = true; W.fog.on = false; I.cancel(); G.sel.clear(); W.zoom = W.far(); W.jump(...W.field.flag); UI.watch('다 쓰러졌어요. 왼쪽 위의 이름을 누르면 그 부대를 볼 수 있어요'); }
   function frame(at) {
     requestAnimationFrame(frame); const t0 = performance.now(); const real = Math.min(0.1, Math.max(0, (at - last) / 1000)); last = at; if (G.playing && G.match.net) G.match.net.pump(); const b = G.battle; if (!b) return; W.time += real;
