@@ -3,7 +3,7 @@
 // - 읽히는 순간 SnowBattle.extend 로 걸이와 메서드를 등록한다. 눈사람이 아닌 진영의 사람이 있는 판은 이 파일이 읽혀 있어야 만들 수 있다
 // - 수치는 모두 RULES.tribe(core/units.js)나 병종 자료에 있다. 정수 사칙연산과 제곱근만 쓴다
 // - 병종 자료로 움직이는 장치(자료에 적기만 하면 된다): onHit.ember, leave(장판 남기기), root(뿌리내림), trail(지나간 자국), onFall, onKill, gauge, attack.healFlame. 장판 종류는 SnowTribes.addZoneKinds 로 자료로 더한다
-// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }, { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간)
+// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }, { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비)
 // - 스크립트 순서: units.js, units-tribes.js, battle.js, tribes.js, (진영별 skills-*.js), 지휘
 (function (root) {
   'use strict';
@@ -381,6 +381,28 @@
     }
   }
 
+  // ───────── 한 줄 치기(손으로 겨누는 방향 스킬의 공용 틀) ─────────
+  // u 에서 (tx, ty) 쪽으로 p.range 칸, 너비 p.width 안의 적 모두에게 피해(p.damage 가 있으면)와 뒷일을 준다. 밀림은 줄의 방향으로. 맞은 번호들을 돌려준다
+  // 꿰뚫는 탄(pierce)은 뒷일이 처음 맞은 적에게만 들어가서, 줄 전체에 뒷일을 주는 스킬은 이 틀을 쓴다
+  function strikeLine(u, tx, ty, p, name, effects) {
+    const b = this, ids = [], half = p.width / 2;
+    b.face(u, tx, ty);
+    const dx = u.fx, dy = u.fy;
+    b.expose(u);
+    b.from = name;
+    for (const e of b.live) {
+      if (e.team === u.team || e.air) continue;
+      const x = e.x - u.x, y = e.y - u.y, along = x * dx + y * dy, side = y * dx - x * dy;
+      if (along <= 0 || along > p.range + u.r + e.r || (side < 0 ? -side : side) > half + e.r) continue;
+      if (p.damage) b.addDamage(e, b.harm(u, e, p.damage, p.dtype, b.dmgBuff(u), false, 1, 1), u, 'skill', p.damage);
+      b.addEffects(e, effects, dx, dy, u);
+      ids.push(e.id);
+    }
+    b.from = '';
+    b.ev({ k: 'line', kind: name, id: u.id, team: u.team, x: u.x, y: u.y, dx: dx, dy: dy, r: p.range + u.r, w: half, ids: ids });   // r 줄의 길이(쓴 병사의 가운데에서), w 반너비
+    return ids;
+  }
+
   // ───────── 되살아남 ─────────
   // 방금 쓰러진 유닛 u 의 자리에 장판(kind)을 두고 유닛 번호를 적어 둔다. p: { r, dur, hpPermille, trample }(빠진 것은 RULES.tribe.rise). 못 두면 null
   // 장판이 until 까지 남으면 u 가 그 자리에서 일어난다. burn, clear, 밟힘으로 지워지면 못 일어난다. 영웅과 길잡이, 이미 한 번 일어난 유닛, 다시 뭉치는 눈으로 돌아온 유닛은 못 둔다
@@ -416,6 +438,7 @@
     hooks: { player: onPlayer, unit: onUnit, spawn: onSpawn, tick: onTick, hit: onHit, speed: onSpeed, fall: onFall, hash: onHash, observe: onObserve, effects: onEffects, land: onLand, heal: onHeal },
     methods: {
       inFight: function (u) { return this.now - u.fought <= this.R.tribe.combatWindow; },
+      strikeLine: strikeLine,
       addZone: addZone, removeZone: removeZone, zoneInside: zoneInside, burnZonesAt: burnZonesAt, clearZonesAt: clearZonesAt,
       addEmber: addEmber, clearEmber: clearEmber, plantSeed: plantSeed
     }

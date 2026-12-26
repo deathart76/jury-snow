@@ -1514,5 +1514,5 @@ window.SnowModels = (() => {
   const STAT = (id) => { const [a, b] = UNITS[id].lod; return { near: a.triangles, far: b.triangles, nearLine: a.lineTriangles, farLine: b.lineTriangles }; };
   const warm = (ids) => { for (const id of new Set(ids)) if (UNITS[id]) UNITS[id].lod; };
   return { UNITS, ORDER, TEAMS, warm, FOE_FOOT, HEX, BONES, define, createCrowd, heroOf, stat: STAT,
-    kit: { key, span, squash, size, hash, burst, lob, EASE, beastRig, beastBody, gallop, beastRest, trail } }; // kit: 다른 모형 파일(models-sprout.js, models-fire.js)이 함께 쓰는 도구
+    kit: { key, span, squash, size, hash, burst, lob, EASE, beastRig, beastBody, gallop, beastRest, trail, plant, pin } }; // kit: 다른 모형 파일(models-sprout.js, models-fire.js)이 함께 쓰는 도구
 })();

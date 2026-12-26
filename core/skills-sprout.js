@@ -96,6 +96,28 @@
           (b.leaps || (b.leaps = [])).push({ id: u.id, p: p });
         }
       },
+      // 뿌리 줄기(손): 고른 쪽으로 한 줄의 적을 느리게 하고 멈칫시킨다
+      rootLine: {
+        warn: true,
+        fire(b, u, job, p) { b.strikeLine(u, job.x, job.y, p, 'rootLine', { slow: p.slow, slowDur: p.slowDur, stun: p.stun }); }
+      },
+      // 멀리 뛰기(손): 고른 자리로 뛴다(p.dist 칸까지). 내려앉는 효과는 폴짝과 같은 길(leap)을 탄다
+      leapTo: {
+        warn: true,
+        fire(b, u, job, p) {
+          const d = len(job.x - u.x, job.y - u.y);
+          if (d <= EPS) return 'refund';
+          b.face(u, job.x, job.y);
+          b.dash(u, job.x - u.x, job.y - u.y, Object.assign({}, p, { dist: d < p.dist ? d : p.dist }), 'jump', true);
+          u.forced.over = true; u.air = true;
+          (b.leaps || (b.leaps = [])).push({ id: u.id, p: p });
+        }
+      },
+      // 가지 휩쓸기(손): 고른 쪽 부채꼴의 적을 멀리 밀어낸다(눈 끼얹기와 같은 부채꼴 틀)
+      branchSweep: {
+        warn: true,
+        fire(b, u, job, p) { b.face(u, job.x, job.y); b.from = 'branchSweep'; b.splashFan(u, p, 'branchSweep', true); b.from = ''; }
+      },
       // 가지 내려치기: 둘레의 적을 밀치고 멈칫시킨다
       branchSlam: {
         warn: true,

@@ -33,10 +33,13 @@
       root: { after: 30, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 30 },
       skillSlots: 1, equipped: ['rootSpread'],
       runes: [],
-      packs: [{ name: '말뚝 박기', skills: ['rootSpread'], runes: [null] }],
+      packs: [{ name: '말뚝 박기', skills: ['rootSpread'], runes: [null] }, { name: '줄 끊기', skills: ['rootLine'], runes: [null] }],
       skills: [
         { id: 'rootSpread', name: '뿌리 뻗기', use: '둘레의 적을 느리게 한다. 둘러싸였을 때', cast: 'instant', who: 'all', windup: 12, cooldown: 450, auto: true, autoWhen: 'crowd',
-          p: { radius: 2.5, dtype: 'impact', damage: 5, slow: 40, slowDur: 75, autoRange: 2.3, autoCount: 2 } }
+          p: { radius: 2.5, dtype: 'impact', damage: 5, slow: 40, slowDur: 75, autoRange: 2.3, autoCount: 2 } },
+        // 손으로 겨눠 쓴다(저절로 없음). 한 줄의 적을 모두 느리게 하고 멈칫시킨다(core/tribes.js 의 한 줄 치기)
+        { id: 'rootLine', name: '뿌리 줄기', use: '고른 쪽으로 뿌리를 뻗어 한 줄의 적을 느리게 한다. 몰려오는 줄을 끊을 때', cast: 'dir', who: 'one', windup: 18, cooldown: 480,
+          p: { dtype: 'impact', damage: 6, range: 7, width: 1.1, slow: 50, slowDur: 90, stun: 8, backswing: 10 } }
       ]
     },
     // 사수: 작은 콩알을 쉬지 않고 쏜다
@@ -96,10 +99,13 @@
         acquire: 7, prefer: 'back', onHit: { knock: 0.3, stun: 4 } },
       skillSlots: 1, equipped: ['leap'],
       runes: [],
-      packs: [{ name: '뒷줄 덮치기', skills: ['leap'], runes: [null] }],
+      packs: [{ name: '뒷줄 덮치기', skills: ['leap'], runes: [null] }, { name: '골라 뛰기', skills: ['leapTo'], runes: [null] }],
       skills: [
         { id: 'leap', name: '폴짝', use: '눈벽과 병사를 뛰어넘어 내려앉으며 둘레를 밀친다. 뒷줄을 노릴 때', cast: 'instant', who: 'all', windup: 6, cooldown: 300, auto: true, autoWhen: 'near',
-          p: { dist: 5, autoMin: 2, autoMax: 5, speed: 10, dtype: 'impact', damage: 10, radius: 1.2, knock: 0.8, stun: 6 } }
+          p: { dist: 5, autoMin: 2, autoMax: 5, speed: 10, dtype: 'impact', damage: 10, radius: 1.2, knock: 0.8, stun: 6 } },
+        // 손으로 자리를 찍어 쓴다(저절로 없음). 폴짝보다 멀리 뛰고 더 넓게 밀친다
+        { id: 'leapTo', name: '멀리 뛰기', use: '고른 자리로 뛰어 내려앉으며 둘레를 밀친다. 뒷줄 한가운데를 노릴 때', cast: 'point', who: 'one', range: 7, clamp: true, windup: 6, cooldown: 420,
+          p: { dist: 7, speed: 11, dtype: 'impact', damage: 12, radius: 1.6, knock: 1.2, stun: 10 } }
       ]
     },
     // 고유: 걸어가 뿌리내리면 그 둘레가 작은 캠프가 된다(되살리기는 넣지 않았다)
@@ -111,11 +117,14 @@
       root: { after: 45, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 60, zone: { kind: 'grove', radius: 4 } },
       skillSlots: 1, equipped: ['branchSlam'],
       runes: [],
-      packs: [{ name: '작은 캠프', skills: ['branchSlam'], runes: [null] }],
+      packs: [{ name: '작은 캠프', skills: ['branchSlam'], runes: [null] }, { name: '밀어내기', skills: ['branchSweep'], runes: [null] }],
       skills: [
         // 둘레 내려치기(대장의 발 구르기와 같은 틀)
         { id: 'branchSlam', name: '가지 내려치기', use: '둘레의 적을 내려쳐 멈칫시킨다. 둘러싸였을 때', cast: 'instant', who: 'all', windup: 20, cooldown: 480, auto: true, autoWhen: 'crowd',
-          p: { radius: 3.0, dtype: 'impact', damage: 14, knock: 1.2, stun: 14, backswing: 12, autoRange: 2.8, autoCount: 3 } }
+          p: { radius: 3.0, dtype: 'impact', damage: 14, knock: 1.2, stun: 14, backswing: 12, autoRange: 2.8, autoCount: 3 } },
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽 부채꼴의 적을 멀리 밀어낸다. side 는 부채꼴 반각의 코사인(0.5 = 60도)
+        { id: 'branchSweep', name: '가지 휩쓸기', use: '고른 쪽의 적을 멀리 밀어낸다. 달라붙은 떼를 떼어 낼 때', cast: 'dir', who: 'one', windup: 16, cooldown: 420,
+          p: { range: 3.4, side: 0.5, dtype: 'impact', damage: 14, knock: 2.2, stun: 8, backswing: 12 } }
       ]
     }
   ];

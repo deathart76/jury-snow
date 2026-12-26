@@ -6,11 +6,11 @@
   'use strict';
   const V = G.V, W = G.W, crowd = W.crowd, PI = Math.PI, DEG = 180 / PI, SPS = 30, clamp = G.clamp;
   const FIRE = '#ffe27a', CORE = '#fffbe6', LEAF = '#5fb84a', YOUNG = '#8fd66a', ROOT = '#8a6344', PETAL = '#ffffff', HEART = '#ffd84d';
-  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], roots = new Map();
+  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map();
   const seen = (x, y) => G.noFog || b.seesPoint(me, x, y), loud = (x, y) => clamp(1.25 - Math.hypot(x - W.x, y - W.y) / Math.max(22, W.w / W.px * 0.7), 0, 1);
   const hash = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
   const R = G.Tribe = {
-    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; roots = new Map(); on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
+    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
   };
 
   // 불꽃 하나: 노란 겉불과 흰 속불. h 는 높이(칸)
@@ -43,6 +43,7 @@
     if (e.k === 'ember' && e.what === 'spread') { if (hops.length < 40) hops.push({ a: e.from, b: e.to, t: b.now / SPS }); return; }
     if (e.k === 'zone' && e.what === 'on' && (e.team === me || seen(e.x, e.y))) { if (e.kind === 'rain' || e.kind === 'meadow') { V.puff(e.x, e.y, 0.3, 10, e.r * 0.8, 0.22, YOUNG, 0.5); G.sound('breeze', loud(e.x, e.y) * 0.7); } else if (e.kind === 'bonfire' || e.kind === 'firebed') { V.puff(e.x, e.y, 0.3, 12, e.r * 0.8, 0.24, FIRE, 0.45); G.sound('smoke', loud(e.x, e.y) * 0.8); } return; }
     if (e.k === 'land') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen) return; lands.push({ x: e.x, y: e.y, r: e.r, t: b.now / SPS, own: u.team === me }); V.puff(e.x, e.y, 0.2, 18, e.r, 0.3, '#ffffff', 0.38); G.sound('thump', loud(e.x, e.y)); return; }
+    if (e.k === 'line') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen && !seen(e.x, e.y)) return; lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me })); V.puff(e.x + e.dx * e.r / 2, e.y + e.dy * e.r / 2, 0.2, 14, e.r / 2, 0.22, e.kind === 'fireLine' ? FIRE : '#ffffff', 0.4); G.sound(e.kind === 'fireLine' ? 'smoke' : 'thump', loud(e.x, e.y)); return; }
     if (e.k === 'rise') { const u = b.units[e.id]; if (u.team === me || seen(e.x, e.y)) { V.puff(e.x, e.y, 0.4, 14, 0.9, 0.24, YOUNG, 0.5); V.say(e.x, e.y - 1.2, '다시 돋아났어요!', '#ffffff', 18, 1.2); } }
   };
   R.step = () => {
@@ -66,5 +67,14 @@
     }
     hops = hops.filter((h) => t - h.t < 0.35); for (const h of hops) { const p = V.units.get(h.a), q = V.units.get(h.b), k = clamp((t - h.t) / 0.35, 0, 1); if (!p.seen || !q.seen) continue; for (let i = 0; i < 3; i++) { const v = clamp(k - i * 0.1, 0, 1); flame(p.rx + (q.rx - p.rx) * v, 0.6 + Math.sin(v * PI) * 0.9, p.ry + (q.ry - p.ry) * v, 0.4 - i * 0.1, t, i); } }
     lands = lands.filter((q) => t - q.t < 0.4); for (const q of lands) { const k = clamp((t - q.t) / 0.4, 0, 1); floor.lay(q.x, q.y, q.r * (0.5 + 0.5 * k), q.own ? '#58c7ff' : '#ff7a4f', 0.4 * (1 - k), 0.013); }
+    // 한 줄로 치는 스킬: 쓴 병사에게서 먼 쪽으로 차례로 솟았다가 가라앉는다. 바닥 띠의 너비가 맞는 너비다
+    lines = lines.filter((q) => t - q.t < 0.75); for (const q of lines) {
+      const n = Math.max(3, Math.round(q.r / 0.7)), age = t - q.t; for (let i = 0; i < n; i++) {
+        const d = (i + 0.5) / n * q.r, up = clamp((age - i / n * 0.22) / 0.1, 0, 1) * clamp((0.75 - age) / 0.3, 0, 1); if (up <= 0) continue; const x = q.x + q.dx * d, y = q.y + q.dy * d, side = (i % 2 ? 1 : -1) * q.w * 0.4;
+        floor.lay(x, y, q.w, q.own ? '#58c7ff' : '#ff7a4f', 0.3 * up, 0.013);
+        if (q.kind === 'fireLine') { flame(x - q.dy * side, 0.02, y + q.dx * side, 0.85 * up, t, i + q.id); flame(x + q.dy * side, 0.02, y - q.dx * side, 0.5 * up, t, i * 3 + q.id); }
+        else for (const v of [side, -side * 0.7]) crowd.fx(q.kind === 'quake' ? 'block' : 'ball', x - q.dy * v, 0.28 * up, y + q.dx * v, q.kind === 'quake' ? [0.3, 0.42 * up, 0.24] : [0.1, 0.55 * up, 0.1], ROOT, [q.dy * 26, i * 47, -q.dx * 26]);
+      }
+    }
   };
 })(window.SnowGame);

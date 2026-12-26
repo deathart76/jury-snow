@@ -46,6 +46,21 @@
         u.vx = u.vy = 0;
       }
     },
+    // 불 긋기(손): 고른 쪽으로 불 자국 장판을 한 줄 깐다. 직접 피해는 없고, 밟은 적에게 불씨가 붙는다
+    fireLine: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.face(u, job.x, job.y);
+        for (let i = 1; i <= p.count; i++) { const at = b.clampSpot(u.x + u.fx * p.gap * i, u.y + u.fy * p.gap * i, p.radius); b.addZone(p.zone, u.owner, at.x, at.y, { r: p.radius, dur: p.dur, by: u.id }); }
+        b.expose(u);
+        b.ev({ k: 'line', kind: 'fireLine', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: p.gap * p.count + p.radius, w: p.radius, ids: [] });   // w 는 반너비
+      }
+    },
+    // 방망이 내려치기(손): 고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다
+    quake: {
+      warn: true,
+      fire(b, u, job, p) { b.strikeLine(u, job.x, job.y, p, 'quake', { knock: p.knock, stun: p.stun, ember: p.ember }); }
+    },
     // 성냥갑 던지기: 튕기는 눈덩이와 같다. 맞은 적과 옆의 hops 명에게 불씨 p.ember 겹(튄 눈덩이도 같은 뒷일을 가진다)
     matchbox: {
       aim(b, u, p) { return b.aimTarget(u, p.range); },
