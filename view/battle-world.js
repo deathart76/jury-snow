@@ -161,7 +161,7 @@
     cam.aspect = W.w / W.h; place();
   }
   W.ease = (tier) => { if (W.tier > 1 && tier < 2) crowd.outline(true); W.tier = tier; resize(); }; // 그림 낮추기(battle-ease.js)
-  const basePx = () => { const small = Math.min(W.w, W.h) < 500; return small ? (W.tall ? 28.5 : 25) : clamp(Math.min(W.w / 40, W.h / 25), 36, 47); }; // PC 는 가로 40칸쯤. 낮은 화면에서도 1440x900 과 같은 크기(36)를 지킨다. 더 작으면 병종이 안 읽힌다
+  const basePx = () => { const small = Math.min(W.w, W.h) < 500; return small ? (W.tall ? 28.5 : 25) : 56; }; // PC 는 화면 크기와 상관없이 한 칸 56픽셀. 병사 키가 70픽셀을 조금 넘는다(사용자가 정한 아래 끝). 화면이 크면 전장이 더 보인다
   // 당기고 미는 끝. 가장 밀면 전장 가로와 세로의 0.6 이 보인다
   W.far = () => Math.min(0.75, Math.min(W.w / W.field.w, W.h / 0.82 / W.field.h) / 0.6 / basePx()); W.near = 2.2; W.setZoom = (z) => { W.zoom = clamp(z, W.far(), W.near); };
   // 시작과 결과 화면의 뒤 그림: 쫓던 자리를 부드럽게 따라간다(용수철). 작은 흔들림은 무시한다

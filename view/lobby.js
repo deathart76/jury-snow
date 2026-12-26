@@ -194,11 +194,13 @@
       // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다
       const nBots = Math.max(0, R.size - R.seats.length), botTeam = pair ? N.botSides(R) : [];
       const bots = Array.from({ length: nBots }, function (_, i) {
-        const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), s = el('select', { disabled: !host, onchange: function () { keepLevel(s.value); S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
-        s.value = R.bots[i]; s.setAttribute('aria-label', label + ' 솜씨');
+        const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), at = Math.max(0, LEVELS.findIndex(function (o) { return o[0] === R.bots[i]; })), name = el('small', { textContent: LEVELS[at][1] });
+        // 솜씨는 막대 하나로. 끄는 동안에는 이름만 바뀌고, 놓으면 방에 알린다
+        const s = el('input', { type: 'range', min: 0, max: LEVELS.length - 1, step: 1, disabled: !host, oninput: function () { name.textContent = LEVELS[s.value][1]; }, onchange: function () { const v = LEVELS[s.value][0]; keepLevel(v); S.set({ bot: [i, v] }); } });
+        s.value = at; s.setAttribute('aria-label', label + ' 솜씨'); s.setAttribute('aria-valuetext', LEVELS[at][1]);
         const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
         if (off) off.setAttribute('aria-label', label + ' 빼기');
-        return el('div', { className: 'seat bot' }, [off, art(kind, '', true), el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s])]);
+        return el('div', { className: 'seat bot' }, [off, art(kind, '', true), el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s, name])]);
       });
       if (!pair) {
         seats.push.apply(seats, bots);

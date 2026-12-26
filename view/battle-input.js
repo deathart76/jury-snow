@@ -298,7 +298,7 @@
     I.lookAt(mid('x'), mid('y') - 0.5); // 자리는 발이라, 머리까지 셈해 반 칸 위를 본다
   };
   // 화면 끝에 마우스를 대고 있으면 그쪽으로. 눈밭 위에 있을 때만(단추 위에서는 cursor.over 가 거짓이다). 스쳐 지나가는 것은 세지 않는다
-  let rimAt = 0; I.rim = null; const SPEED = { slow: 27, normal: 43, fast: 67 }; I.SPEED = SPEED;
+  let rimAt = 0; I.rim = null; const SPEED = { slow: 21, normal: 34, fast: 52 }; I.SPEED = SPEED;
   function edgePush() {
     const c = I.cursor, Z = 14, t = performance.now(), on = live() && !I.drag && !pan; if (gone && (t - gone.t > 1500 || !on)) gone = null; if (gone) { I.rim = gone; return gone; }
     const x = !on || !c.over ? 0 : c.x < Z ? -1 : c.x >= W.w - Z ? 1 : 0, y = !on || !c.over ? 0 : c.y < Z ? -1 : c.y >= W.h - Z ? 1 : 0; if (!x && !y) { rimAt = 0; I.rim = null; return null; } if (!rimAt) rimAt = t; if (t - rimAt < 90) return null; I.rim = { x, y }; return I.rim;

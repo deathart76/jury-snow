@@ -108,6 +108,7 @@ window.SnowGame = window.SnowGame || {};
   const KEY = 'jury-snow-battle';
   const conf = { fogColor: 0, fogDark: 0.52, sound: true, level: 'normal', map: 'any', learned: {}, tipSeen: {}, buff: 'tough', scroll: 'normal', mouseTip: 0, zoom: 1 };
   try { Object.assign(conf, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { console.warn('설정을 읽지 못해 기본값을 씁니다'); }
+  if (conf.sized !== 28) { conf.sized = 28; conf.zoom = 1; } // 기본 크기를 키운 판본부터는 예전에 저장한 배율이 맞지 않아 한 번만 되돌린다
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(conf)); } catch (e) { /* 저장 못 해도 계속한다 */ } };
 
   // 엔진과 모형이 모두 준비된 병종만

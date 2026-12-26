@@ -35,7 +35,7 @@
   // 한 부대가 같은 말을 겹쳐 하지 않게 한 번만 띄운다
   const said = new Map(); function tell(u, text, color, size, life = 0.9, x = u.x, y = u.y) { const k = `${u.owner}/${u.guide ? 'g' : u.slot}/${text}`; if (wall - (said.get(k) ?? -9) < Math.max(1.6, life + 0.5)) return; said.set(k, wall); say(x, y, text, color, size, life); }
   // 겹쳐 선 유닛은 그리는 자리만 살짝 벌린다. 엔진의 자리는 그대로이고, 누르기와 끌어 고르기는 그린 자리(rx, ry)를 본다
-  const LOOK = V.tune = { size: 0.76, loose: 0.8, gap: 1.65, hurt: 0.85, calm: 1 }; // 뭉쳐도 하나하나 보이게: 그리는 크기, 벌리는 한도(칸), 벌리는 사이, 이보다 많이 남은 병사의 막대는 숨긴다
+  const LOOK = V.tune = { size: 1.03, loose: 1, gap: 1.9, hurt: 0.85, calm: 1 }; // 뭉쳐도 하나하나 보이게: 그리는 크기, 벌리는 한도(칸), 벌리는 사이, 이보다 많이 남은 병사의 막대는 숨긴다
   // 스쳐 지나느라 몸이 겹친 둘은 겹친 만큼 덜 벌린다. 늘 같은 사이로 벌리면 둘이 엇갈리는 순간 미는 쪽이 뒤집혀 옆으로 튄다. 나란히 걷거나 함께 선 둘은 그대로 벌려 둘 다 보이게 한다
   const herd = [], near = [], nearBy = []; // 장마다 새로 만들지 않고 다시 쓰는 자리. near 는 둘씩, nearBy 는 그 둘이 떨어져야 할 사이
   function loosen(alpha, real) {
