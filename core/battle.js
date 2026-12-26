@@ -1075,7 +1075,7 @@
       this.defs = {}; this.autoAt = {};
       for (const d of unitTable(data)) this.defs[d.id] = d;
       this.now = 0;
-      this.over = false;
+      this.over = false; this.finale = -1;   // 마지막 결전이 시작된 스텝(-1: 아직)
       this.result = null;
       this.field = makeField(R, cfg.field, cfg.players.length);
       const fx = Math.max(this.field.flag[0], this.field.w - this.field.flag[0]), fy = Math.max(this.field.flag[1], this.field.h - this.field.flag[1]);
@@ -1803,6 +1803,7 @@
       if (this.opt.storm) this.blowStorm();
       if (this.opt.items) this.stepItems();
       this.settleHits();
+      if (this.finale < 0 && this.players.length > 2 && this.now % 15 === 0) this.checkFinale();
       this.zones();
       this.judge();
       this.now++;
@@ -4123,6 +4124,7 @@
     // 받는 피해 +, 받는 피해 -, 주는 피해 - 는 저마다 가장 센 것 하나만 듣는다(겹침 규칙 1). 비율 피해('weak')는 받는 피해 +로 커지지 않는다
     addDamage(v, dmg, src, how, base) {
       for (const h of HOOKS.hit) dmg = h(this, v, dmg, src, how);
+      if (this.finale >= 0) dmg = Math.floor(dmg * this.R.finale.permille / 1000);
       const raw = dmg;
       if (src.dread > 0) { dmg = Math.max(1, Math.floor(dmg * src.dreadP.givePermille / 1000)); if (src.team !== v.team) for (const o of src.dreads) this.credit(o.by, 'guard', (raw - dmg) / 10 / src.dreadN); }
       const weak = dmg;
@@ -4609,6 +4611,13 @@
         if (e < bd && this.seesPoint(u.team, w.x, w.y) && !(atk.kind === 'direct' && this.smoked(u, w))) { best = w; bd = e; }
       }
       return best;
+    }
+
+    checkFinale() {
+      const n = this.live.reduce(function (s, u) { return s + (u.alive && !u.guide ? 1 : 0); }, 0);
+      if (n > this.R.finale.count || this.units.some(function (u) { return u.inReserve || u.coming; })) return;
+      this.finale = this.now;
+      this.ev({ k: 'finale', left: n });
     }
 
     // ───────── 피해·치유 넣기(1절 9단계) ─────────

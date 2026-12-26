@@ -82,10 +82,12 @@
   const auto = (l, on) => l.forEach(([slot, skill]) => G.battle.command({ player: V.player, type: 'autoSkill', slots: [slot], skill, on }));
   const byHand = (b) => b.players[V.player].slots.flatMap((s, i) => { const u = b.units.find((o) => o.owner === V.player && o.slot === i); return u ? u.skills.filter((k) => k.auto && !b.autoOn(V.player, i, k.id)).map((k) => [i, k.id]) : []; });
 
+  const cued = new Map();   // 부관이 스킬을 시킨 병사 → 그때. 결과의 "내 손으로"에서 뺀다
   G.pilot = {
+    cast(id) { return G.battle.now - (cued.get(id) ?? -999) <= G.battle.R.skill.keep + 30; },
     on: false,
-    touch(ids) { if (this.on) for (const id of ids) hand.set(id, G.battle.now); },
-    reset() { this.on = false; mind = null; lent = []; hand.clear(); hide(); },
+    touch(ids) { for (const id of ids) cued.delete(id); if (this.on) for (const id of ids) hand.set(id, G.battle.now); },
+    reset() { this.on = false; mind = null; lent = []; hand.clear(); cued.clear(); hide(); },
     set(on) {
       if (on === this.on || (on && (!G.playing || G.watching || G.battle.over))) return;
       this.on = on; hand.clear(); mind = null; last = new Map(); was = {}; idle = way = ''; weight = 3; spoke = G.battle.now; G.sound('pick'); UI.dirty = true;
@@ -96,7 +98,7 @@
       if (!this.on) return; if (b.over || G.watching) { this.reset(); return; }
       if (!mind || of !== b) { of = b; mind = window.SnowRivals.commander('normal', V.player, G.match.seed, -1); }
       if (b.now % mind.every !== 0) return; const v = b.observe(V.player), sent = [];
-      for (const c of mind.mind.think(v)) { const q = Object.assign({}, c, { player: V.player }); if (c.units) { q.units = c.units.filter((id) => !mine(b, id)); if (!q.units.length) continue; } b.command(q); if (q.units) sent.push(q); }
+      for (const c of mind.mind.think(v)) { const q = Object.assign({}, c, { player: V.player }); if (c.units) { q.units = c.units.filter((id) => !mine(b, id)); if (!q.units.length) continue; } b.command(q); if (q.units) sent.push(q); if (q.type === 'skill') for (const id of q.units) cued.set(id, b.now); }
       brief(b, v, sent, mind.mind);
     }
   };

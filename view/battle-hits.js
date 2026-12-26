@@ -7,20 +7,25 @@
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
   const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60 }, NORMAL = 40;
   const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern']);
-  let b = null, me = 0, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
-  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; H.best = null; };
+  const SOOTHE = { springRain: 'on', bonfire: 'on', snowHeap: 'on' }; // 손으로 놓은 자리에서 나은 친구를 센다
+  let b = null, me = 0, tally = null, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
+  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; H.best = null; tally = H.tally = { n: 0, hit: 0, down: 0, mend: 0 }; };
   const mine = (e) => (e.how === 'atk' ? SHOTS.has(e.from) : e.how === 'boom' ? BOOMS.has(e.from) : e.how !== 'ember');
   H.event = (e) => {
     if (e.k === 'hand') {
-      const u = b.units[e.id]; if (u.owner !== me) return;
+      const u = b.units[e.id]; if (u.owner !== me || (G.pilot && G.pilot.cast(e.id))) return; // 부관이 시킨 것은 내 솜씨가 아니다
       let c = casts.find((q) => q.skill === e.skill && q.slot === u.slot && b.now - q.t < SPS); // 1초 안에 잇따라 나간 같은 기술은 한 번 누른 것이다
-      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '' }; casts.push(c); }
+      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '', well: new Set(), spot: null }; casts.push(c); tally.n++; }
       c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
     if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
+    if ((e.k === 'zone' || e.k === 'heap') && e.what === 'on') { // 손으로 쓴 바로 뒤에 내 쪽에 놓인 자리
+      const c = casts.find((q) => SOOTHE[q.skill] && !q.spot && b.now - q.t < 3 && (e.k === 'zone' ? e.player === me : by.get(e.by) === q)); if (c) { c.spot = { x: e.x, y: e.y, r: e.r }; c.till = b.now + Math.min(e.dur, 300); } return;
+    }
+    if (e.k === 'heal') { const v = b.units[e.id]; if (v.team === b.players[me].team) for (const c of casts) if (c.spot && b.now <= c.till && !c.well.has(e.id) && Math.hypot(v.x - c.spot.x, v.y - c.spot.y) <= c.spot.r + v.r) { c.well.add(e.id); tally.mend++; c.fresh = true; } return; }
     if (e.k !== 'hit' && e.k !== 'die') return;
     const v = b.units[e.id], c = by.get(e.by); if (!c || b.now > c.till || v.team === b.players[me].team || v.guide) return;
-    if (e.k === 'die') { if (!c.ids.has(e.id)) return; c.down.add(e.id); } else { if (!mine(e) || !(G.noFog || b.visible(b.players[me].team, v))) return; c.ids.add(e.id); }
+    if (e.k === 'die') { if (!c.ids.has(e.id) || c.down.has(e.id)) return; c.down.add(e.id); tally.down++; } else { if (!mine(e) || !(G.noFog || b.visible(b.players[me].team, v))) return; if (!c.ids.has(e.id)) { c.ids.add(e.id); tally.hit++; } }
     c.fresh = true;
   };
   // 이 판에서 손으로 쓴 기술의 몫. best: 가장 많이 맞힌 한 번(쓰러뜨린 수를 앞세운다). 결과 화면이 읽는다
@@ -28,7 +33,9 @@
   H.sum = () => casts.concat(H.best || []).reduce((m, c) => (c.ids.size > 1 && (!m || worth(c) > worth(m)) ? c : m), null);
   H.step = () => {
     for (const c of casts) if (c.fresh) {
-      c.fresh = false; const n = c.ids.size, down = c.down.size; if (n < 2 && !down && !c.hero) continue; // 한 명 맞힌 것은 맞는 모습으로 충분하다
+      c.fresh = false;
+      if (c.spot && c.well.size > 1) { if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text); G.V.say(c.spot.x, c.spot.y - 0.8, `${c.well.size}명 나아요!`, '#8dffb0', Math.min(36, 21 + c.well.size * 1.2), 1.5); c.text = G.V.texts[G.V.texts.length - 1]; continue; }
+      const n = c.ids.size, down = c.down.size; if (n < 2 && !down && !c.hero) continue; // 한 명 맞힌 것은 맞는 모습으로 충분하다
       const l = [...c.ids].map((id) => b.units[id]), x = l.reduce((s, u) => s + u.x, 0) / n, y = l.reduce((s, u) => s + u.y, 0) / n;
       const text = `${n}명 맞음!${down ? ` ${down}명 쓰러짐` : ''}${c.cut >= SPS ? ` · ${Math.round(c.cut / SPS)}초 빨리 다시` : ''}`, size = Math.min(40, 22 + n * 1.6 + down * 2);
       if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text);

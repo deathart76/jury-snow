@@ -52,7 +52,8 @@
     sprout: [
       [['stump', 12], ['pea', 28], ['waterer', 4]],
       [['sporer', 3], ['stump', 11], ['pea', 22], ['waterer', 7]],
-      [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]]
+      [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]],
+      [['frogRider', 14], ['pea', 24], ['waterer', 6]]
     ],
     fire: [
       [['emberKid', 14], ['matcher', 18], ['logger', 4], ['foxRider', 8], ['lanterner', 6]],

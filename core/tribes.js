@@ -37,8 +37,9 @@
     if (src.gk === 'flame') dmg = Math.floor(dmg * mult(T.flame.dmgLow, T.flame.dmgHigh, src.flame, T.flame.max) / 1000);
     else if (src.gk === 'grow') dmg = Math.floor(dmg * mult(T.grow.dmgLow, T.grow.dmgHigh, src.grow, T.grow.max) / 1000);
     if (v.gk === 'grow') dmg = Math.floor(dmg * mult(T.grow.takeLow, T.grow.takeHigh, v.grow, T.grow.max) / 1000);
-    const near = how === 'atk' && !!src.atk && (src.atk.kind === 'melee' || src.atk.kind === 'sweep');   // 붙어서 때린 평타인가
-    // 녹는 눈덩이: 불길이 센 불꽃 병사는 눈사람이 멀리서 던진 눈(눈 공격 평타)을 덜 아프게 맞는다. 불길이 닳으면 그대로 맞는다(snowball: { low, high } 는 불길 0 과 가득일 때의 ‰)
+    // 아래 두 규칙은 피해가 평타와 같은 길('atk': 몸으로 친 것과 던져서 맞힌 것. 그렇게 들어오는 스킬 포함)로 왔는지와 때린 병종의 평타 종류를 본다
+    const near = how === 'atk' && !!src.atk && (src.atk.kind === 'melee' || src.atk.kind === 'sweep');   // 붙어서 때리는 병종이 몸으로 쳤는가
+    // 녹는 눈덩이: 불길이 센 불꽃 병사는 눈사람의 눈을 던지는 병종(평타가 눈 공격)이 던져서 맞힌 것을 덜 아프게 맞는다. 불길이 닳으면 그대로 맞는다(snowball: { low, high } 는 불길 0 과 가득일 때의 ‰)
     const melt = T.flame.snowball;
     if (melt && v.gk === 'flame' && how === 'atk' && !near && src.tribe === 'snow' && !!src.atk && src.atk.dtype === 'snow') {
       const m = mult(melt.low, melt.high, v.flame, T.flame.max);
@@ -47,7 +48,7 @@
         if (b.now - v.meltT >= T.contactEvery) { v.meltT = b.now; b.ev({ k: 'melt', id: v.id, by: src.id }); }   // 화면용: 눈덩이가 녹았다(유닛마다 contactEvery 스텝에 한 번)
       }
     }
-    // 언 뿌리: 그 진영이 붙어서 때린 뿌리는 rootCold 스텝 동안 뿌리로 낫지 못한다(rootCold: { 진영: 스텝 })
+    // 언 뿌리: 그 진영의 붙어서 때리는 병종이 친 뿌리는 rootCold 스텝 동안 뿌리로 낫지 못한다(rootCold: { 진영: 스텝 })
     const cold = T.rootCold ? T.rootCold[src.tribe] : 0;
     if (cold > 0 && near && v.rooted) {
       if (v.rootCold <= 0) b.ev({ k: 'root', what: 'cold', id: v.id, by: src.id });   // 화면용: 뿌리가 얼었다(얼어 있는 동안 다시 맞아도 한 번만)
