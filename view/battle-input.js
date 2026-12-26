@@ -19,7 +19,15 @@
   }
   // 여러 병종을 골랐을 때 명령 칸에 스킬이 나오는 병종(앞에 선 병종). 새로 고르면 카드 차례로 첫 병종이고, Tab 으로 바꾼다
   let front = null; const kindOf = (u) => (u.guide ? 'guide' : u.slot), kinds = () => { const on = new Set(picked().map((id) => kindOf(unit(id)))); return I.cards.concat('guide').filter((k) => on.has(k)); };
-  I.kinds = kinds; I.front = () => { const l = kinds(); if (!l.includes(front)) front = l.length ? l[0] : null; return front; };
+  // 맨 처음 앞에 서는 병종: 영웅, 손으로 쓰는 스킬이 있는 병종, 카드 차례
+  const lead = (l) => { const own = (k) => k !== 'guide' && B().players[V.player].slots[k], hand = (k) => skillsOf(k).some((s) => !s.auto || !B().autoOn(V.player, k, s.id)); return l.find((k) => own(k) && G.D.byId[own(k).unit].hero) ?? l.find((k) => k !== 'guide' && hand(k)) ?? l[0]; };
+  I.kinds = kinds; I.front = () => { const l = kinds(); if (!l.includes(front)) front = l.length ? lead(l) : null; return front; };
+  // 예비대가 왔다. 모두 골라 두었으면(또는 다 쓰러졌으면) 온 병사도 함께 고르고, 한 병종을 모두 골라 두었으면 그 병종만 더한다. 전진하던 부대라면 전진도 이어받는다
+  I.join = (ids) => {
+    if (!live()) return; const fresh = new Set(ids), old = army().filter((u) => !fresh.has(u.id)), on = (l) => l.every((u) => G.sel.has(u.id)), whole = on(old), A = I.advance, all = A && old.every((u) => A.ids.includes(u.id));
+    for (const id of ids) { const same = old.filter((u) => u.slot === unit(id).slot); if (whole || (same.length && on(same))) G.sel.add(id); }
+    if (all && old.length) A.ids.push(...ids); G.UI.dirty = true;
+  };
   function nextFront(step) { const l = kinds(); if (l.length < 2) return; front = l[(l.indexOf(I.front()) + step + l.length) % l.length]; if (I.aim && I.aim.kind === 'skill') cancel(); G.sound('pick'); G.UI.dirty = true; learn('tab'); }
   // slot: 'all' | 'guide' | 칸 번호
   const slotIds = (slot) => (slot === 'guide' ? (guide() ? [guideId()] : []) : army().filter((u) => slot === 'all' || u.slot === slot).map((u) => u.id)); // army 에는 길잡이가 없다
@@ -156,8 +164,10 @@
   }
   const working = (u) => u.job || (u.act === 'windup' && u.actKind === 'skill') || u.fuse >= 0 || (u.stealth && u.stealth.on), fighting = (u) => u.target >= 0 && u.order.type !== 'move';
   I.go = () => { // 전진 단추. 고른 병사가 없으면 모두에게
-    if (!live()) return; if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
+    if (!live()) return; if (I.lost()) { I.visit(flock(I.advance.ids.filter(alive).map(unit))); return; } if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
   };
+  // 전진하던 부대가 화면 밖에 있나. 이때 전진 단추는 그 부대를 보여 준다
+  I.lost = () => { const A = I.advance; if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
   function march(first) {
     const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; G.UI.dirty = true; return; }
     const main = us.filter((u) => !u.def.stealth), c = middle((main.length ? main : us).map((u) => u.id)), raw = likely(c), goal = Object.assign(raw, safe(raw)), moved = !A.goal || gapTo(goal, A.goal) > 4, war = us.filter(fighting).length * 3 > us.length;

@@ -1863,6 +1863,9 @@
         }
         if (ghosts.size) for (const g of Array.from(ghosts.values())) if (g.until <= this.now) ghosts.delete(g.id);
       }
+      // 뛰어도 되나: 보이는 적이 가까이 없을 때만. 숨은 적이 있어도 뛰므로 걸음으로 들키는 것은 없다
+      const far = R.move.dash.clear;
+      for (const u of L) u.dash = !u.guide && !u.stealth && !L.some((e) => e.team !== u.team && Math.abs(e.x - u.x) < far && Math.abs(e.y - u.y) < far && len(e.x - u.x, e.y - u.y) < far && this.visible(u.team, e));
     }
 
     // 눈토끼 영웅이 숨은 스파이를 찾아냈다(화면의 "찾아냄" 동작용)
@@ -3078,6 +3081,7 @@
     ownSpeed(u) {
       let v = this.bareSpeed(u);
       if (u.drumT > 0 || u.tailT > 0) v = v * Math.max(u.drumT > 0 ? u.drumP.speedPermille || 1000 : 0, u.tailT > 0 ? u.tailP.speedPermille : 0) / 1000;   // 빨라지는 것끼리는 센 하나만
+      if (u.dash) v = v * this.R.move.dash.permille / 1000;
       if (u.skate > this.now) v = v * this.R.items.kinds.skates.speedPermille / 1000;
       if (u.dread > 0) v = v * u.dreadP.speedPermille / 1000;
       for (const r of u.runes) if (RUNES[r.id].speed) v = RUNES[r.id].speed(this, u, r.p, v);
@@ -4780,7 +4784,7 @@
         else if (s.open || this.seesPoint(team, s.x, s.y)) shells.push({ id: s.id, kind: s.kind, x: s.x, y: s.y, t: s.t, dur: s.dur, rIn: s.rIn, rOut: s.rOut, team: s.team });
       }
       return {
-        now: this.now, player: player, team: team, R: this.R, own: own, allies: allies, foes: foes, ghosts: Array.from(this.ghosts[team].values()), guide: g && g.alive ? g : null,
+        now: this.now, player: player, team: team, pair: this.players.some(function (o) { return o.id !== player && o.team === team; }), R: this.R, own: own, allies: allies, foes: foes, ghosts: Array.from(this.ghosts[team].values()), guide: g && g.alive ? g : null,
         pits: this.pits.filter(function (o) { return self.pitSeen(team, o); }).map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, r: o.r, team: o.team, open: o.open, until: o.until }; }),
         heaps: this.heaps.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
         fences: this.fences.filter(function (o) { return o.team === team || self.seesPoint(team, (o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2); }).map(function (o) { return { id: o.id, x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, team: o.team, until: o.until, armAt: o.armAt, left: o.left }; }),

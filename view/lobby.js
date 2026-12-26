@@ -33,6 +33,8 @@
   const NICK = '눈토끼'; // 이름을 안 적은 사람. 겹치면 방장이 뒤에 숫자를 붙인다
   const TIP = '친구와 같은 와이파이에서 해 보세요. VPN 은 끄고, 회사 인터넷이면 다른 인터넷으로 바꿔 보세요.';
   const read = function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  // 봇 솜씨는 마지막에 고른 것으로 시작한다. 처음 온 사람은 쉬움
+  const LEVEL = 'jury-snow-bot', keepLevel = function (v) { try { localStorage.setItem(LEVEL, v); } catch (e) { /* 저장 못 해도 계속한다 */ } }, lastLevel = function () { try { return localStorage.getItem(LEVEL) || 'easy'; } catch (e) { return 'easy'; } };
   const keep = function (v) { try { localStorage.setItem(KEY, v); } catch (e) { /* 저장 못 해도 계속한다 */ } };
 
   function mount(box, opt) {
@@ -144,7 +146,7 @@
         node = await (isLocal || L.solo ? N.transports.local() : N.transports.peer());
         if (!live()) { node.close(); return; }
         if (num('lag', 0) || num('jitter', 0)) N.transports.lag(node, num('lag', 0), num('jitter', 0));
-        S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
+        S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, level: lastLevel(), rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
           hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level) { return root.SnowRivals.army(level, n); } } });
         } catch (e) { if (!again || i > 9 || !live() || (e.kind !== 'taken' && e.kind !== 'missing')) throw e; node.close(); await new Promise(function (ok) { setTimeout(ok, 1200); }); if (!live()) return; } }
         if (!live()) { S.leave(); return; }
@@ -192,7 +194,7 @@
       // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다
       const nBots = Math.max(0, R.size - R.seats.length), botTeam = pair ? N.botSides(R) : [];
       const bots = Array.from({ length: nBots }, function (_, i) {
-        const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), s = el('select', { disabled: !host, onchange: function () { S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
+        const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), s = el('select', { disabled: !host, onchange: function () { keepLevel(s.value); S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
         s.value = R.bots[i]; s.setAttribute('aria-label', label + ' 솜씨');
         const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
         if (off) off.setAttribute('aria-label', label + ' 빼기');

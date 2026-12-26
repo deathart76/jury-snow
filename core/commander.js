@@ -63,6 +63,7 @@
       this.every = level === 'full' || level === 'kite' ? 3 : 6;
       this.busy = {}; this.fleeing = {};
       this.goal = null; this.started = false; this.contact = 0; this.pushT = -999; this.sweep = 0; this.sweepT = 0; this.huntFrom = -1;
+      this.prey = (opts && opts.prey) || 0;   // 셋 넷이 각자 싸울 때 맨 먼저 칠 사람: 내 번호에서 이만큼 뒤. 0 이면 한가운데로 간다
       this.home = false; this.homeT = 0; this.trips = 0; this.isSpread = false; this.out = [];
     }
 
@@ -126,7 +127,9 @@
 
     // 처음에는 모두 목적지로. 싸움이 끝나 멈춰 선 유닛은 다시 보낸다
     push(v, foes, army) {
-      const center = v.flag;
+      // 각자 싸우기에서는 저마다 다른 캠프로 간다. 모두 한가운데로 모이면 기다린 사람이 남은 것을 줍기만 해도 이긴다
+      const n = v.foeCamps.length, ffa = this.prey && !v.pair && n > 1, first = ffa ? (v.player + 1 + (this.prey - 1) % n) % (n + 1) : 0, from = first > v.player ? first - 1 : first;
+      const camps = ffa ? v.foeCamps.slice(from).concat(v.foeCamps.slice(0, from)) : [v.foeCamps[0]], center = ffa ? camps[0] : v.flag;
       if (!this.started) {
         this.started = true;
         this.goal = this.goalKind === 'duel' ? v.foeCamps[0] : center;
@@ -154,13 +157,13 @@
         else {
           const r = this.safeR(v) - 2;
           // 네 귀퉁이는 상대 캠프 쪽부터 한 바퀴. 맵의 왼쪽 위부터 돌면 선 자리에 따라 유리함이 갈린다
-          const ex = v.foeCamps[0].x - center.x, ey = v.foeCamps[0].y - center.y, W = v.field.w * 0.3, H = v.field.h * 0.3;
+          const ex = v.foeCamps[0].x - v.flag.x, ey = v.foeCamps[0].y - v.flag.y, W = v.field.w * 0.3, H = v.field.h * 0.3;
           const turn = [[-W, -H], [W, -H], [W, H], [-W, H]].map(function (q) { const far = q[0] * ex + q[1] * ey > 0, side = q[0] * ey - q[1] * ex; return { x: v.field.w / 2 + q[0], y: v.field.h / 2 + q[1], far: far, key: far ? side : -side }; })
             .sort(function (a, b) { return a.far === b.far ? a.key - b.key : a.far ? -1 : 1; });
-          const spots = [v.foeCamps[0], center].concat(turn, v.camp)
-            .filter(function (p) { return dist(p, center) <= r || p === center; });
+          const spots = camps.concat(v.flag, turn, v.camp)
+            .filter(function (p) { return dist(p, v.flag) <= r || p === v.flag; });
           // 새로 찾아 나설 때는 늘 상대 캠프부터 본다. 한 곳에 닿았거나, 길이 막혀 30초 넘게 못 닿으면 다음 자리로
-          if (this.goalKind !== 'duel' && this.huntFrom !== this.contact) { this.huntFrom = this.contact; this.sweep = 0; this.sweepT = v.now; all = true; }
+          if (this.goalKind !== 'duel' && this.huntFrom !== this.contact) { this.huntFrom = this.contact; this.sweep = ffa ? this.sweep + 1 : 0; this.sweepT = v.now; all = true; }
           else if (lazy.length * 2 >= army.length && (dist(m, this.goal) < 5 || (this.goalKind !== 'duel' && v.now - this.sweepT > 900))) { this.sweep++; this.sweepT = v.now; }
           to = this.goal = spots[this.sweep % spots.length];
           if (all) { this.pushT = v.now; this.say('amove', army.filter((u) => this.free(v, u) && !u.job && u.target < 0), { x: to.x, y: to.y }); return; }

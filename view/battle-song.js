@@ -130,7 +130,7 @@
     for (const [i] of S.sunk) { const u = G.Ruse.find(i), s = V.units.get(i); if (!u || !s) continue; const n = S.sag(u); if (n > 0.3 && u.alive && (u.decoy || shown(u))) floor.lay(s.rx, s.ry, u.r + 0.1 + 0.1 * n, '#2b2350', 0.12 + 0.16 * n, 0.0142); } // 누가 걸렸나는 발밑, 몇 겹인가는 크기와 짙기, 몸의 처짐, 꺾쇠의 수
     S.snows = S.snows.filter((q) => now - q.t < q.sec + 0.7);
     for (const q of S.snows) {
-      if (q.foe && !G.noFog && !W.fog.at(q.x, q.y)) continue; const a = now - q.t, on = Math.min(1, a * 3, (q.sec + 0.7 - a) * 2); plate(q.x, q.y, q.r, q.r, 0, 4, q.r * Math.min(1, 0.3 + a * 2.4), q.foe ? '#d8406a' : '#14b487', on, q.foe);
+      if (q.foe && !G.noFog && !W.fog.at(q.x, q.y)) continue; const a = now - q.t, on = Math.min(1, a * 3, (q.sec + 0.7 - a) * 2); plate(q.x, q.y, q.r, q.r, 0, 4, q.r * Math.min(1, 0.3 + a * 2.4), q.foe ? '#d8406a' : '#14b487', on * (q.foe ? 0.5 : 0.75), q.foe); // 체력을 채우는 자리라 위험하지 않다. 병사가 먼저 보이게 옅게 둔다
     }
     for (const { o } of V.pits.values()) { const only = o.p && o.p.only, foe = o.team !== me, r = o.r + (only ? 1.05 : 0.8); if ((foe || only) && W.onScreen(W.toScreen(o.x, o.y), -60)) pits.push([o.x, o.y, r, foe]); }
     for (const q of S.gales.values()) {

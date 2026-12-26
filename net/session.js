@@ -42,7 +42,7 @@
         try { await this.node.claim(c); code = c; } catch (e) { if (e.kind !== 'taken') throw e; }
       }
       if (!code) throw new Error('방을 만들지 못했어요. 다시 눌러 주세요.');
-      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: ['normal', 'normal', 'normal'], pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
+      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
       this.hooks.room(this.room);
     }
     seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, team: this.room ? N.emptier(this.room.seats) : 0 }; }

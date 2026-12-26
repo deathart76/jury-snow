@@ -11,7 +11,7 @@
 
   const LEVELS = [
     { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
-    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 곧장 걸어와요', mind: 'amove', every: 30, delay: [24, 36], spend: 0.92 },
+    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 곧장 걸어와요', mind: 'amove', every: 30, delay: [24, 36], spend: 0.8 },
     { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus'], spend: 1 },
     { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], spend: 1 }
   ];
@@ -64,7 +64,7 @@
   }
   function commander(id, player, seed) {
     const L = level(id);
-    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1 }) };
+    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1, prey: 1 + (seed >>> 0) % 3 }) };
   }
 
   const api = { LEVELS: LEVELS, ARMIES: ARMIES, army: army, commander: commander };
