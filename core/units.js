@@ -286,8 +286,8 @@
       flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 930, dmgHigh: 1120, speedLow: 970, speedHigh: 1070, contact: { snow: -1000, sprout: 1500 } },
       grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -300 } },
       // 공용 틀(core/tribes.js). 아직 쓰는 병종이 없다. 수치는 모두 시작값(미검증)
-      // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
-      ember: { per: 20, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
+      // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 5 면 한 번에 0.5, every 15 라 겹 하나가 초당 1). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
+      ember: { per: 5, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
       // 되살아남: 씨앗 장판이 dur 스텝 남으면 hpPermille 의 체력으로 일어난다. 적이 trample 스텝 넘게 이어서 안에 서 있으면 밟혀 못 일어난다
       rise: { dur: 150, hpPermille: 500, trample: 30 }
     },
@@ -561,10 +561,10 @@
       ]
     },
     {
-      id: 'blower', no: 10, name: '눈보라꾼', tier: 1, price: 70, hand: 1,
+      id: 'blower', no: 10, name: '눈보라꾼', tier: 1, price: 85, hand: 1,
       body: { size: 'M', radius: 0.50, weight: 5, hp: 120, armor: 0, speed: 2.7, accel: 9, sight: 7, line: 0, slides: false },
       attack: { kind: 'spray', dtype: 'snow', damage: 3, range: 3.5, cooldown: 15, windup: 6, backswing: 0,
-        width: 2.0, selfSlow: 50, acquire: 5, prefer: 'near', onHit: { slow: 30, slowDur: 20, chill: 45 } },
+        width: 2.0, selfSlow: 50, acquire: 5, prefer: 'near', onHit: { slow: 30, slowDur: 20, chill: 15 } }, // chill: 바람을 맞는 동안만 치유가 끊긴다(15스텝마다 뿜는다). 10 아래로 줄이면 눈붙이를 잡는 힘이 사라진다
       skillSlots: 2, equipped: ['blizzard', 'tailwind'],
       runes: [
         { id: 'walkBlizzard', name: '눈보라 걷기', use: '뿜으면서도 느려지지 않는다. 바람은 가늘어진다', good: '쫓아가며 뿌리기', bad: '넓게 선 적', set: { 'attack.selfSlow': 0, 'attack.width': 1.4 } }

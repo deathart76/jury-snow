@@ -8,7 +8,7 @@ window.SnowGame = window.SnowGame || {};
   // 한 줄 설명. 없으면 모형 쪽 설명을 쓴다
   // 상성: 앞의 병종이 뒤의 병종에게 강하다(뚜렷한 것부터). 같은 뼈대에 같은 값(600)어치를 더해 16판씩 붙여,
   // 두 병종의 평소 힘을 빼고도 0.12 넘게 앞서고 실제로도 이긴 짝만 적는다. 병종의 수치를 바꾸면 다시 잰다(v27)
-  const EDGE = 'blower>healer healer>catapult healer>wolfRider shovel>healer wolfRider>sniper thrower>healer cannon>shield sniper>drummer shield>healer healer>drummer captain>shovel shield>thrower wolfRider>fisher fisher>catapult sled>sniper sniper>trapper fisher>blower shovel>sniper captain>thrower thrower>sniper shield>shovel thrower>trapper thrower>drummer shield>dogRider sniper>scout shovel>fisher shield>sled sled>fisher bomber>thrower fisher>scout thrower>blower bomber>dogRider shovel>wolfRider cannon>thrower'.split(' ').map((q) => q.split('>'));
+  const EDGE = 'healer>catapult blower>healer healer>wolfRider shovel>healer wolfRider>sniper thrower>healer cannon>shield shield>healer sniper>blower sniper>drummer healer>drummer fisher>catapult captain>shovel sled>sniper shield>thrower wolfRider>fisher shovel>sniper thrower>sniper captain>thrower sniper>trapper thrower>drummer shield>shovel blower>scout thrower>trapper shield>dogRider shield>sled shovel>fisher bomber>thrower sled>fisher fisher>blower fisher>scout sniper>scout bomber>sniper bomber>dogRider shovel>wolfRider'.split(' ').map((q) => q.split('>'));
   const SAY = {
     thrower: '눈덩이를 던져요. 많이 모이면 세요', shovel: '빨리 달려가 삽으로 때려요', shield: '튼튼한 벽. 앞에 세워요',
     cannon: '멀리 쏴서 펑! 붙으면 못 쏴요', sniper: '큰 적을 멀리서 콕 맞혀요', healer: '다친 친구에게 눈을 붙여 고쳐요',

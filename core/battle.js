@@ -153,6 +153,7 @@
 // ■ 바깥 모듈(진영 등)이 끼는 문: SnowBattle.extend({ skills, runes, methods, tribes, hooks: { 이름: 함수 } }). 같은 id 는 예외. 걸이는 등록한 차례로 부르고, 없으면 아무 일도 없다
 //   player(b, 사람, 입력의 사람) / unit(b, 유닛, 사람, 병종 표 항목) / spawn(b, 유닛)(되살아남 같은 모듈이 부른다) / tick(b)(tickTimers 뒤) / hit(b, 맞는 유닛, 피해, 때린 쪽, how) → 피해(여럿이면 이어 준다)
 //   speed(b, 유닛, 속도) → 속도 / fall(b, 유닛, 쓰러뜨린 쪽)(쓰러짐이 확정된 뒤) / hash(b, add) / observe(b, 유닛, 적 복사본)
+//   effects(b, 맞는 유닛, 뒷일 낱말 h, 때린 쪽)(엔진이 제 낱말을 처리한 뒤. 모듈이 h.ember 같은 새 낱말을 받는다) / land(b, 포탄 s)(곡사 포탄이 폭발의 피해와 뒷일을 준 뒤. s.x, s.y, s.src, s.leave) / heal(b, 치유한 유닛, 치유받은 유닛, 양)(기본 치유가 들어간 뒤)
 //   tribes: 맡는 종족. 눈사람이 아닌 종족의 사람이 있는데 맡은 모듈이 없으면 create 가 예외. 바깥 모듈이 쓸 작은 함수는 SnowBattle.util(len, edge, damage10, mulberry32, SPS)
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
 (function (root) {
@@ -165,7 +166,7 @@
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
   const TRIBES = ['snow', 'fire', 'sprout', 'human'];
   // 걸이(hook): 진영 같은 바깥 모듈이 엔진 흐름에 끼는 자리. SnowBattle.extend 로 등록한다. 등록이 없으면 아무 일도 없다
-  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [] };
+  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [], effects: [], land: [], heal: [] };
   const MODULES = {};   // 진영 모듈이 맡겠다고 알린 종족
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
@@ -631,7 +632,7 @@
       fire(b, u, job, p) {
         b.shells.push({ id: b.nextShot++, kind: 'bigBall', x: job.x, y: job.y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rIn, rOut: p.rOut,
           owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
-          hit: { knock: p.knock, stun: p.stun }, lock: LOCK.bigBall, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1 });
+          hit: { knock: p.knock, stun: p.stun }, lock: LOCK.bigBall, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1, leave: p.leave });
         b.expose(u);
       }
     },
@@ -815,7 +816,7 @@
         for (let i = 0; i < p.shells; i++) {
           const k = (i - (p.shells - 1) / 2) * p.gap, x = job.x + u.fx * k, y = job.y + u.fy * k, t = p.flight + i * p.every;
           b.shells.push({ id: b.nextShot++, kind: 'triple', x: x, y: y, sx: u.x, sy: u.y, t: t, dur: t, rIn: p.rIn, rOut: p.rOut, owner: u.owner, team: u.team, src: u.id, type: u.type,
-            base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0, hit: { knock: p.knock, stun: p.stun }, lock: LOCK.triple, fn: 0, fd: 1, wallMult: 1 });
+            base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0, hit: { knock: p.knock, stun: p.stun }, lock: LOCK.triple, fn: 0, fd: 1, wallMult: 1, leave: p.leave });
           b.ev({ k: 'lob', id: u.id, x: x, y: y });
         }
         b.expose(u);
@@ -961,7 +962,7 @@
         for (let i = 0; i < SPRAY8.length; i++) {
           const d = DIRS[SPRAY8[i]], r = i < 2 ? p.inner : p.outer, x = job.x + d[0] * r, y = job.y + d[1] * r, n = t + i * p.every;
           b.shells.push({ id: b.nextShot++, kind: 'scatter', open: true, x: x, y: y, sx: u.x, sy: u.y, t: n, dur: n, rIn: p.rIn, rOut: p.rOut, owner: u.owner, team: u.team, src: u.id, type: u.type,
-            base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0, hit: { knock: p.knock, stun: p.stun }, lock: LOCK.scatter, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1 });
+            base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0, hit: { knock: p.knock, stun: p.stun }, lock: LOCK.scatter, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1, leave: p.leave });
           b.ev({ k: 'lob', id: u.id, x: x, y: y });
         }
         b.expose(u);
@@ -998,7 +999,7 @@
         const t = flightOf(p, p.minRange, sk.range, len(job.x - u.x, job.y - u.y));
         b.shells.push({ id: b.nextShot++, kind: 'bigBoulder', open: true, x: job.x, y: job.y, sx: u.x, sy: u.y, t: t, dur: t, rIn: p.rIn, rOut: p.rOut,
           owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
-          hit: { knock: p.knock, stun: p.stun }, lock: LOCK.bigBoulder, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1 });
+          hit: { knock: p.knock, stun: p.stun }, lock: LOCK.bigBoulder, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1, leave: p.leave });
         b.expose(u);
         b.ev({ k: 'lob', id: u.id, x: job.x, y: job.y });
       }
@@ -3975,7 +3976,9 @@
         t.slow = 0; t.slowT = 0;
         if (t.dreads.length) this.setDread(t, t.dreads.slice(0, -1), 'heal');
       }
-      this.addHeal(t, Math.floor(atk.amount * 10 * (1000 + this.dmgBuff(u)) / 1000), u);
+      const n = Math.floor(atk.amount * 10 * (1000 + this.dmgBuff(u)) / 1000);
+      this.addHeal(t, n, u);
+      this.callHooks('heal', u, t, n);
     }
 
     lob(u, t, atk) {
@@ -3984,7 +3987,7 @@
       const dx = x - u.x, dy = y - u.y, d = len(dx, dy), max = atk.range + u.r + t.r;
       if (d > max) { x = u.x + dx / d * max; y = u.y + dy / d * max; }
       this.shells.push({ id: this.nextShot++, kind: far ? 'boulder' : 'shell', open: far, x: x, y: y, sx: u.x, sy: u.y, t: flight, dur: flight, rIn: atk.rIn, rOut: atk.rOut, owner: u.owner, team: u.team, src: u.id,
-        type: u.type, base: atk.damage, dtype: atk.dtype, buff: this.dmgBuff(u), low: u.hill < 0, hit: atk.onHit, lock: far ? LOCK.boulder : LOCK.shell, fn: 0, fd: 1, wallMult: atk.wallMult || 1 });
+        type: u.type, base: atk.damage, dtype: atk.dtype, buff: this.dmgBuff(u), low: u.hill < 0, hit: atk.onHit, lock: far ? LOCK.boulder : LOCK.shell, fn: 0, fd: 1, wallMult: atk.wallMult || 1, leave: atk.leave });
       this.ev({ k: 'lob', id: u.id, x: x, y: y });
     }
 
@@ -4063,6 +4066,7 @@
       if (h.chill > v.pChill) v.pChill = h.chill;
       if (h.reveal > v.pReveal) v.pReveal = h.reveal;
       if (h.pile) v.pPile += h.pile;
+      this.callHooks('effects', v, h, by);
     }
 
     // 룬을 부르는 단 한 곳. 값을 돌려주는 자리는 더한다
@@ -4289,6 +4293,7 @@
         if (d <= s.rOut) this.damageWall(w, s.base * 10 * s.wallMult / (d <= s.rIn ? 1 : A.outerDen));
       }
       for (const w of this.decoys) if (w.team !== s.team && boxDist(w, s.x, s.y) <= s.rOut) this.damageWall(w, 1, s.src);
+      this.callHooks('land', s);
       return boom;
     }
 
