@@ -13,8 +13,8 @@
 
   // 상대의 미끼를 유닛처럼 읽는다. 지금 보이는 것만
   function fake(w) {
-    let u = fakes.get(w.id); if (u) { u.muteT = w.muteT; return u; } const c = b.players[w.owner].camp, a = w.as, f = Math.sign(W.field.w / 2 - c.x) || 1;
-    u = { id: w.id, decoy: true, type: w.look, def: G.D.byId[w.look], owner: w.owner, team: w.team, x: w.x, y: w.y, vx: 0, vy: 0, fx: f, fy: 0, r: a.r, hp: a.hp, maxHp: a.maxHp, w: a.w, price: a.price, alive: true, hero: false, guide: false, stun: 0, act: '', skills: [], order: { type: 'idle' }, queue: [], target: -1, muteT: w.muteT };
+    let u = fakes.get(w.id); if (u) { u.muteT = w.muteT; u.muteBar = w.muteBar; u.slowT = w.slowT; return u; } const c = b.players[w.owner].camp, a = w.as, f = Math.sign(W.field.w / 2 - c.x) || 1;
+    u = { id: w.id, decoy: true, type: w.look, def: G.D.byId[w.look], owner: w.owner, team: w.team, x: w.x, y: w.y, vx: 0, vy: 0, fx: f, fy: 0, r: a.r, hp: a.hp, maxHp: a.maxHp, w: a.w, price: a.price, alive: true, hero: false, guide: false, stun: 0, act: '', skills: [], order: { type: 'idle' }, queue: [], target: -1, muteT: w.muteT, muteBar: w.muteBar, slowT: w.slowT };
     fakes.set(w.id, u); V.units.set(w.id, { ox: 0, oy: 0, x: w.x, y: w.y, px: w.x, py: w.y, rx: w.x, ry: w.y, yaw: Math.atan2(0, f), seed: (w.id * 0.377) % 1, bar: a.hp, hide: 0, seen: true }); return u;
   }
   R.list = () => (b && b.decoys && b.decoys.length ? b.decoys.filter((w) => w.team !== me && seen(w.x, w.y)).map(fake) : []); // 엇박 북에 걸린 시간은 fake 가 그때그때 옮겨 온다
@@ -52,10 +52,19 @@
     } else if (e.why === 'time') { add('melt', 0.9, { x: e.x, y: e.y, hex: hexOf(o) }); V.puff(e.x, e.y, 0.4, 8, 0.6, 0.18); }
   };
   // 이 스텝이 끝난 뒤: 사라진 가짜를 잊는다
-  R.step = () => { for (const w of b.decoys || []) dolls.set(w.id, w); if (fakes.size || dolls.size) { const live = new Set((b.decoys || []).map((w) => w.id)); for (const m of [fakes, dolls]) for (const id of m.keys()) if (!live.has(id)) { m.delete(id); V.units.delete(id); } } };
+  R.step = () => { for (const w of b.decoys || []) { const q = w.team !== me && G.Song.sunk.get(w.id); if (q && w.dreadN < q.n) G.Song.lift(w.id, w.dreadN); } /* 기 꺾인 겹은 하나씩 끝난다. 미끼에는 'gloom less' 사건이 없다 */ for (const w of b.decoys || []) dolls.set(w.id, w); if (fakes.size || dolls.size) { const live = new Set((b.decoys || []).map((w) => w.id)); for (const m of [fakes, dolls]) for (const id of m.keys()) if (!live.has(id)) { m.delete(id); V.units.delete(id); } } };
 
   // 엇박 북에 걸린 병사의 몸짓: 엇나간 박자로 움찔거린다
   R.off = (u) => (u.muteT > 0 ? Math.sin(now * 31) * Math.max(0, Math.sin(now * 13 + u.id)) * Math.min(1, u.muteT / 8) : 0);
+
+  // 스킬이 막힌 동안 머리 위의 표시: 금이 간 번개. 뭉쳐 있으면 겹치지 않을 만큼만 그린다. 미끼도 똑같이
+  R.paint = (c) => {
+    const put = []; for (const u of b.live.concat(R.list())) {
+      if (!(u.muteT > 0) || !(u.decoy || u.team === me || G.noFog || b.visible(me, u))) continue; const s = V.units.get(u.id), p = W.toScreen(s.rx, s.ry, (u.hero ? 1.9 : 1.35) + 0.4), y = p.y - 11; if (!W.onScreen(p) || put.some((q) => Math.hypot(q.x - p.x, q.y - y) < 21)) continue; put.push({ x: p.x, y });
+      c.save(); c.translate(p.x, y); c.globalAlpha = Math.min(1, u.muteT / 8); c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.beginPath(); c.arc(0, 0, 9.3, 0, 7); c.fillStyle = '#34416a'; c.fill();
+      c.beginPath(); [[1.8, -6.6], [-4.4, 1.1], [-0.6, 1.1], [-1.8, 6.6], [4.4, -1.5], [0.6, -1.5]].forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.closePath(); c.fillStyle = '#c4d3f3'; c.fill(); c.lineCap = 'round'; for (const [w, hex] of [[5, '#34416a'], [2.4, '#ffffff']]) { c.beginPath(); c.moveTo(-6, -6); c.lineTo(6, 6); c.lineWidth = w; c.strokeStyle = hex; c.stroke(); } c.restore();
+    }
+  };
 
   R.cloud = (x, y, r, k, t, id = 0, plan = false) => { // 둥근 덩이 여럿이 한 겹으로 겹친 구름. 겹쳐도 짙어지지 않는다
     if (!plan) { crowd.fx('mist', x, 0.1, y, [r * 0.93 * k, 1.75 * k, r * 0.93 * k], WHITE); for (let i = 0; i < 11; i++) { const a = i * PI * 2 / 11 + id, w = 0.86 + 0.06 * Math.sin(t * 1.3 + i * 2), s = (0.75 + 0.35 * hash(i + id)) * k; crowd.fx('mist', x + Math.cos(a) * r * w * k, 0.35 + 0.3 * hash(i + 9), y + Math.sin(a) * r * w * k, [s, s * 0.85, s], WHITE); } }
@@ -65,7 +74,8 @@
     now = t;
     for (const o of b.smokes || []) { if (!clouds.has(o.id)) clouds.set(o.id, { x: o.x, y: o.y, r: o.r, t: now }); const c = clouds.get(o.id), left = (o.until - b.now) / SPS, k = clamp((now - c.t) * 5 + 0.25, 0, 1) * clamp(left * 1.2 + 0.15, 0, 1); floor.lay(o.x, o.y, o.r * k, WHITE, 0.4 * k, 0.0135); R.cloud(o.x, o.y, o.r, k, t, o.id % 7); }
     for (const w of b.decoys || []) if (w.team === me) { const left = (w.until - b.now) / SPS; floor.lay(w.x, w.y, 0.62, '#58c7ff', 0.3, 0.012); R.doll(w.x, w.y, hexOf(w), 0.78 + 0.22 * clamp(left / 5, 0, 1), Math.sin(t * 1.6 + w.id) * 2); } // 녹을수록 작아진다
-    for (const u of R.list()) { const s = V.units.get(u.id); crowd.add({ type: u.type, team: G.hue(b, V.player, u.owner), x: u.x, y: 0, z: u.y, yaw: s.yaw + 0.55 * R.off(u), time: t, seed: s.seed, pale: 1 - 0.6 * V.busy(u.x, u.y), scale: V.tune.size, clip: 'idle', t, sag: G.Song.sag(u) }); }
+    for (const u of R.list()) { const s = V.units.get(u.id); crowd.add({ type: u.type, team: G.hue(b, V.player, u.owner), x: u.x, y: 0, z: u.y, yaw: s.yaw + 0.55 * R.off(u), time: t, seed: s.seed, pale: 1 - 0.6 * V.busy(u.x, u.y), scale: V.tune.size, clip: 'idle', t, sag: G.Song.sag(u) });
+      if (u.slowT > 0) { floor.lay(s.rx, s.ry, u.r + 0.3, '#a5e0ff', 0.55, 0.0125); for (let q = 0; q < 3; q++) { const a = s.seed * 6 + q * 2.1; crowd.fx('shard', s.rx + Math.cos(a) * (u.r + 0.3), 0.1, s.ry + Math.sin(a) * (u.r + 0.3), 0.34, '#c9f0ff', [0, a * 57, 60]); } } } // 느려진 발밑의 얼음: battle-draw.js 의 진짜 병사와 같은 모양
     for (const u of b.live.concat(R.list())) if (u.muteT > 0 && (u.decoy || u.team === me || G.noFog || b.visible(me, u))) { const s = V.units.get(u.id); floor.lay(s.rx, s.ry, u.r + 0.22, '#1d2a4d', 0.4 * Math.min(1, u.muteT / 8), 0.0142); }
     bits = bits.filter((q) => now - q.t < q.life);
     for (const q of bits) {

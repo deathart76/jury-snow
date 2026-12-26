@@ -147,7 +147,7 @@
 //   눈 뭉쳐 붙이기 patchUp: { k: 'patch', what: 'on'(id, x, y, dur) | 'tick'(id, n) | 'end'(id, n, cut) }(n 은 10배 정수). u.patchT, pose clip 'patch'. 피해를 받거나 이동 명령이면 끊긴다
 //   눈가루 연막: { k: 'smoke', what: 'on'(smoke, id, team, x, y, r, dur) | 'end'(smoke, why: 'time' | 'wind' 맞바람) }. b.smokes(관측에도 smokes, 양쪽에 보인다) [{ id, x, y, r, team, until }]
 //   미끼 눈사람: { k: 'decoy', what: 'on'(decoy, id, team, x, y, look 흉내 낸 병종, dur) | 'hit'(decoy, x, y, by) | 'end'(decoy, x, y, why: 'time' | 'hit') }. b.decoys(관측에도 decoys) [{ id, x, y, team, look, until }].
-//     상대 화면에는 진짜 look 병사로 그린다. 기 꺾는 북에 닿으면 dread·dreadN 이, 엇박 북에 닿으면 muteT 가 유닛처럼 바뀐다(겉모습만). 미끼를 치는 shot 사건의 to 와 b.shots 의 target 은 미끼 번호다. 공격 명령의 target 에 미끼 번호를 그대로 넣어도 된다
+//     상대 화면에는 진짜 look 병사로 그린다. 기 꺾는 북에 닿으면 dread·dreadN 이, 엇박 북에 닿으면 muteT·muteBar 가, 꼬리 눈보라에 닿으면 slowT 가 유닛처럼 바뀐다. 겹이 줄어도 gloom less 사건은 없다(겉모습만). 미끼를 치는 shot 사건의 to 와 b.shots 의 target 은 미끼 번호다. 공격 명령의 target 에 미끼 번호를 그대로 넣어도 된다
 //   엇박 북: { k: 'offbeat', what: 'ready'(t) | 'on'(ids 걸린 적, cut 준비 중이던 스킬이나 가락이 끊긴 적, dur) | 'cut', id, team, x, y, r }. 걸린 유닛은 u.muteT(남은 스텝)
 //   낚싯줄 울타리 lineFence: { k: 'fence', what: 'on'(fence, id, team, x0, y0, x1, y1, dur) | 'trip'(fence, id, x, y) | 'end'(fence, why: 'time' | 'full' | 'owner' | 'cut' 눈 파헤치기에 끊김) }. b.fences(관측에도 fences) [{ id, x0, y0, x1, y1, team, armAt, until, left }]
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
@@ -660,7 +660,7 @@
       fire(b, u, job, p) {
         const list = [];
         for (const v of b.live) if (b.canGloom(u, v, p)) { (v.pDread = v.pDread || []).push({ p: p, by: u.id }); list.push({ id: v.id, n: Math.min(p.max, v.dreads.length + v.pDread.length) }); }
-        for (const w of b.nearMarks(u, p.radius, true)) { w.dreadN = Math.min(p.max, w.dreadN + 1); w.dread = p.dur; }
+        for (const w of b.nearMarks(u, p.radius, true)) { w.dreads = w.dreads.slice(w.dreads.length >= p.max ? 1 : 0).concat(b.now + p.dur); b.fadeDread(w); }
         b.count(u.owner, u.type, 'glooms', 1);
         b.gloomEv(u, 'on', { list: list, dur: p.dur });
       }
@@ -713,8 +713,8 @@
     // 엇박 북: 같은 스텝에 나가는 스킬끼리 차례를 타지 않게 공격이 모두 끝난 뒤에 건다
     offbeat: {
       warn: true,
-      fit(b, u, p) { return b.muteFor(u, p).length + b.nearMarks(u, p.radius, true).length > 0; },
-      best(b, u, p) { return (u.beat > 0 ? -1000 : 0) + b.muteFor(u, p).length + b.nearMarks(u, p.radius, true).length; },
+      fit(b, u, p) { return b.muteFor(u, p).length + b.muteMarks(u, p).length > 0; },
+      best(b, u, p) { return (u.beat > 0 ? -1000 : 0) + b.muteFor(u, p).length + b.muteMarks(u, p).length; },
       fire(b, u, job, p) { b.mutes.push({ u: u, p: p }); }
     },
     digOut: { warn: true, fire(b, u, job, p) { b.clearOut(u, p); } },
@@ -1808,6 +1808,7 @@
           if (u.trailT % p.every === 0 && v > this.R.move.stopSpeed) {
             const x = u.x - u.vx / v * p.back, y = u.y - u.vy / v * p.back;
             for (const e of this.live) if (e.team !== u.team && !e.air && len(e.x - x, e.y - y) - e.r <= p.radius) this.addEffects(e, { slow: p.slow, slowDur: p.slowDur, pile: p.pile }, 0, 0, u);
+            for (const w of this.decoys) if (w.team !== u.team && len(w.x - x, w.y - y) - w.r <= p.radius) w.slowEnd = now + p.slowDur;   // 겉모습만
           }
           u.trailT--;
         }
@@ -1824,7 +1825,7 @@
         if (u.stealth) this.tickStealth(u);
       }
       if (this.walls.length) for (const w of this.walls.slice()) if (now >= w.until) this.dropWall(w);
-      if (this.decoys.length) for (const w of this.decoys.slice()) { if (w.muteT > 0) w.muteT--; if (w.dread > 0 && --w.dread === 0) w.dreadN = 0; if (now >= w.until) this.dropDecoy(w, 'time'); }
+      if (this.decoys.length) for (const w of this.decoys.slice()) { if (w.muteT > 0) w.muteT--; if (w.dreads.length) this.fadeDread(w); w.slowT = Math.max(0, w.slowEnd - now); if (now >= w.until) this.dropDecoy(w, 'time'); }
       if (this.flares.length) this.flares = this.flares.filter(function (f) { return f.until > now; });
       if (this.prints.length) this.prints = this.prints.filter(function (p) { return p.until > now; });
     }
@@ -2471,7 +2472,7 @@
       const d = len(job.x - u.x, job.y - u.y), fx = d > EPS ? (job.x - u.x) / d : u.fx, fy = d > EPS ? (job.y - u.y) / d : u.fy;
       for (let i = 0; i < p.count; i++) {
         const side = (i - (p.count - 1) / 2) * p.gap, back = i % 2 ? -0.35 : 0.35, at = this.freeSpot(job.x - fy * side + fx * back, job.y + fx * side + fy * back, o.r);
-        const w = { id: DECOY_ID + this.nextWall++, look: o.type, as: as, set: set, alive: true, r: o.r, vx: 0, vy: 0, body: o.body, atk: o.def.attack, price: o.price, w: o.w, hp: o.maxHp, maxHp: o.maxHp, stillT: this.now, stun: 0, immune: 0, hill: 0, air: false, guide: false, hero: false, shown: [], dreadN: 0, dread: 0, muteT: 0, x: at.x, y: at.y, ux: 1, uy: 0, hl: o.r * 0.8, ht: o.r * 0.8, owner: u.owner, team: u.team, src: u.id, by: -1, until: this.now + p.dur };
+        const w = { id: DECOY_ID + this.nextWall++, look: o.type, as: as, set: set, alive: true, r: o.r, vx: 0, vy: 0, body: o.body, atk: o.def.attack, price: o.price, w: o.w, hp: o.maxHp, maxHp: o.maxHp, stillT: this.now, stun: 0, immune: 0, hill: 0, air: false, guide: false, hero: false, shown: [], dreads: [], dreadN: 0, dread: 0, slowT: 0, slowEnd: 0, muteT: 0, muteBar: 0, x: at.x, y: at.y, ux: 1, uy: 0, hl: o.r * 0.8, ht: o.r * 0.8, owner: u.owner, team: u.team, src: u.id, by: -1, until: this.now + p.dur };
         this.decoys.push(w);
         this.ev({ k: 'decoy', what: 'on', decoy: w.id, id: u.id, team: u.team, x: w.x, y: w.y, look: w.look, dur: p.dur });
       }
@@ -2503,9 +2504,13 @@
     }
     dropDecoy(w, why) { const i = this.decoys.indexOf(w); if (i < 0) return; this.decoys.splice(i, 1); w.alive = false; this.ev({ k: 'decoy', what: 'end', decoy: w.id, x: w.x, y: w.y, why: why }); }
     muteFor(u, p) { const b = this; return this.live.filter(function (e) { return e.team !== u.team && !e.guide && e.skills.length > 0 && e.muteBar <= b.now && len(e.x - u.x, e.y - u.y) - e.r <= p.radius && b.visible(u.team, e); }); }
+    // 미끼의 기 꺾인 겹. dreads 는 겹마다 끝나는 스텝이고, 진짜처럼 하나씩 따로 끝난다
+    fadeDread(w) { const now = this.now; w.dreads = w.dreads.filter(function (t) { return t > now; }); w.dreadN = w.dreads.length; w.dread = w.dreadN ? w.dreads[w.dreadN - 1] - now : 0; }
+    // 엇박 북에 걸릴 미끼. 진짜처럼 풀린 뒤 한동안은 다시 안 걸린다
+    muteMarks(u, p) { const now = this.now; return this.nearMarks(u, p.radius, true).filter(function (w) { return w.muteBar <= now; }); }
     mute(u, p) {
       const list = this.muteFor(u, p), cut = [];
-      for (const w of this.nearMarks(u, p.radius, true)) w.muteT = p.dur;
+      for (const w of this.muteMarks(u, p)) { w.muteT = p.dur; w.muteBar = this.now + p.dur + p.ward; }
       for (const e of list) {
         const busy = e.act === 'windup' && e.actKind === 'skill', song = e.beat > 0;
         if (busy) this.dropWindup(e, 'half');
@@ -3659,6 +3664,7 @@
           this.addDamage(e, this.harm(this.units[o.src], e, o.base, o.dtype, o.buff, o.low && e.hill >= 0, 1, 1), this.units[o.src], 'roll', o.base);
           this.addEffects(e, o.hit, o.dx, o.dy);
         }
+        for (const w of this.decoys) if (w.team !== o.team && len(w.x - nx, w.y - ny) <= w.r + o.r) this.damageWall(w, 1, o.src);   // 미끼는 드러나고 공은 진짜를 칠 때처럼 그대로 굴러간다
         if (stop) this.ev({ k: 'rollEnd', id: o.id, x: nx, y: ny, r: o.r }); else keep.push(o);
       }
       this.rollers = keep;
@@ -3752,7 +3758,8 @@
       if (u.forced || u.stun > 0) { this.undig(u, 'moved'); return; }
       u.dug++;
       if (u.pop > 0) { if (--u.pop === 0) { this.undig(u, 'pop'); this.expose(u); this.light(u); } return; }
-      for (const e of this.bodies) if (e.team !== u.team && !(e.stealth && e.stealth.on) && edge(u, e) <= u.dugP.trigger) { u.pop = u.dugP.popSteps; this.ev({ k: 'dig', what: 'pop', id: u.id, x: u.x, y: u.y, t: u.pop }); return; }
+      const near = function (e) { return e.team !== u.team && !(e.stealth && e.stealth.on) && edge(u, e) <= u.dugP.trigger; };
+      if (this.bodies.some(near) || this.decoys.some(near)) { u.pop = u.dugP.popSteps; this.ev({ k: 'dig', what: 'pop', id: u.id, x: u.x, y: u.y, t: u.pop }); return; }
     }
     // 건져 오기의 줄이 닿으면 아군을 던진 쪽으로 옮긴다. 적의 밀기가 아니라 멈칫과 면역은 상관없다
     pullRopes() {

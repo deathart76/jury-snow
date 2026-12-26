@@ -246,9 +246,9 @@
   };
   // ───────── 화면 밖이거나 단추에 가린 선물: 가장자리의 화살표. 누르면 그 자리를 본다(화면을 저절로 옮기지는 않는다) ─────────
   const remain = (it) => (b.now < it.landAt ? 1 : clamp((it.goneAt - b.now) / RI.life, 0, 1)); // 녹기까지 남은 몫
-  const spot = $('giftAt'), peg = $('giftPeg'); spot.tip = () => (aim ? about(b.now < aim.landAt ? null : aim.kind) : ''); peg.tip = () => about(peg.kind);
+  const spot = $('giftAt'), peg = $('giftPeg'); spot.tip = () => (aim ? about(b.now < aim.landAt ? null : aim.kind).replace('병사를 보내면 집어요', '오른쪽 클릭은 병사 보내기, 왼쪽 클릭은 보기') : ''); peg.tip = () => about(peg.kind);
   let boxes = [], boxAt = -1, spotKey = '', aim = null;
-  spot.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (!e.button && aim) G.Input.lookAt(aim.x, aim.y); }; spot.oncontextmenu = (e) => e.preventDefault();
+  spot.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (!aim) return; if (G.Input.fetch(e, aim)) { const s = spot.lastElementChild; s.classList.add('hop'); setTimeout(() => s.classList.remove('hop'), 1100); return; } if (!e.button) G.Input.lookAt(aim.x, aim.y); }; spot.oncontextmenu = (e) => e.preventDefault();
   const solid = () => { if (wall - boxAt < 0.2 && wall >= boxAt) return boxes; boxAt = wall; boxes = [...document.querySelectorAll('#clock,#flagsUp,#wave,#boons,#toast.on,#tools,#map,#squads>*,#cmds,#hint,#aimBar,#kills')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); return boxes; };
   function aside() {
     const it = !b.over && G.playing && b.items ? b.items[0] : null, hide = () => { if (!spot.hidden) spot.hidden = true; aim = null; }; if (!it) return hide();
@@ -293,7 +293,7 @@
   // 마우스가 그림 위에 있나(그림은 바닥보다 위로 서 있다)
   X.hover = (c) => {
     over = -1; let hit = null; if (c && b.items) for (const it of b.items) { const q = W.toScreen(it.x, it.y, 0.6); if (Math.hypot(q.x - c.x, q.y - c.y) < 1.7 * W.px) hit = it; }
-    const key = hit ? `${hit.id}/${hit.kind}` : ''; if (key !== hinted) { hinted = key; if (hit) { const q = W.toScreen(hit.x, hit.y, 3.3); peg.kind = hit.kind; peg.style.transform = `translate(${Math.round(q.x)}px,${Math.round(q.y)}px)`; } G.Tip.point(hit && peg); } // 올려 두면 이름과 하는 일
+    const key = hit ? `${hit.id}/${hit.kind}` : ''; if (key !== hinted) { hinted = key; if (hit) { const q = W.toScreen(hit.x, hit.y, 3.3); peg.kind = hit.kind; peg.style.height = `${Math.max(0, Math.round(W.toScreen(hit.x, hit.y, 0).y + W.px * 0.9 - q.y))}px`; /* 위에 자리가 없으면 물건 아래에 뜨게 */ peg.style.transform = `translate(${Math.round(q.x)}px,${Math.round(q.y)}px)`; } G.Tip.point(hit && peg); } // 올려 두면 이름과 하는 일
     if (!hit || !G.sel.size) return false; over = hit.id; return true;
   };
   X.warm = (u) => { const m = mood.get(u.id); return (m && m.cocoa) || 0; }; X.frost = (u) => { const m = mood.get(u.id); return (m && m.blizzard) || 0; };

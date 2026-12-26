@@ -78,7 +78,7 @@
   // 겹이 줄었다. healed: 눈붙이가 털어 줬다
   // 화면 가운데의 글은 하나뿐이다. 3초 안에는 겹이 늘었을 때만 앞의 글을 갈아 끼운다
   let told = null; const tell = (x, y, n, text, hex) => { if (told && Math.abs(now - told.t) < 3 && n <= told.n) return; if (told) V.texts = V.texts.filter((q) => q !== told.q); V.say(x, y, text, hex, 24, 1.6); told = { t: now, n, q: V.texts[V.texts.length - 1] }; G.sound('sigh'); };
-  S.lift = (id, n, healed) => { const q = S.sunk.get(id), u = b.units[id]; if (!q) return; q.was = S.sag(u); q.n = n; q.at = now; if (!n) q.till = now + 0.3; if (healed && u.alive && shown(u)) V.puff(u.x, u.y, 1.1, 5, 0.5, 0.13, '#b9ffe4', 0.5); };
+  S.lift = (id, n, healed) => { const q = S.sunk.get(id), u = b.units[id]; if (!q) return; q.was = S.sag({ id }); /* 미끼는 b.units 에 없다 */ q.n = n; q.at = now; if (!n) q.till = now + 0.3; if (healed && u.alive && shown(u)) V.puff(u.x, u.y, 1.1, 5, 0.5, 0.13, '#b9ffe4', 0.5); };
   // 기가 꺾인 겹(0~3)과 방금 눌린 정도. 물결이 닿는 순간부터 처진다
   S.sag = (u) => { const q = S.sunk.get(u.id); if (!q) return 0; if (now >= q.till) { S.sunk.delete(u.id); return 0; } const k = clamp((now - q.at) / 0.25, 0, 1); return lerp(q.was, q.n, k) * Math.min(1, (q.till - now) * 3); };
   const NONE = { zeal: 0, beat: 0 }, out = { zeal: 0, beat: 0 };
@@ -97,6 +97,7 @@
 
   // ───────── 엔진의 사건 ─────────
   S.event = (e) => {
+    if (e.what === 'on') { if (e.k === 'beat') G.Input.struck(e, e.song, e.ids.length); else if (e.k === 'gloom') G.Input.struck(e, 'dreadDrum', e.list.length); else if (e.k === 'offbeat') G.Input.struck(e, 'offbeat', e.ids.length); }
     if (e.k === 'beat') { if (e.what === 'ready') S.raise(e.id, e.t / 30, false, e.song === 'holdDrum'); else if (e.what === 'on') S.play(e.id, e.ids, e.r, e.dur / 30, e.song === 'holdDrum'); else if (e.what === 'cut') S.cut(e.id, (e.left || 0) / 30); return; }
     if (e.k === 'wind') { if (e.what === 'ready') S.gale(e.id, e.len, e.width, e.t / 30, 1); else if (e.what === 'end') S.gales.delete(e.id); else { const q = S.gales.get(e.id); S.gales.set(e.id, { id: e.id, len: e.len, wide: e.width, t: q ? q.t : now, wait: q ? Math.min(q.wait, now - q.t) : 0, sec: e.dur / 30 }); } return; }
     if (e.k === 'spray') { const q = S.gales.get(e.id); if (q) q.len = e.len; return; } // 눈벽에 막히면 띠도 짧아진다

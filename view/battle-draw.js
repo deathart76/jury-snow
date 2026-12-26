@@ -101,7 +101,7 @@
   // 일이 벌어진 자리(스페이스로 가 본다). 가까운 곳에서 이어지는 일은 하나로 친다. calm: 캠프에 온 일처럼 급하지 않은 것이라 싸우는 곳 다음에 보인다
   V.spots = []; V.note = (x, y, calm = false) => { const q = V.spots.find((o) => Math.hypot(o.x - x, o.y - y) < 8 && wall - o.t < 10); if (q) { q.t = wall; q.calm = q.calm && calm; return; } V.spots.push({ x, y, t: wall, calm }); if (V.spots.length > 6) V.spots.shift(); };
   const song = (id) => { const q = id === 'chargeDrum' || id === 'holdDrum' ? G.Input.deaf(id) : null; return q && (q.on ? `이미 가락을 듣고 있어요 (${q.sec}초 뒤)` : `방금 가락을 들었어요 (${q.sec}초 뒤)`); };
-  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => NONE[id] || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요' };
+  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => (id === 'offbeat' && G.Input.spent() ? '곁의 적은 벌써 막혔어요' : NONE[id]) || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요' };
   // 스파이의 은신이 풀렸을 때 할 말. 맞았거나 던졌거나 코앞(5칸)에 적이 보이면 들킨 것이고, 묻고 빠져나왔으면 돌아온 것이다. 둘 다 아니면 말하지 않는다
   const back = (u, s) => (b.now - u.lastHurt < 3 || u.act || b.live.some((o) => o.team !== u.team && !o.guide && shown(o) && Math.hypot(o.x - u.x, o.y - u.y) < 5) ? '모습이 드러났다' : s.did ? '돌아왔다' : '');
   // 내가 심은 시한폭탄이 터졌다. 작은 지도의 반짝임은 늘, 한 줄은 화면 밖일 때만. 잇따라 터지면 하나로 합친다. 맞은 수(foes, pals)는 엔진이 줄 때만 쓴다
@@ -390,7 +390,7 @@
     }
   }
   function paint(bars, targets, holds, dreads) {
-    o2.setTransform(ratio, 0, 0, ratio, 0, 0); o2.clearRect(0, 0, W.w, W.h); G.Moves.paint(o2); whence();
+    o2.setTransform(ratio, 0, 0, ratio, 0, 0); o2.clearRect(0, 0, W.w, W.h); G.Moves.paint(o2); G.Ruse.paint(o2); whence();
     for (const h of holds) { if (!h) continue; const p = W.toScreen(h[0] / h[2], h[1] / h[2], 2), k = 15; o2.beginPath(); o2.moveTo(p.x, p.y - k); o2.lineTo(p.x + k * 0.8, p.y - k * 0.7); o2.quadraticCurveTo(p.x + k * 0.8, p.y + k * 0.5, p.x, p.y + k); o2.quadraticCurveTo(p.x - k * 0.8, p.y + k * 0.5, p.x - k * 0.8, p.y - k * 0.7); o2.closePath(); o2.fillStyle = '#ffffff'; o2.fill(); o2.save(); o2.translate(p.x, p.y); o2.scale(0.68, 0.68); o2.translate(-p.x, -p.y); o2.fillStyle = '#1f55d8'; o2.fill(); o2.restore(); } // 지키는 중인 부대마다 방패 하나
     for (const [u, s, x, y, on, huff, low] of bars) {
       const top = (G.M.UNITS[u.guide ? 'scout' : u.type].top || 1.3) * (u.hero ? HERO : 1) * LOOK.size + 0.16, p = W.toScreen(x, y, top); if (p.x < -30 || p.y < -10 || p.x > W.w + 30 || p.y > W.h + 10) continue;

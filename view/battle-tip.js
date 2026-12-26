@@ -21,7 +21,7 @@
   // 가리킨 것의 위에, 자리가 없으면 아래에
   function show(e, html) {
     box.innerHTML = html; box.hidden = false; const r = e.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, y = r.top - h - 8 < 6 ? r.bottom + 8 : r.top - h - 8;
-    box.style.left = `${G.clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)}px`; box.style.top = `${Math.min(y, innerHeight - h - 6)}px`;
+    box.style.left = `${G.clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)}px`; box.style.top = `${Math.max(6, Math.min(y, innerHeight - h - 6))}px`;
   }
   function over(target) {
     const got = read(target); if (got && got[0] === on) return; hide(); if (!got || !got[1]) return; on = got[0]; const fight = !!on.closest('#hud'); // 싸우는 중에는 스쳐 지나갈 때 뜨지 않게 조금 기다린다
