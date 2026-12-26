@@ -25,6 +25,7 @@
     dud: { name: '물음표 상자', hex: '#b98cff', art: p('M3.500 9h17v12h-17z', '#d9a066') + p('M2 9l4-5M22 9l-4-5', 'none', 2.4) + p('M9.300 13.200c0-3.600 5.500-3.300 5.300-.2-.1 1.800-2.600 1.700-2.600 3.500', 'none', 2.1) + '<circle cx="12" cy="18.700" r="1.300" fill="#1d2a4d"/>' }
   };
   const WORD = { clock: '스킬 빠름', star: '다 보임', skates: '빨라짐', cocoa: '회복', blizzard: '느려짐' }; // 걸린 효과의 뜻
+  const FOR = { cocoa: '체력 회복', clock: '스킬 빨리', star: '눈밭이 다 보임', skates: '빨리 걷기', snowman: '대신 맞아 줌', letter: '예비대 일찍', blizzard: '적을 느리게', dud: '열어 봐야 알아요' }; // 땅에 놓인 물건 아래에 늘 적는 말
   // 하는 일 한 줄. 숫자는 units.js 의 값에서 읽는다
   const RI = G.D.RULES.items, K = RI.kinds, sec = (n) => (n % (60 * SPS) ? `${Math.round(n / SPS)}초` : `${n / SPS / 60}분`);
   const SHORT = { cocoa: '코코아', clock: '시계', star: '큰 별', skates: '스케이트', snowman: '눈사람', letter: '편지', blizzard: '눈보라 병', dud: '꽝!' };
@@ -124,7 +125,7 @@
   X.event = (e) => {
     if (e.k === 'flask') { flask(e); return; } if (e.k !== 'item') return;
     if (e.what === 'drop') { G.UI.news(`${svg(GIFT)}<span>하늘에서 선물이 내려와요</span>`, 'item'); G.sound('gift'); return; }
-    if (e.what === 'land') { lain.set(e.id, e.kind); V.puff(e.x, e.y, 0.2, 14, 1.2, 0.34, '#ffffff', 0.6); if (W.onScreen(W.toScreen(e.x, e.y, 0.5))) G.sound('pick'); return; }
+    if (e.what === 'land') { lain.set(e.id, e.kind); V.puff(e.x, e.y, 0.2, 14, 1.2, 0.34, '#ffffff', 0.6); if (W.onScreen(W.toScreen(e.x, e.y, 0.5))) G.sound('pick'); G.UI.news(`${svg(of(e.kind))}<span><b>${of(e.kind).name}:</b> ${FOR[e.kind]}</span>`, 'item'); return; }
     if (e.what === 'gone') { V.puff(e.x, e.y, 0.4, 16, 0.8, 0.34, '#ffffff', 0.9); act(1.6, (k, floor) => { floor.lay(e.x, e.y, 0.9 + 0.5 * out(k), '#6fb4e6', 0.6 * (1 - k * k), 0.02); if (k < 0.35) draw(e.kind, e.x, -0.5 * k, e.y, MELT * (1 - k / 0.35), now); }); pop(e, false); told(e, '선물이 녹아 버렸어요'); return; } // 물웅덩이만 남는다
     if (e.what !== 'take') return;
     const who = b.players[e.player], k = of(e.kind), mine = e.player === V.player, foe = who.team !== me; if (G.tale) (G.tale.gifts = G.tale.gifts || []).push({ at: b.now, kind: e.kind, player: e.player }); const name = G.friends.nameOf(e.player), dud = e.kind === 'dud';
@@ -235,6 +236,7 @@
       const py = pt.y - 14; c.beginPath(); c.arc(pt.x, py, 20, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(pt.x, py, 15.500, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.beginPath(); c.arc(pt.x, py, 17.500, -PI / 2, -PI / 2 + PI * 2 * clamp((q.until - step) / (q.until - q.from), 0, 1)); c.lineWidth = 4; c.strokeStyle = of(q.kind).hex; c.stroke();
       const i = pic(q.kind); if (i.complete) c.drawImage(i, pt.x - 12, py - 12, 24, 24); text(`${WORD[q.kind]} ${Math.ceil((q.until - step) / SPS)}`, pt.x + 58, py + 6, 15, '#ffffff');
     }
+    if (b.items) for (const it of b.items) if (step >= it.landAt) { const pt = W.toScreen(it.x, it.y, 0); if (W.onScreen(pt)) { text(of(it.kind).name, pt.x, pt.y + W.px * 0.95 + 8, 15, '#ffffff'); text(FOR[it.kind], pt.x, pt.y + W.px * 0.95 + 26, 14, '#ffe58a'); } }
     if (b.items) for (const it of b.items) {
       const down = step >= it.landAt, all = down ? near(it) : []; if (new Set(all.map((u) => u.team)).size < 2) continue; const pt = W.toScreen(it.x, it.y, 3.5); if (!W.onScreen(pt)) continue; const foe = all.find((u) => u.team !== me) || all[0], g = 3 + Math.abs(Math.sin(wall * 7)) * 4;
       for (const [i, hex] of [[-1, hue(V.player)], [1, hue(foe.owner)]]) { c.beginPath(); c.moveTo(pt.x + i * g, pt.y); c.lineTo(pt.x + i * (g + 17), pt.y - 12); c.lineTo(pt.x + i * (g + 17), pt.y + 12); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#ffffff'; c.stroke(); c.fillStyle = hex; c.fill(); } // 두 편이 맞서 있다

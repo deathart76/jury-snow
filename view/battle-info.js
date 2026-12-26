@@ -6,6 +6,9 @@ window.SnowGame = window.SnowGame || {};
   const D = window.SnowUnits, M = window.SnowModels;
 
   // 한 줄 설명. 없으면 모형 쪽 설명을 쓴다
+  // 상성: 앞의 병종이 뒤의 병종에게 강하다(뚜렷한 것부터). 같은 뼈대에 같은 값(600)어치를 더해 16판씩 붙여,
+  // 두 병종의 평소 힘을 빼고도 0.12 넘게 앞서고 실제로도 이긴 짝만 적는다. 병종의 수치를 바꾸면 다시 잰다(v27)
+  const EDGE = 'blower>healer healer>catapult healer>wolfRider shovel>healer wolfRider>sniper thrower>healer cannon>shield sniper>drummer shield>healer healer>drummer captain>shovel shield>thrower wolfRider>fisher fisher>catapult sled>sniper sniper>trapper fisher>blower shovel>sniper captain>thrower thrower>sniper shield>shovel thrower>trapper thrower>drummer shield>dogRider sniper>scout shovel>fisher shield>sled sled>fisher bomber>thrower fisher>scout thrower>blower bomber>dogRider shovel>wolfRider cannon>thrower'.split(' ').map((q) => q.split('>'));
   const SAY = {
     thrower: '눈덩이를 던져요. 많이 모이면 세요', shovel: '빨리 달려가 삽으로 때려요', shield: '튼튼한 벽. 앞에 세워요',
     cannon: '멀리 쏴서 펑! 붙으면 못 쏴요', sniper: '큰 적을 멀리서 콕 맞혀요', healer: '다친 친구에게 눈을 붙여 고쳐요',
@@ -135,6 +138,7 @@ window.SnowGame = window.SnowGame || {};
   // 스킬의 수치 하나. runes 는 그 칸이 낀 룬(번호만 있으면 된다). 룬이 바꾸는 값(set)까지 셈한다
   const skillNum = (sk, name, runes = []) => runes.reduce((v, r) => { for (const u of Object.values(D.byId)) for (const q of u.runes || []) if (q.id === r.id && q.set) { const w = q.set[`skill.${sk.id}.p.${name}`]; if (w !== undefined) return !Array.isArray(w) ? w : w[0] === 'x' ? v * w[1] : w[0] === '+' ? v + w[1] : Math.max(v, w[1]); } return v; }, sk.p && sk.p[name]);
   Object.assign(G, { D, M, SAY, SKILL_SAY, cardOrder, HIT, AIR, PRESETS: PRESETS.filter((p) => valid(p.slots)), LEVELS: window.SnowRivals.LEVELS, FOG_COLORS, COLOR, hue, conf, save, usable, costOf, countOf, buffTier, valid, mostOf, fit,
+    strong: (id) => EDGE.filter((q) => q[0] === id).map((q) => q[1]), weak: (id) => EDGE.filter((q) => q[1] === id).map((q) => q[0]),
     say: (id) => SAY[id] || (M.UNITS[id] && M.UNITS[id].job) || '', skillWeak: (sk) => WEAK[sk.id] || '', autoSay: (sk) => `${AUTO_SAY[sk.autoWhen || sk.id] || ''} 저절로`.trim(), skillWhy: (sk, runes) => WHY[sk.id] || (sk.use ? sk.use.split('. ').pop() : G.skillSay(sk, runes)),
     skillSay: (sk, runes) => (SKILL_SAY[sk.id] || sk.use || sk.name).replace('{dur}', () => { const v = skillNum(sk, 'dur', runes); return v ? `${Math.round(v / 3) / 10}초 동안` : '잠깐 동안'; }).replace('{twice}', () => (skillNum(sk, 'cooldownPermille', runes) <= 500 ? '두 배로 ' : '')),
     beatsHero: (sk) => !!(sk.p && ((sk.p.heroPermille && !sk.p.permille) || sk.p.takePermille)), // 영웅을 잡는 스킬: 영웅에게 더 아프거나, 하나만 크게 약하게 한다

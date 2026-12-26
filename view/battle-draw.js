@@ -400,6 +400,7 @@
       if (u.owner === V.player && u.stealth && u.stealth.on) { const left = 1 - u.stealth.t / u.def.stealth.maxSteps; o2.fillStyle = '#9fe4ff'; o2.fillRect(px, py - h - 1, w * left, h * 0.7); }
       if (huff) text('헉헉', p.x, py - 4, 11, '#dbe6f8', 0.9);
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
+      if (G.hover === u.id && foe && !u.guide) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], put = (l, say, y, hex) => { const id = l.find((q) => mine.includes(q)); if (id) text(`내 ${G.D.byId[id].name} ${say}`, p.x, y, 13, hex); }; put(G.weak(u.type), '강해요', py - 40, '#7dffb0'); put(G.strong(u.type), '약해요', py - 23, '#ffd9b8'); } // 싸우는 중의 상성
     }
     for (const q of dreads) broken(q);
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }

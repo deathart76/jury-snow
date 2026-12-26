@@ -6,7 +6,7 @@
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v27.5">
+<link rel="stylesheet" href="lobby.css?v=v27.6">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -99,7 +99,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 #picker{position:fixed;inset:0;z-index:20;background:rgba(28,46,92,.55);display:flex;padding:14px;overflow:auto}#picker .sheet{width:min(1180px,100%);padding:14px 18px}
 #picker .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#picker h2{margin:0;font-size:19px}
 #units{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
-.unit{display:flex;gap:8px;text-align:left;background:#e3edfb;border-radius:14px;padding:8px;align-items:center}.unit img{width:62px;height:62px;flex:none}.unit small{color:var(--dim);display:block;line-height:1.3;font-size:14px;word-break:keep-all}.unit>span{flex:1;min-width:0}.unit:disabled{opacity:.42}.unit .cost{color:var(--go2);font-weight:800;margin-left:6px}
+.unit{display:flex;gap:8px;text-align:left;background:#e3edfb;border-radius:14px;padding:8px;align-items:center}.unit img{width:62px;height:62px;flex:none}.unit small{color:var(--dim);display:block;line-height:1.3;font-size:14px;word-break:keep-all}.unit>span{flex:1;min-width:0}.unit .edge{display:flex;align-items:center;gap:1px;margin-top:4px}.unit .edge b{font-size:13px;margin-right:2px}.unit .edge img+b{margin-left:7px}.unit .edge img{width:25px;height:25px}.edge .up{color:#12805c}.edge .down{color:#c2342b}.unit:disabled{opacity:.42}.unit .cost{color:var(--go2);font-weight:800;margin-left:6px}
 .dots{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:0 6px;font-size:13px;font-weight:700;color:var(--dim);margin-top:3px;align-items:center}.dots i{height:5px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--v),#c4d5ee var(--v))}
 #result h1{font-size:38px;margin:0}#result.win h1{color:var(--me)}#result.lose h1{color:var(--foe)}#result .why{font-size:17px;font-weight:700;margin:4px 0 2px}#result .tip{color:var(--dim);margin:0 0 14px;font-weight:600}
 #sides{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}#sides h2{font-size:15px;margin:0 0 4px}
@@ -203,46 +203,46 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v27.5"></script>
-<script src="../vendor/three.min.js?v=v27.5"></script>
-<script src="../core/units.js?v=v27.5"></script>
-<script src="../core/battle.js?v=v27.5"></script>
-<script src="../core/commander.js?v=v27.5"></script>
-<script src="../core/rivals.js?v=v27.5"></script>
-<script src="../core/maps.js?v=v27.5"></script>
-<script src="../net/config.js?v=v27.5"></script>
-<script src="../net/room.js?v=v27.5"></script>
-<script src="../net/transport.js?v=v27.5"></script>
-<script src="../net/match.js?v=v27.5"></script>
-<script src="../net/session.js?v=v27.5"></script>
-<script src="maps-pick.js?v=v27.5"></script>
-<script src="armies.js?v=v27.5"></script>
-<script src="models.js?v=v27.5"></script>
-<script src="looks.js?v=v27.5"></script>
-<script src="battle-info.js?v=v27.5"></script>
-<script src="battle-runes.js?v=v27.5"></script>
-<script src="battle-faction.js?v=v27.5"></script>
-<script src="battle-box.js?v=v27.5"></script>
-<script src="battle-sound.js?v=v27.5"></script>
-<script src="battle-world.js?v=v27.5"></script>
-<script src="battle-rocks.js?v=v27.5"></script>
-<script src="battle-deeds.js?v=v27.5"></script>
-<script src="battle-hits.js?v=v27.5"></script>
-<script src="battle-sneak.js?v=v27.5"></script>
-<script src="battle-draw.js?v=v27.5"></script>
-<script src="battle-song.js?v=v27.5"></script>
-<script src="battle-moves.js?v=v27.5"></script>
-<script src="battle-ruse.js?v=v27.5"></script>
-<script src="battle-runefx.js?v=v27.5"></script>
-<script src="battle-items.js?v=v27.5"></script>
-<script src="battle-ease.js?v=v27.5"></script>
-<script src="battle-input.js?v=v27.5"></script>
-<script src="battle-path.js?v=v27.5"></script>
-<script src="battle-ui.js?v=v27.5"></script>
-<script src="battle-tip.js?v=v27.5"></script>
-<script src="battle-friends.js?v=v27.5"></script>
-<script src="battle-main.js?v=v27.5"></script>
-<script src="lobby.js?v=v27.5"></script>
-<script src="lobby-battle.js?v=v27.5"></script>
-<script src="fresh.js?v=v27.5"></script>
+<script src="../net/version.js?v=v27.6"></script>
+<script src="../vendor/three.min.js?v=v27.6"></script>
+<script src="../core/units.js?v=v27.6"></script>
+<script src="../core/battle.js?v=v27.6"></script>
+<script src="../core/commander.js?v=v27.6"></script>
+<script src="../core/rivals.js?v=v27.6"></script>
+<script src="../core/maps.js?v=v27.6"></script>
+<script src="../net/config.js?v=v27.6"></script>
+<script src="../net/room.js?v=v27.6"></script>
+<script src="../net/transport.js?v=v27.6"></script>
+<script src="../net/match.js?v=v27.6"></script>
+<script src="../net/session.js?v=v27.6"></script>
+<script src="maps-pick.js?v=v27.6"></script>
+<script src="armies.js?v=v27.6"></script>
+<script src="models.js?v=v27.6"></script>
+<script src="looks.js?v=v27.6"></script>
+<script src="battle-info.js?v=v27.6"></script>
+<script src="battle-runes.js?v=v27.6"></script>
+<script src="battle-faction.js?v=v27.6"></script>
+<script src="battle-box.js?v=v27.6"></script>
+<script src="battle-sound.js?v=v27.6"></script>
+<script src="battle-world.js?v=v27.6"></script>
+<script src="battle-rocks.js?v=v27.6"></script>
+<script src="battle-deeds.js?v=v27.6"></script>
+<script src="battle-hits.js?v=v27.6"></script>
+<script src="battle-sneak.js?v=v27.6"></script>
+<script src="battle-draw.js?v=v27.6"></script>
+<script src="battle-song.js?v=v27.6"></script>
+<script src="battle-moves.js?v=v27.6"></script>
+<script src="battle-ruse.js?v=v27.6"></script>
+<script src="battle-runefx.js?v=v27.6"></script>
+<script src="battle-items.js?v=v27.6"></script>
+<script src="battle-ease.js?v=v27.6"></script>
+<script src="battle-input.js?v=v27.6"></script>
+<script src="battle-path.js?v=v27.6"></script>
+<script src="battle-ui.js?v=v27.6"></script>
+<script src="battle-tip.js?v=v27.6"></script>
+<script src="battle-friends.js?v=v27.6"></script>
+<script src="battle-main.js?v=v27.6"></script>
+<script src="lobby.js?v=v27.6"></script>
+<script src="lobby-battle.js?v=v27.6"></script>
+<script src="fresh.js?v=v27.6"></script>
 </body></html>
