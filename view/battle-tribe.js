@@ -20,11 +20,11 @@
     crowd.fx('ball', x + sway * 0.3, y + w, z + 0.01, [w * 0.62, w * 0.95 * f, w * 1.05], CORE);
   }
   // 머리 위의 새싹: k 는 자란 정도(0~1)
-  function sprout(x, y, z, k, t, seed) {
+  function sprout(x, y, z, k, t, seed, hue) {
     const n = k < 0.34 ? 2 : 4, big = 0.15 + 0.13 * k, sway = Math.sin(t * 2.4 + seed * 6) * 0.05; crowd.fx('ball', x, y + 0.1, z, [0.04, 0.14, 0.04], LEAF);
     for (let i = 0; i < n; i++) { const a = i / n * PI * 2 + W.yaw + sway; crowd.fx('ball', x + Math.cos(a) * big, y + 0.2 + (i % 2 && n > 2 ? 0.08 : 0), z + Math.sin(a) * big, [big, 0.05, big * 0.55], i % 2 ? LEAF : YOUNG, [0, -a * DEG, 0]); }
     if (k < 0.67) return;
-    const o = clamp((k - 0.67) * 6, 0.35, 1) * 0.15; for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + sway * 3; crowd.fx('ball', x + Math.cos(a) * o, y + 0.36, z + Math.sin(a) * o, [o * 0.85, 0.06, o * 0.85], PETAL); } crowd.fx('ball', x, y + 0.4, z, o * 0.6, HEART); // 꽃이 피면 다 자란 것
+    const o = clamp((k - 0.67) * 6, 0.35, 1) * 0.15; for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + sway * 3; crowd.fx('ball', x + Math.cos(a) * o, y + 0.36, z + Math.sin(a) * o, [o * 0.95, 0.07, o * 0.95], hue || PETAL); } crowd.fx('ball', x, y + 0.4, z, o * 0.6, HEART); // 꽃이 피면 다 자란 것. 꽃잎은 부대 색이다(흰 꽃이 모자를 덮어 편이 안 갈렸다)
   }
 
   // 장판마다의 바닥색과 그 위의 것. a 는 나타나고 사라지는 세기, k 는 나이(초)
@@ -68,7 +68,7 @@
     for (const u of b.live) {
       const s = V.units.get(u.id); if (!s || !s.seen || u.guide || (u.stealth && u.stealth.on && u.team !== me)) continue; const x = s.rx, y = s.ry, top = (G.M.UNITS[u.type] || {}).top || 1.3;
       if (u.gk === 'flame') { const g = fed.has(u.id) ? clamp(1 - Math.abs(t - fed.get(u.id) - 0.15) / 0.3, 0, 1) : 0; flame(x, top - 0.06, y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max + 0.55 * g, t, s.seed); if (g > 0) floor.lay(x, y, u.r + 0.35 * g, FIRE, 0.5 * g, 0.0126); }
-      else if (u.gk === 'grow') sprout(x, top - 0.04, y, u.grow / b.R.tribe.grow.max, t, s.seed);
+      else if (u.gk === 'grow') sprout(x, top - 0.04, y, u.grow / b.R.tribe.grow.max, t, s.seed, G.M.TEAMS[G.hue(b, V.player, u.owner)].color);
       if (u.rooted || u.uprootT > 0) { const o = roots.get(u.id) || roots.set(u.id, { t }).get(u.id), k = u.rooted ? clamp((t - o.t) / 0.4, 0, 1) : 0.45; const c = cold.has(u.id), ck = c ? clamp((t - cold.get(u.id)) / 0.12, 0, 1) : 0; floor.lay(x, y, u.r + 0.5 * k, c ? '#7cc4f2' : '#a98565', c ? 0.6 : 0.42, 0.011); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + s.seed * 6, l = (0.55 + 0.2 * (i % 2)) * k, d = u.r * 0.8 + l / 2; crowd.fx('ball', x + Math.cos(a) * d, 0.06, y + Math.sin(a) * d, [l * 0.6, 0.075, 0.09], c ? ICE : ROOT, [0, -a * DEG, 0]); if (c && i % 2) crowd.fx('shard', x + Math.cos(a) * (u.r + 0.32), 0.16, y + Math.sin(a) * (u.r + 0.32), 0.42 * ck, ICE, [Math.sin(a) * 24, 0, -Math.cos(a) * 24]); } } else if (roots.size) roots.delete(u.id);
       if (u.ember > 0) { floor.lay(x, y, u.r + 0.22, FIRE, 0.4, 0.0125); for (let i = 0; i < u.ember; i++) { const a = i / u.ember * PI * 2 + t * 1.6 + s.seed * 6; flame(x + Math.cos(a) * (u.r + 0.12), 0.25 + 0.12 * Math.sin(t * 5 + i), y + Math.sin(a) * (u.r + 0.12), 0.34, t, i + s.seed); } } // 불꽃의 수가 곧 겹이다
     }

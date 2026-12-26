@@ -429,8 +429,9 @@
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
       if (!hunter && G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.8 && wall - V.hoverAt < 3.4) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
     }
-    if (hunter) for (const u of b.live) { // 잘 통하는 적에게는 모두, 안 통하는 적에게는 마우스를 댔을 때만
-      const k = u.team === me || u.guide || !b.visible(me, u) ? 0 : suits(u), on = G.hover === u.id; if (!k || (k < 0 && !on)) continue; const q = V.units.get(u.id); if (!q) continue;
+    const near = new Set(); if (hunter) { const m = G.Input.cursor, d = (u) => { const q = V.units.get(u.id), p = q ? W.toScreen(q.rx, q.ry) : { x: 1e6, y: 0 }; return Math.hypot(p.x - m.x, p.y - m.y); }; b.live.filter((u) => u.team !== me && !u.guide && b.visible(me, u) && suits(u) > 0).map((u) => [d(u), u.id]).sort((x, y) => x[0] - y[0]).slice(0, 5).forEach((q) => near.add(q[1])); }
+    if (hunter) for (const u of b.live) { // 잘 통하는 적은 마우스에서 가까운 다섯만(모두 띄우면 큰 싸움이 화살표로 덮인다), 안 통하는 적은 마우스를 댔을 때만
+      const k = u.team === me || u.guide || !b.visible(me, u) ? 0 : suits(u), on = G.hover === u.id; if (!k || (!on && !near.has(u.id))) continue; const q = V.units.get(u.id); if (!q) continue;
       const p = W.toScreen(q.rx, q.ry, G.M.UNITS[u.type].top + 0.25); edgeMark(p.x, p.y - (on ? 32 : 12), k); if (on) chip([[`내 ${hunter.name}${(hunter.name.charCodeAt(hunter.name.length - 1) - 0xAC00) % 28 ? '이' : '가'} ${k > 0 ? '강해요' : '약해요'}`, k > 0 ? '#7dffb0' : '#ffc79c']], p.x, Math.max(148, p.y - 58)); }
     for (const q of dreads) broken(q);
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }
