@@ -8,13 +8,13 @@
   const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60 }, NORMAL = 40;
   const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern']);
   let b = null, me = 0, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
-  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; };
+  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; H.best = null; };
   const mine = (e) => (e.how === 'atk' ? SHOTS.has(e.from) : e.how === 'boom' ? BOOMS.has(e.from) : e.how !== 'ember');
   H.event = (e) => {
     if (e.k === 'hand') {
       const u = b.units[e.id]; if (u.owner !== me) return;
       let c = casts.find((q) => q.skill === e.skill && q.slot === u.slot && b.now - q.t < SPS); // 1초 안에 잇따라 나간 같은 기술은 한 번 누른 것이다
-      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0 }; casts.push(c); }
+      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '' }; casts.push(c); }
       c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
     if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
@@ -23,6 +23,9 @@
     if (e.k === 'die') { if (!c.ids.has(e.id)) return; c.down.add(e.id); } else { if (!mine(e) || !(G.noFog || b.visible(b.players[me].team, v))) return; c.ids.add(e.id); }
     c.fresh = true;
   };
+  // 이 판에서 손으로 쓴 기술의 몫. best: 가장 많이 맞힌 한 번(쓰러뜨린 수를 앞세운다). 결과 화면이 읽는다
+  const worth = (c) => c.down.size * 3 + c.ids.size;
+  H.sum = () => casts.concat(H.best || []).reduce((m, c) => (c.ids.size > 1 && (!m || worth(c) > worth(m)) ? c : m), null);
   H.step = () => {
     for (const c of casts) if (c.fresh) {
       c.fresh = false; const n = c.ids.size, down = c.down.size; if (n < 2 && !down && !c.hero) continue; // 한 명 맞힌 것은 맞는 모습으로 충분하다
@@ -31,7 +34,7 @@
       if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text);
       G.V.say(x, y - 0.8, text, down ? '#ffd23c' : '#ffffff', size, 1.5); c.text = G.V.texts[G.V.texts.length - 1];
     }
-    casts = casts.filter((c) => b.now <= c.till); for (const [id, c] of by) if (b.now > c.till) by.delete(id);
+    H.best = H.sum(); casts = casts.filter((c) => b.now <= c.till); for (const [id, c] of by) if (b.now > c.till) by.delete(id);
   };
   // 눈에 보인 채 쓰러진 병사의 자국
   H.fell = (u, hex, t) => { if (u.type === 'bomber' || u.guide) return; left.push({ x: u.x, y: u.y, r: u.r, a: u.id * 2.4, hex, t }); if (left.length > MOST) left.shift(); };

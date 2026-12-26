@@ -67,11 +67,13 @@
   // 상대 영웅을 처음 본 때 한 번만 알린다. 안개 속에 있는 동안은 알리지 않는다
   const met = new Set(); V.king = null;
   function kings() { for (const o of b.heroes()) { const u = b.units[o.id]; if (o.team === me || !o.alive || met.has(o.id) || !b.visible(me, u)) continue; met.add(o.id); V.king = { u, t: wall }; const w = G.friends.sir(u.owner); G.UI.toast(`${w ? `${w}의` : '상대'} ${u.def.name}이 나타났어요!`, true); G.sound('foe'); } }
+  let read = '';
   V.step = () => {
     now = b.now / SPS;
     for (const u of b.units) { const s = V.units.get(u.id); if (!u.alive) continue; s.px = s.x; s.py = s.y; s.x = u.x; s.y = u.y; if (Math.hypot(s.x - s.px, s.y - s.py) > 2) { s.px = s.x; s.py = s.y; } if (s.dead >= 0) { s.dead = -1; s.pop = now; } }
     if (b.now % 3 === 1 || b.now < 3) { V.view = b.observe(V.player); V.view.foes.push(...G.Ruse.list()); /* 상대의 미끼는 화면이 가짜인 줄 모르는 채 적으로 다룬다 */ V.look(); if (!G.watching) kings(); }
-    for (const e of b.events) { event(e); G.RuneFx.event(e); G.Moves.event(e); G.Ruse.event(e); G.Items.event(e); if (G.Tribe) G.Tribe.event(e); if (e.k === 'die') G.UI.fell(e); G.Hits.event(e); } G.Hits.step(); G.RuneFx.step(); G.Ruse.step(); G.Sneak.step(); if (G.Tribe) G.Tribe.step(); G.Rocks.step(b, me);
+    const again = read === (read = `${b.now}:${b.over}`); // 판이 끝나면 엔진이 멈춰 마지막 사건이 그대로 남는다. 두 번 읽지 않는다
+    if (!again) for (const e of b.events) { event(e); G.RuneFx.event(e); G.Moves.event(e); G.Ruse.event(e); G.Items.event(e); if (G.Tribe) G.Tribe.event(e); if (e.k === 'die') G.UI.fell(e); G.Hits.event(e); } G.Hits.step(); G.RuneFx.step(); G.Ruse.step(); G.Sneak.step(); if (G.Tribe) G.Tribe.step(); G.Rocks.step(b, me);
     if (V.waiting.size) { const own = b.bodies.filter((u) => u.owner === V.player); for (const id of V.waiting) { const u = b.units[id]; if (!u.alive || u.order.type !== 'idle' || u.target >= 0 || own.some((o) => !V.waiting.has(o.id) && Math.hypot(o.x - u.x, o.y - u.y) < 12)) V.waiting.delete(id); } }
     for (const s of b.shells) if (s.team !== me) arcs.set(`${s.x},${s.y}`, { sx: s.sx, sy: s.sy, r: s.rOut, till: b.now + s.t + 2 }); for (const [k, a] of arcs) if (b.now > a.till) arcs.delete(k);
     // 눈구덩이: 내 편에게 보이는 것만 적어 둔다. 드러나는 데 0.2초를 들인다
@@ -101,7 +103,7 @@
   // 일이 벌어진 자리(스페이스로 가 본다). 가까운 곳에서 이어지는 일은 하나로 친다. calm: 캠프에 온 일처럼 급하지 않은 것이라 싸우는 곳 다음에 보인다
   V.spots = []; V.note = (x, y, calm = false) => { const q = V.spots.find((o) => Math.hypot(o.x - x, o.y - y) < 8 && wall - o.t < 10); if (q) { q.t = wall; q.calm = q.calm && calm; return; } V.spots.push({ x, y, t: wall, calm }); if (V.spots.length > 6) V.spots.shift(); };
   const song = (id) => { const q = id === 'chargeDrum' || id === 'holdDrum' ? G.Input.deaf(id) : null; return q && (q.on ? `이미 가락을 듣고 있어요 (${q.sec}초 뒤)` : `방금 가락을 들었어요 (${q.sec}초 뒤)`); };
-  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => (id === 'offbeat' && G.Input.spent() ? '곁의 적은 벌써 막혔어요' : NONE[id]) || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요', far: () => '적이 더 가까워야 해요', lost: () => '노리던 적이 사라졌어요', cant: (id) => CANT[id] || '그 자리에는 쓸 수 없어요', late: () => '길이 막혀 쓰지 못했어요', down: (id, u) => `${G.particle(G.D.byId[u.type].name, '이', '가')} 쓰러져서 못 썼어요` }, CANT = { tickBall: '그 자리에는 눈덩이를 묻을 수 없어요', pit: '지금은 덫을 놓을 수 없어요', bellTrap: '지금은 덫을 놓을 수 없어요', springPad: '지금은 덫을 놓을 수 없어요' };
+  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => (id === 'offbeat' && G.Input.spent() ? '곁의 적은 벌써 막혔어요' : NONE[id]) || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요', far: () => '적이 더 가까워야 해요', lost: () => '노리던 적이 사라졌어요', cant: (id) => CANT[id] || '그 자리에는 쓸 수 없어요', late: () => '길이 막혀 쓰지 못했어요', down: (id, u) => { const n = G.D.byId[u.type].name; return `${n}${(n.charCodeAt(n.length - 1) - 0xAC00) % 28 > 0 ? '이' : '가'} 쓰러져서 못 썼어요`; } }, CANT = { tickBall: '그 자리에는 눈덩이를 묻을 수 없어요', pit: '지금은 덫을 놓을 수 없어요', bellTrap: '지금은 덫을 놓을 수 없어요', springPad: '지금은 덫을 놓을 수 없어요' };
   // 스파이의 은신이 풀렸을 때 할 말. 맞았거나 던졌거나 코앞(5칸)에 적이 보이면 들킨 것이고, 묻고 빠져나왔으면 돌아온 것이다. 둘 다 아니면 말하지 않는다
   const back = (u, s) => (b.now - u.lastHurt < 3 || u.act || b.live.some((o) => o.team !== u.team && !o.guide && shown(o) && Math.hypot(o.x - u.x, o.y - u.y) < 5) ? '모습이 드러났다' : s.did ? '돌아왔다' : '');
   // 내가 심은 시한폭탄이 터졌다. 작은 지도의 반짝임은 늘, 한 줄은 화면 밖일 때만. 잇따라 터지면 하나로 합친다. 맞은 수(foes, pals)는 엔진이 줄 때만 쓴다
@@ -409,7 +411,7 @@
       if (u.owner === V.player && u.stealth && u.stealth.on) { const left = 1 - u.stealth.t / u.def.stealth.maxSteps; o2.fillStyle = '#9fe4ff'; o2.fillRect(px, py - h - 1, w * left, h * 0.7); }
       if (huff) text('헉헉', p.x, py - 4, 11, '#dbe6f8', 0.9);
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
-      if (G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.45) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
+      if (G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.8 && wall - V.hoverAt < 3.4) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성
     }
     for (const q of dreads) broken(q);
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }

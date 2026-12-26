@@ -1133,7 +1133,7 @@
         if (tribe !== 'snow' && !MODULES[tribe]) throw new Error('종족 모듈이 읽히지 않았습니다(core/tribes.js): ' + tribe);   // 기기마다 다르게 읽혀 결정론이 깨지는 일을 막는다
         const bigRune = p.faction && p.faction.big ? R.faction.big.find(function (r) { return r.id === p.faction.big; }) : null, big = bigRune ? { id: bigRune.id, p: bigRune.p } : { id: '', p: {} };
         const V = big.id === 'vanguard' ? Object.assign({}, R.reserve, big.p) : R.reserve;   // 이 사람의 예비대 수치
-        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, tribe: tribe, big: big, waves: V, again: 0, late: false, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [] });
+        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, tribe: tribe, big: big, waves: V, again: 0, late: false, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [], hand: !!p.hand });
         self.callHooks('player', self.players[i], p);
         self.stats.push({}); self.runeStats.push(slots.map(function () { return {}; })); self.castStats.push(slots.map(function () { return {}; }));
         slots.forEach(function (s, si) {
@@ -2031,7 +2031,7 @@
         else { this.goTo(u, u.repos.x, u.repos.y, true); return; }
       }
       if (u.slot >= 0 && (this.now + u.phase) % 10 === 0) for (let i = 0; i < u.skills.length; i++) {
-        if (!u.skills[i].auto || u.cds[i] > 0 || u.job || !this.autoOn(u.owner, u.slot, u.skills[i].id)) continue;
+        if (!u.skills[i].auto || u.cds[i] > 0 || u.job || !this.autoOn(u.owner, u.slot, u.skills[i].id) || this.saved(u, i)) continue;
         if (u.skills[i].autoWhen === 'backline') this.autoBall(u, i); else if (u.skills[i].autoWhen) this.autoCast(u, i); else if (SKILLS[u.skills[i].id].walk) this.autoPit(u, i); else this.autoSprinkle(u, i);
       }
       if (u.job && this.doJob(u)) return;
@@ -2743,6 +2743,13 @@
     needsHeal(o) { return o.alive && o.hp < o.maxHp && o.chill <= 0 && o.healLock <= 0; }
 
     // 저절로 쓰기. 같은 칸의 병사는 같은 대상에게 한꺼번에 쓰지 않는다(겹침 규칙 9)
+    // 사람이 지휘하는 부대(players[].hand)는 저절로 쓰는 스킬도 한 명 몫을 남긴다. 글쇠를 눌렀는데 병사들이 벌써 다 써 버려 못 쓰는 일이 없게. 셋이 안 되면 남기지 않는다
+    saved(u, i) {
+      if (!this.players[u.owner].hand || SKILLS[u.skills[i].id].walk) return false;
+      let n = 0;
+      for (const o of this.live) if (o.owner === u.owner && o.slot === u.slot) { n++; if (o !== u && o.cds[i] <= 0 && !o.job && !(o.act === 'windup' && o.actKind === 'skill')) return false; }
+      return n >= 3;
+    }
     autoCast(u, i) {
       const sk = u.skills[i];
       if (u.stun > 0 || u.forced || u.fuse >= 0 || u.act === 'windup' || u.order.type === 'move' || u.order.type === 'follow') return;
@@ -4769,7 +4776,7 @@
     }
     revive(p, g) {
       if (g.alive || this.now < g.respawn || this.standing[p.team] === 0) return;
-      g.alive = true; g.hp = g.maxHp; g.x = p.camp.x; g.y = p.camp.y;
+      const at = (g.hero && this.inRing(p)) || p.camp; g.alive = true; g.hp = g.maxHp; g.x = at.x; g.y = at.y;
       this.freshen(g);
       this.replaceOrder(g, { type: 'idle' });
       this.settle(g);
@@ -4808,7 +4815,7 @@
           const to = this.whereToJoin(p);
           for (const u of c.list) { if (u.again) this.wake(u); else if (V.latePermille) u.hp = Math.floor(u.maxHp * V.latePermille / 1000); }
           for (const u of c.list) { u.alive = true; u.inReserve = false; u.coming = false; }
-          const side = this.rearOf(p) || this.sideDoor(p);
+          const side = this.rearOf(p) || this.sideDoor(p) || this.inRing(p);
           this.place(c.list, p, null, side);
           this.refreshLive();
           const kinds = this.bySlot(c.list);
@@ -4867,6 +4874,18 @@
         if (score < bs - 1e-9) { bs = score; best = { x: x, y: y }; }
       }
       return best;
+    }
+    // 캠프가 눈폭풍에 들었으면 온 무리와 다시 나온 영웅이 설, 원 안에서 캠프에 가장 가까운 곳. 캠프가 안전하거나 자리가 없으면 null
+    inRing(p) {
+      if (!this.opt.storm) return null;
+      const s = this.storm(), r = Math.max(0, (s.next ? s.next.r : s.r) - 3), dx = p.camp.x - s.x, dy = p.camp.y - s.y, d = len(dx, dy), F = this.field;
+      if (d <= s.r - 1 || d <= r) return null;
+      for (let q = r; q >= 0; q -= 2) for (const [cx, cy] of [[dx, dy], [dx - dy * 0.35, dy + dx * 0.35], [dx + dy * 0.35, dy - dx * 0.35]]) {
+        const k = len(cx, cy), x = s.x + cx / k * q, y = s.y + cy / k * q;
+        if (x < 4 || y < 4 || x > F.w - 4 || y > F.h - 4 || this.rocks.some(function (o) { return boxDist(o, x, y) < 3; }) || this.bodies.some(function (e) { return e.team !== p.team && len(e.x - x, e.y - y) <= 6; })) continue;
+        return { x: x, y: y };
+      }
+      return null;
     }
     bySlot(list) {
       const out = [];

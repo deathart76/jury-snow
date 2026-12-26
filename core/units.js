@@ -200,9 +200,9 @@
         // 가장 빨리 좁아질 때가 초당 0.65칸이라, 가장 느린 병종(속도 2.1, 느려짐 50%면 1.05)도 원보다 빨리 걷는다
         { notice: 4500,  from: 5100,  to: 6300,  radius: 44, permille: 20 },
         { notice: 6900,  from: 7350,  to: 8550,  radius: 30, permille: 30 },
-        { notice: 9000,  from: 9450,  to: 10350, radius: 18, permille: 40 },
-        { notice: 10800, from: 11250, to: 12600, radius: 8,  permille: 50 },
-        { notice: 12900, from: 13200, to: 14400, radius: 0,  permille: 60 }
+        { notice: 8550,  from: 8850,  to: 9750, radius: 18, permille: 40 },
+        { notice: 10050, from: 10350, to: 11550, radius: 8,  permille: 50 },
+        { notice: 11700, from: 12000, to: 13200, radius: 0,  permille: 60 }
       ]
     },
     // 맵 아이템(15.7절). 때·자리·종류는 전투 시드로 정한다. 한 번에 하나만 있다

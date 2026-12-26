@@ -608,14 +608,19 @@
         if (p && p.value >= 130) cast('bigBoulder', guns.filter(function (u) { const d = dist(u, p); return d > 10 && d < 30; }), { x: p.x, y: p.y });
       }
       // 쓰는 법이 자료에 적힌 스킬(새 진영의 손 스킬). sk.bot = { line: { reach, half, least } }(한 줄로 가장 값진 쪽) 또는 { crowd: { radius, reach, least } }(가장 몰린 자리)
+      // sk.bot.every 가 있으면 같은 스킬을 그 스텝에 한 번만 쓴다. 병사마다 따로 식는 스킬을 봇만 쉴 새 없이 쓰지 않게, 사람이 한 명씩 겨눠 쓰는 빠르기에 맞춘다
+      const used = this.botCast || (this.botCast = {});
       for (const id in by) {
         const sk = by[id][0].skills.find(function (k) { return k.id === id; }), hint = sk && sk.bot;
         if (!hint) continue;
+        if (hint.every && used[id] !== undefined && v.now - used[id] < hint.every) continue;
+        const n0 = this.out.length;
         if (hint.line) this.line(id, by[id], foes, hint.line.reach, hint.line.half, hint.line.least, null);
         else if (hint.crowd) {
           const c = hint.crowd, p = this.crowdAt(foes, [], c.radius, by[id], c.reach);
           if (p && p.value >= c.least) cast(id, by[id].filter(function (u) { return dist(u, p) < c.reach; }), { x: p.x, y: p.y });
         }
+        if (this.out.length > n0) used[id] = v.now;
       }
     }
 

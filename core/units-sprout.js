@@ -38,8 +38,8 @@
         { id: 'rootSpread', name: '뿌리 뻗기', use: '둘레의 적을 느리게 한다. 둘러싸였을 때', cast: 'instant', who: 'all', windup: 12, cooldown: 450, auto: true, autoWhen: 'crowd',
           p: { radius: 2.5, dtype: 'impact', damage: 5, slow: 40, slowDur: 75, autoRange: 2.3, autoCount: 2 } },
         // 손으로 겨눠 쓴다(저절로 없음). 한 줄의 적을 모두 느리게 하고 멈칫시킨다(core/tribes.js 의 한 줄 치기)
-        { id: 'rootLine', name: '뿌리 줄기', use: '고른 쪽으로 뿌리를 뻗어 한 줄의 적을 느리게 한다. 몰려오는 줄을 끊을 때', cast: 'dir', who: 'one', windup: 18, cooldown: 750, bot: { line: { reach: 7, half: 0.55, least: 150 } },
-          p: { dtype: 'impact', damage: 5, range: 7, width: 1.1, slow: 40, slowDur: 75, stun: 6, backswing: 10 } }
+        { id: 'rootLine', name: '뿌리 줄기', use: '고른 쪽으로 뿌리를 뻗어 한 줄의 적을 느리게 한다. 몰려오는 줄을 끊을 때', cast: 'dir', who: 'one', windup: 18, cooldown: 600, bot: { every: 600, line: { reach: 7, half: 0.55, least: 120 } },
+          p: { dtype: 'impact', damage: 6, range: 7, width: 1.1, slow: 50, slowDur: 90, stun: 8, backswing: 10 } }
       ]
     },
     // 사수: 작은 콩알을 쉬지 않고 쏜다
@@ -56,8 +56,8 @@
         { id: 'podBurst', name: '콩깍지 터뜨리기', use: '앞의 적에게 콩알을 흩뿌려 늦춘다. 가까이 붙었을 때', cast: 'instant', who: 'all', windup: 10, cooldown: 360, auto: true, autoWhen: 'cone',
           p: { range: 3.5, side: 0.6, dtype: 'snow', damage: 4.4, slow: 20, slowDur: 30, autoRange: 3.2, autoCount: 2 } },
         // 손으로 겨눠 쓴다(저절로 없음). 한 줄의 적을 꿰뚫어 조금 아프게 하고 느리게 한다. 한 번에 한 명만 쏘지만 사수가 많아 잇달아 쏠 수 있다
-        { id: 'peaLance', name: '콩깍지 창', use: '고른 쪽으로 콩알을 한 줄로 쏘아 꿰뚫는다. 한 줄로 오는 적에게', cast: 'dir', who: 'one', windup: 10, cooldown: 900, bot: { line: { reach: 8, half: 0.35, least: 130 } },
-          p: { dtype: 'snow', damage: 5, range: 8, width: 0.7, slow: 20, slowDur: 30, backswing: 8 } }
+        { id: 'peaLance', name: '콩깍지 창', use: '고른 쪽으로 콩알을 한 줄로 쏘아 꿰뚫는다. 한 줄로 오는 적에게', cast: 'dir', who: 'one', windup: 10, cooldown: 600, bot: { every: 600, line: { reach: 8, half: 0.35, least: 110 } },
+          p: { dtype: 'snow', damage: 7, range: 8, width: 0.7, slow: 25, slowDur: 45, backswing: 8 } }
       ]
     },
     // 지원: 아군을 고치고, 봄비로 여럿을 한 번에 살리며 빨리 자라게 한다
@@ -107,7 +107,7 @@
         { id: 'leap', name: '폴짝', use: '눈벽과 병사를 뛰어넘어 내려앉으며 둘레를 밀친다. 뒷줄을 노릴 때', cast: 'instant', who: 'all', windup: 6, cooldown: 300, auto: true, autoWhen: 'near',
           p: { dist: 5, autoMin: 2, autoMax: 5, speed: 10, dtype: 'impact', damage: 10, radius: 1.2, knock: 0.8, stun: 6 } },
         // 손으로 자리를 찍어 쓴다(저절로 없음). 폴짝보다 멀리 뛰고 더 넓게 밀친다
-        { id: 'leapTo', name: '멀리 뛰기', use: '고른 자리로 뛰어 내려앉으며 둘레를 밀친다. 뒷줄 한가운데를 노릴 때', cast: 'point', who: 'one', range: 7, clamp: true, windup: 6, cooldown: 420, bot: { crowd: { radius: 1.6, reach: 7, least: 90 } },
+        { id: 'leapTo', name: '멀리 뛰기', use: '고른 자리로 뛰어 내려앉으며 둘레를 밀친다. 뒷줄 한가운데를 노릴 때', cast: 'point', who: 'one', range: 7, clamp: true, windup: 6, cooldown: 420, bot: { every: 300, crowd: { radius: 1.6, reach: 7, least: 90 } },
           p: { dist: 7, speed: 11, dtype: 'impact', damage: 12, radius: 1.6, knock: 1.2, stun: 10 } }
       ]
     },

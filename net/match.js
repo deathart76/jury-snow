@@ -12,7 +12,7 @@
   // 시작 정보 하나로 모두가 같은 전투를 만든다
   function battleOf(cfg) {
     return window.SnowBattle.create({
-      players: cfg.players.map(function (p, i) { return Object.assign({ team: cfg.pair ? p.team : i }, p.army); }),
+      players: cfg.players.map(function (p, i) { return Object.assign({ team: cfg.pair ? p.team : i }, p.army, { hand: !p.level }); }),
       field: window.SnowMaps.byId(cfg.map).field,
       jitter: cfg.seed, rules: cfg.rules
     });

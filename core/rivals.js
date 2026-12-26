@@ -11,13 +11,13 @@
 
   const LEVELS = [
     { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
-    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide'], spend: 0.8 },
+    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide'], spend: 1 },
     { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus'], spend: 1 },
     { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], spend: 1 }
   ];
   // [병종, 수, 묶음 번호(안 적으면 첫 추천 묶음, -1 이면 룬 없음)]
   const ARMIES = {
-    // 쉬움: 룬이 없고 돈을 다 쓰지 않는다. 전진하며 스킬만 쓴다. 손을 놓고 있으면 지기도 한다
+    // 쉬움: 룬과 진영이 없다. 전진하며 스킬만 쓴다. 손을 놓고 있으면 지기도 한다
     easy: [
       [['cannon', 8, -1], ['shovel', 30, -1], ['thrower', 10, -1]],
       [['shovel', 26, -1], ['thrower', 14, -1], ['healer', 4, -1], ['drummer', 2, -1]],

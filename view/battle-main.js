@@ -27,7 +27,7 @@
     G.playing = true; G.paused = false; G.Ease.start(); document.getElementById('paused').hidden = true; I.all(); UI.battle(); I.lookAt(...front(4)); { const map = window.SnowMapPick.of(W.field), [x, y] = front(11), at = front(4)[1]; if (map) V.say(x, Math.max(at - 2.5, y), map.name, '#ffffff', 32, 2.6); }
   };
   // 혼자 하는 판: 나는 0번, 1번은 컴퓨터
-  const solo = (a, seed, map) => { return { players: [G.pack(a.slots, a.buff, 0, a.flag), Object.assign({ team: 1 }, window.SnowRivals.army(conf.level, seed, window.SnowTribes.ids()))], me: 0, bots: [1], seed, rules: { items: G.gifts() }, field: G.testField || window.SnowMaps.byId(map).field }; };
+  const solo = (a, seed, map) => { return { players: [Object.assign(G.pack(a.slots, a.buff, 0, a.flag), { hand: true }), Object.assign({ team: 1 }, window.SnowRivals.army(conf.level, seed, window.SnowTribes.ids()))], me: 0, bots: [1], seed, rules: { items: G.gifts() }, field: G.testField || window.SnowMaps.byId(map).field }; };
   G.begin = (a, seed = 1 + Math.floor(Math.random() * 99999)) => { army = a; G.start(solo(a, seed, window.SnowMapPick.settle(conf.map, seed))); };
   G.again = (same) => (same ? G.start(G.match) : army ? G.begin(army) : G.quit());
   G.quit = () => { G.playing = false; UI.setup(); };
