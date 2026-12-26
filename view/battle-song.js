@@ -132,7 +132,7 @@
     for (const q of S.snows) {
       if (q.foe && !G.noFog && !W.fog.at(q.x, q.y)) continue; const a = now - q.t, on = Math.min(1, a * 3, (q.sec + 0.7 - a) * 2); plate(q.x, q.y, q.r, q.r, 0, 4, q.r * Math.min(1, 0.3 + a * 2.4), q.foe ? '#d8406a' : '#14b487', on * (q.foe ? 0.5 : 0.75), q.foe); // 체력을 채우는 자리라 위험하지 않다. 병사가 먼저 보이게 옅게 둔다
     }
-    for (const { o } of V.pits.values()) { const only = o.p && o.p.only, foe = o.team !== me, r = o.r + (only ? 1.05 : 0.8); if ((foe || only) && W.onScreen(W.toScreen(o.x, o.y), -60)) pits.push([o.x, o.y, r, foe]); }
+    for (const { o } of V.pits.values()) { const only = o.p && o.p.only, foe = o.team !== me, r = o.r + (only ? 1.05 : foe && o.open ? 0.45 : 0.7); if ((foe || only) && W.onScreen(W.toScreen(o.x, o.y), -60)) pits.push([o.x, o.y, r, foe, o.open]); }
     for (const q of S.gales.values()) {
       const u = b.units[q.id], a = now - q.t; if (a > q.wait + q.sec || !u.alive) { S.gales.delete(q.id); continue; } if (!shown(u)) continue;
       const s = V.units.get(u.id), yaw = Math.atan2(-u.fy, u.fx), hex = u.team === me ? '#58c7ff' : FOE, cx = s.rx + u.fx * (q.len / 2 + u.r), cy = s.ry + u.fy * (q.len / 2 + u.r), blow = a >= q.wait, deep = u.team === me ? '#1f8fe0' : '#f0482c';
@@ -140,6 +140,6 @@
       const z = Math.min(1, (a - q.wait) * 6, (q.wait + q.sec - a) * 3); plate(cx, cy, q.len / 2, q.wide / 2, yaw, 2, 1, deep, 0.82 * z, u.team !== me);
       for (let i = 0; i < 26; i++) { const k = (a * (1.3 + hash(i) * 0.5) + hash(i + 30)) % 1, v = (hash(i + 50) - 0.5) * q.wide * 0.92 * Math.min(1, 0.25 + k * 2.4), g = u.r + 0.5 + (q.len - 0.5) * k; crowd.fx(i % 3 ? 'mist' : 'gust', s.rx + u.fx * g - u.fy * v, 0.35 + 0.35 * hash(i + 70), s.ry + u.fy * g + u.fx * v, i % 3 ? 0.36 * Math.sin(k * PI) * z : [0.8, 1.5 * Math.sin(k * PI) * z, 0.8], i % 2 ? '#ffffff' : '#d8f1ff', [0, yaw * 180 / PI + (i % 3 ? 0 : 66), 0]); }
     }
-    for (const [x, y, r, foe] of pits) plate(x, y, r, r, 0, 5, r, foe ? '#e02a4a' : '#58c7ff', foe ? 0.6 : 0.2, foe); // 덫: 상대 것은 빗금, 우리 것은 민무늬(늘 많으므로 큰 몸만 걸리는 덫에만 깐다)
+    for (const [x, y, r, foe, open] of pits) plate(x, y, r, r, 0, 5, r, foe ? '#e02a4a' : '#58c7ff', foe ? (open ? 0.24 : 0.5) : 0.2, foe); // 덫: 상대 것은 빗금(이미 열린 구덩이는 눈에 보이므로 작고 옅게. 난전의 바닥이 붉게 뒤덮이지 않는다), 우리 것은 민무늬(늘 많으므로 큰 몸만 걸리는 덫에만 깐다)
   };
 })(window.SnowGame);

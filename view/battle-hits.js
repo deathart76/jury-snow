@@ -14,9 +14,10 @@
     if (e.k === 'hand') {
       const u = b.units[e.id]; if (u.owner !== me) return;
       let c = casts.find((q) => q.skill === e.skill && q.slot === u.slot && b.now - q.t < SPS); // 1초 안에 잇따라 나간 같은 기술은 한 번 누른 것이다
-      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, hero: !!u.def.hero, till: 0 }; casts.push(c); }
+      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0 }; casts.push(c); }
       c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
+    if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
     if (e.k !== 'hit' && e.k !== 'die') return;
     const v = b.units[e.id], c = by.get(e.by); if (!c || b.now > c.till || v.team === b.players[me].team || v.guide) return;
     if (e.k === 'die') { if (!c.ids.has(e.id)) return; c.down.add(e.id); } else { if (!mine(e) || !(G.noFog || b.visible(b.players[me].team, v))) return; c.ids.add(e.id); }
@@ -26,7 +27,7 @@
     for (const c of casts) if (c.fresh) {
       c.fresh = false; const n = c.ids.size, down = c.down.size; if (n < 2 && !down && !c.hero) continue; // 한 명 맞힌 것은 맞는 모습으로 충분하다
       const l = [...c.ids].map((id) => b.units[id]), x = l.reduce((s, u) => s + u.x, 0) / n, y = l.reduce((s, u) => s + u.y, 0) / n;
-      const text = `${n}명 맞음!${down ? ` ${down}명 쓰러짐` : ''}`, size = Math.min(40, 22 + n * 1.6 + down * 2);
+      const text = `${n}명 맞음!${down ? ` ${down}명 쓰러짐` : ''}${c.cut >= SPS ? ` · ${Math.round(c.cut / SPS)}초 빨리 다시` : ''}`, size = Math.min(40, 22 + n * 1.6 + down * 2);
       if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text);
       G.V.say(x, y - 0.8, text, down ? '#ffd23c' : '#ffffff', size, 1.5); c.text = G.V.texts[G.V.texts.length - 1];
     }

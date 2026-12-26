@@ -1051,6 +1051,9 @@
         p: { radius: g.flareRadius, dur: g.flareDur } }] };
   }
 
+  // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1 };
+
   class Battle {
     constructor(cfg) {
       const data = cfg.data || BASE;
@@ -1207,7 +1210,7 @@
         jamX: 0, jamY: 0, jamT: 0, slipT: -9, sq: 0, sqN: 0, cramp: 0, palT: -9, inT: -9, free: 0, wdx: 0, wdy: 0, mvx: 0, mvy: 0, neck: false, turn: 0, turnT: -9,
         path: null, pathV: -1, pathT: -999, pathI: 0, pathX: 0, pathY: 0, pathFail: false, boxed: false,
         act: '', actKind: '', actT: 0, actDur: 0, actTarget: -1, actWall: -1, cd: 0,
-        fuse: -1, sprayT: 0, blizT: 0, spurT: 0, spurMult: 1,
+        fuse: -1, aimed: null, sprayT: 0, blizT: 0, spurT: 0, spurMult: 1,
         stun: 0, stunLen: 0, immune: 0, slow: 0, slowT: 0, reveal: 0, chill: 0, healLock: 0, sprinkleLock: 0, pile: 0, pileT: 0, pileRest: 0,
         locks: new Int32Array(4 * LOCK.count), forced: null, lastHurt: -9999, lastAct: -9999,
         // 한 스텝 동안 모아 두는 것
@@ -3709,7 +3712,7 @@
       const sk = u.skills[u.castI], job = u.job;
       u.job = null;
       this.toBack(u, sk.p.backswing || 0);
-      if (job && job.hand) this.ev({ k: 'hand', id: u.id, skill: sk.id });
+      if (job && job.hand) { this.ev({ k: 'hand', id: u.id, skill: sk.id }); u.aimed = { i: u.castI, t: this.now, ids: [], n: 0 }; }
       const r = job && job.target >= DECOY_ID ? this.castAtDecoy(u, job, sk) : SKILLS[sk.id].fire(this, u, job, sk.p, sk);
       if (u.runes.length && r !== 'refund') this.rune(u, 'cast', sk);
       if (r === 'half') u.cds[u.castI] = Math.floor(sk.cooldown / 2);
@@ -4140,6 +4143,7 @@
       v.pd += dmg; v.pBy = src.id;
       if (src.team !== v.team && !v.guide) {
         const real = Math.max(0, Math.min(dmg, v.hp - before));
+        if (src.aimed) this.wellAimed(src, v, how);
         this.count(src.owner, src.type, 'dmg', real / 10);
         this.count(src.owner, src.type, 'value', real / v.maxHp * v.price);
         if (how === 'ram') this.count(src.owner, src.type, 'ram', 1);
@@ -4152,6 +4156,18 @@
         }
       }
       if (this.opt.events) this.events.push({ k: 'hit', id: v.id, by: src.id, dmg: dmg, how: how, from: this.from, ting: base ? dmg <= base * 5 : false });
+    }
+    // 손으로 쓴 기술이 여럿을 맞히면 그 기술이 더 빨리 돌아온다
+    wellAimed(u, v, how) {
+      const A = this.R.skill.aim, a = u.aimed;
+      if (!A || this.now - a.t > A.span) { u.aimed = null; return; }
+      if ((how === 'atk' && !AIM_SHOTS[this.from]) || (how === 'boom' && !AIM_BOOMS[this.from]) || a.ids.includes(v.id)) return;
+      a.ids.push(v.id);
+      if (a.ids.length < A.min) return;
+      const sk = u.skills[a.i], all = Math.floor(Math.min(A.cap, (a.ids.length - A.min + 1) * A.permille) * (u.hero ? A.heroPermille : 1000) / 1000), cut = Math.floor(sk.cooldown * (all - a.n) / 1000);
+      if (cut <= 0) return;
+      a.n = all; u.cds[a.i] = Math.max(0, u.cds[a.i] - cut);
+      this.ev({ k: 'aimed', id: u.id, skill: sk.id, hits: a.ids.length, cut: Math.floor(sk.cooldown * all / 1000) });
     }
     // 도운 병사의 장부에 적는다(결과표와 측정만 읽는다. 판정에는 쓰지 않는다)
     credit(id, key, n) { const o = this.units[id]; this.count(o.owner, o.type, key, n); }
