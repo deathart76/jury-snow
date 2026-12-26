@@ -98,10 +98,13 @@ window.SnowGame = window.SnowGame || {};
   const COLOR = { me: 1, foe: 0 }, TINTS = [0, 2, 3];
   Object.assign(M.TEAMS[2], { name: '보라', color: '#c98bff' }); Object.assign(M.TEAMS[3], { name: '주황', color: '#ffb52e' });
   // mine: 내 번호, who: 알고 싶은 사람의 번호. 사람마다 색이 하나다. 편을 먹은 판에서는 같은 편이 보라, 상대가 빨강과 주황
+  // 상대의 차례는 대기실에서 선 차례(cfg 의 seat)다. 캠프 자리는 판마다 섞이므로 번호로 세면 대기실에서 본 색과 달라진다
+  const seatOf = (b, i) => { const n = G.match && G.match.net; return n && n.battle === b && n.cfg.players[i].seat !== undefined ? n.cfg.players[i].seat : i; };
   const hue = (b, mine, who) => {
-    const me = b.players[mine].team, team = b.players[who].team; if (who === mine) return COLOR.me;
-    if (b.teams === b.players.length) return TINTS[(team < me ? team : team - 1) % TINTS.length];
-    return team === me ? TINTS[1] : [TINTS[0], TINTS[2]][b.players.filter((p) => p.team !== me && p.id < who).length % 2];
+    const me = b.players[mine].team; if (who === mine) return COLOR.me;
+    const free = b.teams === b.players.length; if (!free && b.players[who].team === me) return TINTS[1];
+    const at = seatOf(b, who); let n = 0; for (const p of b.players) if (p.team !== me && p.id !== who && seatOf(b, p.id) < at) n++;
+    return free ? TINTS[n % TINTS.length] : [TINTS[0], TINTS[2]][n % 2];
   };
 
   // 저장되는 설정. 저장소를 못 쓰는 곳에서도 돌아야 한다

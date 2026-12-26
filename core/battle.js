@@ -58,7 +58,7 @@
 //   b.storm() → { x, y, r, permille, next: null | { r, from, to } }   눈폭풍의 안전한 원과 다음 원(모두에게 보인다)
 //   b.events: 이번 스텝의 사건 [{ k: 'shot'|'lob'|'hit'|'die'|'heal'|'ram'|'ramStop'|'boom'|'whiff'|'stun'|'covered'|'skill'|'spray'|'fuse'
 //     |'pit'(생김·사라짐은 on, 숨은 것을 파면 skill 사건만)|'trap'(빠짐: id, pit)|'sweep'|'burst'(id, r)|'rollEnd'|'siege'(id, on)|'find'(영웅 id 가 숨은 스파이 to 를 찾음)|'appear'(영웅이 다시 나옴)
-//     |'plant'|'tick'|'defuse'|'wall'|'wallHit'|'stealth'|'sprinkle'|'flare'|'reserve'|'order'|'storm'|'end', ... }]
+//     |'hand'(손으로 쓴 기술이 나감: id, skill)|'plant'|'tick'|'defuse'|'wall'|'wallHit'|'stealth'|'sprinkle'|'flare'|'reserve'|'order'|'storm'|'end', ... }]
 //   사건 { k: 'beat', what, id(북치기), team, x, y, r(닿는 거리), ... }: 돌격 가락 하나는 ready → on → (cut →) end 로 간다
 //     ready: 예고 시작. t(켜질 때까지 스텝) / on: 켜짐. ids(받은 유닛 번호들. 비면 아무도 못 받음), dur
 //     cut: 끊김. left(받은 유닛에게 남는 스텝), early(참이면 예고 중에 끊겨 켜지지도 않음: 이때는 end 가 없다)
@@ -1070,7 +1070,7 @@
       this.events = []; this.log = []; this.inbox = [];
       this.units = []; this.live = []; this.bodies = [];
       this.slid = []; this.broken = [];
-      this.players = []; this.stats = []; this.runeStats = []; this.castStats = []; this.piles = [];
+      this.players = []; this.from = ''; this.stats = []; this.runeStats = []; this.castStats = []; this.piles = [];
       this.teams = 0;
       this.press = {};
       this.obsVersion = 0; this.grids = null;
@@ -3685,6 +3685,7 @@
       const sk = u.skills[u.castI], job = u.job;
       u.job = null;
       this.toBack(u, sk.p.backswing || 0);
+      if (job && job.hand) this.ev({ k: 'hand', id: u.id, skill: sk.id });
       const r = job && job.target >= DECOY_ID ? this.castAtDecoy(u, job, sk) : SKILLS[sk.id].fire(this, u, job, sk.p, sk);
       if (u.runes.length && r !== 'refund') this.rune(u, 'cast', sk);
       if (r === 'half') u.cds[u.castI] = Math.floor(sk.cooldown / 2);
@@ -4120,7 +4121,7 @@
           if ((how === 'atk' || how === 'boom') && src.atk.kind !== 'heal' && src.atk.kind !== 'spray') this.credit(src.drumBy, 'lent', real / 10 * (1000 - P.cooldownPermille) / 1000);
         }
       }
-      if (this.opt.events) this.events.push({ k: 'hit', id: v.id, by: src.id, dmg: dmg, how: how, ting: base ? dmg <= base * 5 : false });
+      if (this.opt.events) this.events.push({ k: 'hit', id: v.id, by: src.id, dmg: dmg, how: how, from: this.from, ting: base ? dmg <= base * 5 : false });
     }
     // 도운 병사의 장부에 적는다(결과표와 측정만 읽는다. 판정에는 쓰지 않는다)
     credit(id, key, n) { const o = this.units[id]; this.count(o.owner, o.type, key, n); }
@@ -4175,7 +4176,7 @@
     }
     shotHit(s, v, onHit) {
       const dmg = this.harm(this.units[s.src], v, s.base, s.dtype, s.buff, s.low && v.hill >= 0, 1, 1);
-      this.direct = true;
+      this.direct = true; this.from = s.kind;
       this.addDamage(v, dmg, this.units[s.src], 'atk', s.base);
       this.direct = false;
       v.shotT = this.now;
@@ -4185,6 +4186,7 @@
         if (e === v || e.team === s.team || len(e.x - v.x, e.y - v.y) - e.r > s.splash.radius) continue;
         this.addDamage(e, this.harm(this.units[s.src], e, s.base, s.dtype, s.buff, s.low && e.hill >= 0, s.splash.num, s.splash.den), this.units[s.src], 'atk', s.base);
       }
+      this.from = '';
     }
     // 튕기는 눈덩이가 맞은 자리에서 가까운 다른 적에게 튄다. 튄 것은 다시 튀지 않는다
     hopShot(s, v) {
@@ -4251,7 +4253,7 @@
           this.count(s.owner, src.type, own ? 'tickOwn' : 'tickValue', real / v.maxHp * v.price);
           if (!own) this.count(s.owner, src.type, 'tickDmg', real / 10);
         }
-        this.addDamage(v, dmg, src, 'boom');
+        this.from = s.kind; this.addDamage(v, dmg, src, 'boom'); this.from = '';
         if (!v.guide) { if (own) { boom.pals++; boom.palIds.push(v.id); } else { boom.foes++; boom.foeIds.push(v.id); } }
         if (inner && s.hit) this.addEffects(v, s.hit, dx, dy);
         else if (!inner && s.edge) this.addEffects(v, s.edge, dx, dy);

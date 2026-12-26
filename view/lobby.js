@@ -29,7 +29,7 @@
     bunny: 'M6 12Q2 0 6 2q3 0 5 8h2q2-9 5-8 3 1-1 10 5 3 2 7-2 3-7 3t-7-3q-2-4 1-7z M8 16h.1m7.9 0h.1m-5.2 2q1.2 1 2.4 0', gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-6q1-5 4-5z M5.5 11h5m-2.5-2.5v5m7-3h.2m3 2h.2', plus: 'M12 5v14m-7-7h14', key: 'M14 3a6 6 0 1 1-2 11l-7 7H2v-4l7-7a6 6 0 0 1 5-7z M16 7h.1', copy: 'M8 8h12v13H8z M5 16H3V3h13v2',
     snow: 'M12 2v20M3.300 7l17.400 10M3.300 17l17.400-10M9.500 3.500 12 6l2.500-2.500M9.500 20.500 12 18l2.500 2.500', target: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 1v6m0 10v6M1 12h6m10 0h6' };
   const BADGE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#bfe6ff"/><g stroke="#2b2340" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"><circle cx="24" cy="31" r="11" fill="#fff"/><circle cx="24" cy="17" r="8" fill="#fff"/><path d="M15.500 21.500q8.500 5 17 0l-1 4q-7.500 3.500-15 0z" fill="#d74f7f"/><path d="M21 16h.1m5.800 0h.1" stroke-width="3.200"/></g><path d="m24 18 6 1.500-6 1.300z" fill="#ff8a3d"/></svg>';
-  const HOW = [[['왼쪽 끌기'], '병사 고르기'], [['A', '왼쪽 클릭'], '가다가 적을 만나면 싸우기'], [['오른쪽 클릭'], '이동. 적을 누르면 그 적만 공격'], [['Q', 'W', 'E', 'R'], '고른 병사의 스킬'], [['1', '2', '3'], '부대 부르기. 두 번 누르면 그리로 화면']];
+  const HOW = [[['왼쪽 끌기'], '병사 고르기'], [['A', '왼쪽 클릭'], '가다가 적을 만나면 싸우기'], [['오른쪽 클릭'], '이동. 적을 누르면 그 적만 공격'], [['Q', 'W', 'E', 'R'], '고른 병사의 스킬'], [['S', 'H'], '멈추기, 제자리 지키기'], [['1', '2', '3'], '부대 부르기. 두 번 누르면 그리로 화면'], [['Ctrl', '숫자'], '고른 병사를 그 번호로 정하기'], [['F2'], '모두 고르기. Ctrl+A 도 돼요']];
   const NICK = '눈토끼'; // 이름을 안 적은 사람. 겹치면 방장이 뒤에 숫자를 붙인다
   const TIP = '친구와 같은 와이파이에서 해 보세요. VPN 은 끄고, 회사 인터넷이면 다른 인터넷으로 바꿔 보세요.';
   const read = function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
@@ -63,11 +63,12 @@
     function toast(text) { if (editing) { opt.mates(null, text); return; } if (view && opt.toast) { opt.toast(text); return; } const old = box.querySelector('.toast'); if (old) old.remove(); const t = el('div', { className: 'toast', textContent: text }); t.setAttribute('role', 'status'); box.append(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4500); }
 
     // ── 첫 화면 ──
-    function home(err) {
+    // typed: 방을 못 찾았을 때 친 코드. 지우지 않고 남겨 틀린 글자만 고치게 한다
+    function home(err, typed) {
       L.clash = null; L.solo = false;
       const code = N.readCode(q.get('room'), dev), who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
       if (code && N.codeDevice(code) !== dev) return refused(N.refuse(N.codeDevice(code)));
-      const at = el('input', { id: 'lobby-code', value: code, placeholder: (dev === 'pc' ? 'P' : 'M') + '1234', maxLength: 6, autocomplete: 'off' }), bad = el('p', { className: 'err', textContent: err || '', hidden: !err });
+      const at = el('input', { id: 'lobby-code', value: code || typed || '', placeholder: (dev === 'pc' ? 'P' : 'M') + '1234', maxLength: 6, autocomplete: 'off' }), bad = el('p', { className: 'err', textContent: err || '', hidden: !err });
       bad.setAttribute('role', 'alert');
       const say = function (t) { bad.textContent = t; bad.hidden = !t; };
       const go = function (make) {
@@ -85,7 +86,7 @@
       // 코드 칸은 '코드로 참가'를 누른 뒤에 나온다. 링크로 온 사람에게는 처음부터 나와 있다
       const make = act('plus', '방 만들기', function () { go(true); }, 'go'), type = act('key', '코드로 참가', function () { ways.replaceChildren(enterRow); at.focus(); }, 'sub');
       const enterRow = el('div', { className: 'join' }, [at, btn('들어가기', function () { go(false); }, 'go'), btn(code ? '새로 만들기' : '뒤로', function () { say(''); if (code) { forget(); home(); } else ways.replaceChildren(make, type); }, 'sub')]);
-      const ways = el('div', { className: 'ways' }, code ? [enterRow] : [make, type]);
+      const ways = el('div', { className: 'ways' }, code || typed ? [enterRow] : [make, type]);
       const pic = opt.portrait ? el('img', { className: 'me-pic', src: opt.portrait('me', name), alt: '' }) : null;
       if (pic) who.oninput = function () { const src = opt.portrait('me', N.cleanName(who.value)); if (pic.src !== src) pic.src = src; };
       show('home', [
@@ -95,9 +96,9 @@
           opt.poster ? el('img', { className: 'poster', src: opt.poster(), alt: '' }) : null]),
         el('div', { className: 'grid' }, [
           el('section', { className: 'paper' }, [title('bunny', '내 캐릭터'), el('div', { className: 'me-card' }, [pic, el('div', {}, [el('label', { textContent: '닉네임', htmlFor: 'lobby-who' }), who])])]),
-          el('section', { className: 'paper' }, [title('gamepad', code ? '초대받은 방' : '플레이'), ways, bad, el('div', { className: 'links' }, [act('snow', '혼자 싸우기', solo, 'text'), opt.practice ? act('target', '1:1 조작 연습', practice, 'text') : null])])])
+          el('section', { className: 'paper' }, [title('gamepad', code ? '초대받은 방' : '플레이'), ways, bad, el('div', { className: 'links' }, [act('snow', '혼자 싸우기 (봇과)', solo, 'sub'), opt.practice ? act('target', '1:1 조작 연습', practice, 'text') : null])])])
       ]);
-      if (!name) who.focus();
+      if (typed) { at.focus(); at.select(); } else if (!name) who.focus();
     }
     function refused(msg) {
       show('refused', [el('h1', { textContent: msg }), el('p', { textContent: '컴퓨터는 컴퓨터끼리, 휴대폰은 휴대폰끼리 겨뤄요.' }), btn('방 만들기', function () { forget(); home(); }, 'go')], true);
@@ -158,7 +159,7 @@
         if (node) node.close();
         if (!live()) return;
         L.session = null;
-        if (e.kind === 'device') refused(e.message); else if (e.kind === 'build') differ(code, e.build); else if (!e.kind || e.kind === 'network' || e.kind === 'webrtc') failed(code, e.message); else home(e.message);
+        if (e.kind === 'device') refused(e.message); else if (e.kind === 'build') differ(code, e.build); else if (!e.kind || e.kind === 'network' || e.kind === 'webrtc') failed(code, e.message); else home(e.message, code);
       } finally { if (live() && stopWait) stopWait(); }
     }
     // 고를 수 있는 부대: 내가 짠 것이 먼저, 그다음 추천 부대. 고른 것은 choice 에 통째로 들고 있어 다른 창에서 지워도 남는다

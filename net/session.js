@@ -180,6 +180,7 @@
       const rand = function (n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; };
       const pair = N.paired(this.room), players = this.room.seats.map((s) => Object.assign({ id: s.id, name: s.name, army: armies.get(s.id) }, pair ? { team: s.team } : null));
       for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, level: this.room.bots[k - 1], name: '봇' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6), this.room.bots[k - 1])) }, pair ? { team: N.emptier(players) } : null));
+      players.forEach((p, i) => { p.seat = i; });   // 대기실에서 선 차례. 싸움터의 색을 대기실과 같게 하는 데만 쓴다
       for (let i = players.length - 1; i > 0; i--) { const j = rand(i + 1), t = players[i]; players[i] = players[j]; players[j] = t; }   // 캠프 자리는 판마다 섞는다
       if (pair) { const left = rand(2); players.sort((a, b) => (a.team === left ? 0 : 1) - (b.team === left ? 0 : 1)); }   // 같은 편끼리 나란히(맵의 teams 가 [[0, 1], [2, 3]] 이다). 어느 편이 앞인지도 섞는다
       const cfg = { seed: 1 + rand(1e6), map: this.room.map, rules: Object.assign({}, this.o.rules, { items: this.room.items === true }), speed: this.o.speed || 1, players: players };
