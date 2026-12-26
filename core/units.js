@@ -281,15 +281,15 @@
     // 종족 시험판: 사람마다 tribe('snow'|'fire'|'sprout'|'human')를 주면 불꽃은 불길, 새싹은 자람 게이지를 얻는다. 수치는 모두 정수(‰ 는 천분율)
     tribe: {
       enabled: true,
-      // 아래 수치는 2026-12-26 4차 측정값이다(v27.1, 눈사람 18종에 게이지만 얹어 짝마다 832판: 눈사람>불꽃 59.3%, 불꽃>새싹 58.8%, 새싹>눈사람 62.7%, 인간과는 46~48%).
-      // 진영 병종이 들어오고 예비대가 정해지면 다시 맞춘다(docs/rts/tribes.md 6절)
+      // 아래 수치는 2026-12-26 에 새싹·불꽃의 첫 여섯 병종으로 맞춘 값이다(docs/rts/tribes.md 6.5절. 눈사람 추천 부대와 같은 역할 비율·같은 돈의 부대, 룬 뺌).
+      // 불길은 닿음이 없는 상대와 싸울 때의 평균(59%)에서 배율이 1 이 되게 가운데를 잡았다. 병종이 늘거나 본편 규칙이 바뀌면 다시 맞춘다
       combatWindow: 150,    // 이 스텝 안에 피해를 주었거나 받았으면 "싸우는 중"
       contactEvery: 15,     // 한 유닛이 닿음을 치는 최소 간격(스텝)
-      flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 930, dmgHigh: 1120, speedLow: 970, speedHigh: 1070, contact: { snow: -1000, sprout: 1500 } },
-      grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -300 } },
-      // 공용 틀(core/tribes.js). 아직 쓰는 병종이 없다. 수치는 모두 시작값(미검증)
+      flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 860, dmgHigh: 1100, speedLow: 930, speedHigh: 1050, contact: { snow: -1000, sprout: 750 } },
+      grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -150 } },
+      // 공용 틀(core/tribes.js)
       // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 10 이면 한 번에 1, every 15 라 겹 하나가 초당 2). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
-      ember: { per: 10, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
+      ember: { per: 10, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1300, snow: 750 } },
       // 되살아남: 씨앗 장판이 dur 스텝 남으면 hpPermille 의 체력으로 일어난다. 적이 trample 스텝 넘게 이어서 안에 서 있으면 밟혀 못 일어난다
       rise: { dur: 150, hpPermille: 500, trample: 30 }
     },

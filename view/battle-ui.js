@@ -205,7 +205,7 @@
     banners(); G.Flag.raise(G.battle, V.player); hush(); warned = 0; fallen = []; leaned = ''; for (const k in saidAt) delete saidAt[k]; calm(); waveKey = ''; $('waveKing').replaceChildren(); killKey = ''; spellKey = ''; fewSaid = false; told.clear(); shown = null; $('hint').hidden = true; $('setup').hidden = $('result').hidden = $('picker').hidden = true; $('hud').hidden = false; $('hud').classList.remove('watch'); $('watch').hidden = true; cards = []; const box = $('squads'); box.replaceChildren(); const P = G.battle.players[V.player];
     const add = (slot, img, key, title) => { const s = el('div', 'squad'), c = quick('card', `${key ? `<span class="key">${key}</span>` : ''}${img}<svg class="guard" viewBox="0 0 24 24">${ICON.hold}</svg><span class="do"></span><span class="n num"></span><span class="more num"></span><span class="hp"><b></b></span>`, title, (e) => I.squad(slot, e.shiftKey ? 'flip' : undefined)); s.append(c); const o = { slot, s, c, n: c.querySelector('.n'), more: c.querySelector('.more'), do: c.querySelector('.do'), hp: c.querySelector('.hp b'), last: 0, hurt: -9999, began: -9999 }; cards.push(o); box.append(s); return o; };
     const dots = (o, slot) => { o.dots = I.skillsOf(slot).map((sk) => ({ sk, e: el('i') })); const d = el('span', 'lights'); d.append(...o.dots.map((q) => q.e)); o.c.append(d); }; // 스킬마다 점 하나. 켜지면 준비됐다
-    add('all', `<svg viewBox="0 0 24 24" class="crowd">${ICON.all}</svg>`, I.keyName.all, `부대 전체 고르기 (F2, Ctrl+A 또는 \`). 두 번 누르면 부대로 화면`);
+    add('all', `<svg viewBox="0 0 24 24" class="crowd">${ICON.all}</svg>`, I.keyName.all.replace('Ctrl+', '^'), `부대 전체 고르기 (Ctrl+A). 두 번 누르면 부대로 화면`);
     I.cards.forEach((i) => { const s = P.slots[i], no = I.noOf(i), o = add(i, face(s.unit), String(no), `${name(s.unit)} 고르기 (${no}). 두 번 누르면 그 부대로 화면. 화살표 옆 수는 나중에 캠프로 올 병사`); o.no = no; o.key = o.c.querySelector('.key'); dots(o, i); });
     if (P.guide >= 0) { const o = add('guide', face('scout') + `<svg class="flag" viewBox="0 0 24 24"><path d="M6 22V3" stroke="#8a5a34" stroke-width="3"/><path d="M7 3h14l-4 5 4 5H7z" fill="#1f55d8" stroke="#1d2a4d" stroke-width="1.5"/></svg>`, String(I.guideNo), `길잡이 펭귄 고르기 (${I.guideNo}). 가만두면 부대를 따라다니며 숨은 적을 찾아요`); o.no = I.guideNo; o.key = o.c.querySelector('.key'); o.s.classList.add('scout'); dots(o, 'guide'); }
     const tags0 = el('div', ''); tags0.id = 'groups'; box.append(tags0); tags = null;
@@ -322,7 +322,7 @@
   const skillTip = () => { const k = armed(), sk = I.skillsOf(I.front())[k]; return `적을 만나면 <b>${I.keyName.skill(k)}</b>를 ${sk && sk.cast === 'instant' ? '눌러 스킬을 써요' : '누르고 쓸 곳을 <b>왼쪽 클릭</b>'}`; };
   const TIPS = [
     { id: 'go', by: ['advance'], say: () => '<b>전진</b> 단추를 누르면 적을 찾아가 싸워요' },
-    { id: 'scroll', by: ['scroll'], say: () => '화면 끝에 <b>마우스</b>를 대면 화면이 움직여요. <b>F2</b>나 <b>Ctrl+A</b>는 전체 고르기, 두 번이면 내 부대로' },
+    { id: 'scroll', by: ['scroll'], say: () => '화면 끝에 <b>마우스</b>를 대면 화면이 움직여요. <b>${I.keyName.all}</b>는 전체 고르기, 두 번이면 내 부대로' },
     { id: 'wheel', by: ['zoom'], say: () => '<b>마우스 휠</b>을 굴리면 가까이, 멀리 봐요' },
     { id: 'point', by: ['attack', 'move'], say: () => '<b>오른쪽 클릭</b>: 눈밭이면 이동, 적이면 그 적만 공격' },
     { id: 'amove', by: ['amove'], say: () => '<b>A</b>를 누르고 갈 곳을 <b>왼쪽 클릭</b>: 가다가 적을 만나면 싸워요' },
@@ -342,8 +342,8 @@
 
   U.help = () => {
     const p = $('help'); if (!p.hidden) { p.hidden = true; return; } $('lab').hidden = true; p.hidden = false;
-    const rows = [['왼쪽 클릭 · 끌기', '하나 고르기 · 여럿 고르기'], ['두 번 클릭, Ctrl + 클릭', '화면 안의 같은 병종 모두 고르기'], ['Shift + 클릭 · 끌기', '더하거나 빼기 · 더하기'], ['F2 · Ctrl + A · `', '전체 고르기. 두 번 누르면 내 부대로 화면'], ['Shift + F3 · F4', '지금 보는 자리 기억하기. F3 · F4 로 다시 가기'], ['오른쪽 클릭', '눈밭이면 이동(가는 동안 안 싸워요), 적이면 그 적만 공격, 친구면 따라가기'], ['A · M · P 다음 왼쪽 클릭', '싸우며 가기 · 이동 · 순찰'], ['S · H', '멈춰 · 지켜(쫓지 않고 제자리에서만 싸워요)'], ['Shift + 명령 · 스킬', '하던 일 다음에 이어서 하기'], ['Esc · 오른쪽 클릭', '겨누기 그만두기'],
-      ['Q W E R', '앞에 선 병종의 스킬. 과녁 그림이 있는 것은 겨눈 뒤 왼쪽 클릭, 없는 것은 바로 써요. 한 번에 한 명씩 써요'], ['Tab · Shift + Tab', '여러 병종을 골랐을 때 앞에 설 병종 바꾸기'], ['스킬 단추 오른쪽 클릭', '저절로 쓰기 켬 · 끔'], ['숫자 1 ~ 0', '부대 부르기. 두 번 누르면 그 부대로 화면'], ['Ctrl · Shift · Alt + 숫자', '고른 병사를 그 번호로 지정 · 더하기 · 옮기기(다른 번호에서는 빼기). 브라우저가 Ctrl+숫자를 가져가면 Alt 를 써요'], ['화면 끝, 방향 글쇠', '화면 옮기기. 바퀴를 누른 채 끌어도 돼요'], ['바퀴', '가까이 · 멀리'], ['스페이스', '마지막으로 일이 벌어진 곳 보기'], ['작은 지도', '왼쪽은 보기, 오른쪽은 이동, A 다음 왼쪽은 싸우며 가기'], ['F10', '잠깐 멈추기']];
+    const rows = [['왼쪽 클릭 · 끌기', '하나 고르기 · 여럿 고르기'], ['두 번 클릭, Ctrl + 클릭', '화면 안의 같은 병종 모두 고르기'], ['Shift + 클릭 · 끌기', '더하거나 빼기 · 더하기'], ['Ctrl + A', '전체 고르기. 두 번 누르면 내 부대로 화면'], ['Shift + F2 ~ F4', '지금 보는 자리 기억하기. F2 ~ F4 로 다시 가기'], ['오른쪽 클릭', '눈밭이면 이동(가는 동안 안 싸워요), 적이면 그 적만 공격, 친구면 따라가기'], ['A · M · P 다음 왼쪽 클릭', '싸우며 가기 · 이동 · 순찰'], ['S · H', '멈춰 · 지켜(쫓지 않고 제자리에서만 싸워요)'], ['Shift + 명령 · 스킬', '하던 일 다음에 이어서 하기'], ['Esc · 오른쪽 클릭', '겨누기 그만두기'],
+      ['Q W E R', '앞에 선 병종의 스킬. 과녁 그림이 있는 것은 겨눈 뒤 왼쪽 클릭, 없는 것은 바로 써요. 한 번에 한 명씩 써요'], ['Tab · Shift + Tab', '여러 병종을 골랐을 때 앞에 설 병종 바꾸기'], ['스킬 단추 오른쪽 클릭', '저절로 쓰기 켬 · 끔'], ['숫자 1 ~ 0', '부대 부르기. 두 번 누르면 그 부대로 화면'], ['Ctrl · Shift + 숫자', '고른 병사를 그 번호로 지정 · 더하기. 브라우저가 Ctrl+숫자를 가져가면 Alt 를 써요'], ['화면 끝, 방향 글쇠', '화면 옮기기. 바퀴를 누른 채 끌어도 돼요'], ['바퀴', '가까이 · 멀리'], ['스페이스', '마지막으로 일이 벌어진 곳 보기'], ['작은 지도', '왼쪽은 보기, 오른쪽은 이동, A 다음 왼쪽은 싸우며 가기'], ['F10', '잠깐 멈추기']];
     p.innerHTML = `<h2>조작법</h2><dl>${rows.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl>`;
   };
   U.lab = () => {

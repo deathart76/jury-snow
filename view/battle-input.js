@@ -1,4 +1,4 @@
-// 조작(PC 전용). 고르기, 명령, 부대 번호, 겨누기, 화면 옮기기는 모두 스타크래프트2 와 같다. 전투에는 b.command 로만 전한다.
+// 조작(PC 전용). 고르기, 명령, 부대 번호, 겨누기, 화면 옮기기는 모두 스타크래프트1 과 같다. 전투에는 b.command 로만 전한다.
 // 왼쪽 = 고르기(겨누는 중이면 그 자리에 쓰기), 오른쪽 = 이동이나 공격(겨누는 중이면 그만두기). 화면은 저절로 움직이지 않는다
 (function (G) {
   'use strict';
@@ -55,7 +55,7 @@
   // how: 'new' 새로 | 'add' 더하기 | 'move' 새로 지정하면서 다른 번호에서는 뺀다
   function assign(n, how) {
     if (!live()) return; const l = picked(); if (!l.length) { G.sound('no'); return; } const g = how === 'add' && groups.get(n) ? groups.get(n) : { slot: null, ids: new Set(), out: new Set() }; for (const id of l) if (g.slot !== null && unit(id).slot === g.slot) g.out.delete(id); else g.ids.add(id);
-    if (how === 'move') for (const [k, o] of groups) if (k !== n) for (const id of l) { o.ids.delete(id); if (o.slot !== null && unit(id).slot === o.slot) o.out.add(id); } groups.set(n, g); G.sound('pick'); G.UI.toast(`${n}번 부대 ${groupIds(n).length}명`); G.UI.dirty = true; learn('assign');
+    groups.set(n, g); G.sound('pick'); G.UI.toast(`${n}번 부대 ${groupIds(n).length}명`); G.UI.dirty = true; learn('assign');
   }
   const recall = (n) => call(`g${n}`, groupIds(n)); Object.assign(I, { recall, plain, groupIds, groups });
 
@@ -269,7 +269,7 @@
 
   // ───────── 글쇠 ─────────
   // e.code 로 읽으므로 한글 자판이어도 된다. 배치는 여기 한곳에만 있고, 카드와 단추와 도움말이 I.keyName 에서 이름을 읽는다
-  const keys = new Set(), MAP = { skills: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'], all: ['F2', 'Backquote'] }; I.keyName = { skill: (k) => (MAP.skills[k] || '').replace('Key', ''), all: /Mac/.test(navigator.platform) ? '⌘A' : 'F2' }; I.SKILLS = MAP.skills.length;
+  const keys = new Set(), MAP = { skills: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'] }; I.keyName = { skill: (k) => (MAP.skills[k] || '').replace('Key', ''), all: /Mac/.test(navigator.platform) ? '⌘A' : 'Ctrl+A' }; I.SKILLS = MAP.skills.length;
   // 캠프에 새로 온 병사를 고르고 그리로 간다. 온 병사가 없으면 모두
   I.gather = () => { if (!live()) return; const l = (V.come || []).filter(alive); if (!l.length) { I.all(); const c = flock(army()); if (c) I.visit(c); return; } V.come = null; pick(l); I.visit(middle(l)); };
   // 마지막으로 일이 벌어진 곳. 잇달아 누르면 그 앞의 일로 거슬러 간다
@@ -279,18 +279,18 @@
     if (wait.length) { const c = middle(wait), rest = l.filter((q) => gapTo(q, c) > 8); l.length = 0; l.push(...rest); if (!picked().length || army().every((u) => V.waiting.has(u.id))) l.unshift(c); else l.push(c); } // 캠프에 남은 병사: 싸우는 부대가 없으면 맨 먼저
     if (!l.length) { const c = flock(army()); if (c) I.visit(c); return; } backN = t - backAt < 2500 ? (backN + 1) % l.length : 0; backAt = t; I.visit(l[backN]); learn('scroll');
   }
-  // 화면 자리 기억하기(스타크래프트의 Shift+F3, F4). 저장하고, 그 글쇠를 누르면 그 자리로 간다
+  // 화면 자리 기억하기. 스타크래프트1 의 Shift+F2~F4(기억)와 F2~F4(가기)
   const seats = new Map();
   function seat(code, keep) {
-    if (!live()) return; const n = code; if (keep) { seats.set(n, { x: W.x, y: W.y }); G.sound('pick'); G.UI.toast(`이 자리를 기억했어요. ${n}을 누르면 여기로 와요`); return; }
-    const q = seats.get(n); if (!q) { G.UI.toast(`Shift+${n}을 누르면 지금 보는 자리를 기억해요`); G.sound('no'); return; } I.lookAt(q.x, q.y); learn('scroll');
+    if (!live()) return; const n = code, eul = /[24]$/.test(n) ? '를' : '을'; if (keep) { seats.set(n, { x: W.x, y: W.y }); G.sound('pick'); G.UI.toast(`이 자리를 기억했어요. ${n}${eul} 누르면 여기로 와요`); return; }
+    const q = seats.get(n); if (!q) { G.UI.toast(`Shift+${n}${eul} 누르면 지금 보는 자리를 기억해요`); G.sound('no'); return; } I.lookAt(q.x, q.y); learn('scroll');
   }
-  const KEY = { KeyA: () => I.aimAt('amove'), KeyM: () => I.aimAt('move'), KeyP: () => I.aimAt('patrol'), KeyS: act.stop, KeyH: act.hold, Space: lastEvent, Escape: () => { if (I.aim) cancel(); else G.UI.escape(); }, F10: () => G.UI.pause(), F1: () => G.UI.help() }; for (const k of MAP.all) KEY[k] = () => squad('all');
+  const KEY = { KeyA: () => I.aimAt('amove'), KeyM: () => I.aimAt('move'), KeyP: () => I.aimAt('patrol'), KeyS: act.stop, KeyH: act.hold, Space: lastEvent, Escape: () => { if (I.aim) cancel(); else G.UI.escape(); }, F10: () => G.UI.pause(), F1: () => G.UI.help() };
   addEventListener('keydown', (e) => {
     I.shift = e.shiftKey; if (e.metaKey) keys.clear(); if (!G.playing || e.target.tagName === 'INPUT') return; if (e.code === 'Tab') { if (e.altKey || e.ctrlKey) return; e.preventDefault(); nextFront(e.shiftKey ? -1 : 1); return; } // 다음 병종을 앞에. 초점이 단추로 옮겨 가 글쇠를 빼앗기는 것도 막는다
-    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (digit && !e.metaKey) { e.preventDefault(); if (e.repeat) return; const n = Number(digit[1]); if (e.altKey) assign(n, 'move'); else if (e.ctrlKey) assign(n, 'new'); else if (e.shiftKey) assign(n, 'add'); else recall(n); return; }
-    if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) squad('all'); return; } // 전체 고르기. 맥에서는 F2 가 밝기 글쇠라 막힌다
-    if ((e.code === 'F3' || e.code === 'F4') && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) seat(e.code, e.shiftKey || e.ctrlKey); return; }
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (digit && !e.metaKey) { e.preventDefault(); if (e.repeat) return; const n = Number(digit[1]); if (e.altKey || e.ctrlKey) assign(n, 'new'); /* Alt: 윈도우 브라우저가 Ctrl+숫자를 가져갈 때 쓴다 */ else if (e.shiftKey) assign(n, 'add'); else recall(n); return; }
+    if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) squad('all'); return; } // 전체 고르기. 스타크래프트1 에는 없지만 한 부대가 50명이라 사용자가 넣기로 했다
+    if (/^F[2-4]$/.test(e.code) && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) seat(e.code, e.shiftKey); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return; const nth = MAP.skills.indexOf(e.code); if (nth >= 0) { e.preventDefault(); if (!e.repeat) cast(nth); return; }
     if (DIR[e.code]) { keys.add(e.code); e.preventDefault(); return; } if (e.code === 'Equal' || e.code === 'Minus') { zoom(e.code === 'Equal' ? 1.12 : 1 / 1.12); return; } const f = KEY[e.code]; if (!f) return; e.preventDefault(); if (!e.repeat) f();
   });

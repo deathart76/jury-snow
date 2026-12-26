@@ -293,7 +293,7 @@
       else for (let i = 1; i < 3; i++) crowd.fx('puff', x - s.dx * i * 0.27, 0.62, y - s.dy * i * 0.27, 0.2 - i * 0.05, s.team === me ? '#6b9ff0' : '#f0826c'); // 흰 꼬리는 눈밭에 묻혀서 편 색으로. 막대로 그리면 병사에게 꽂힌 것처럼 보인다
     }
     for (const s of b.shells) {
-      const own = s.team === me, see = own || s.open || seenAt(s.x, s.y) || G.noFog, k = clamp((s.dur - s.t + alpha) / s.dur, 0, 1), big = s.kind === 'bigBall' || s.kind === 'bigSpore'; if (!see) continue;
+      const own = s.team === me, see = own || s.open || seenAt(s.x, s.y) || G.noFog, k = clamp((s.dur - s.t + alpha) / s.dur, 0, 1), big = s.kind === 'bigBall' || s.kind === 'bigSpore' || s.kind === 'bigLantern'; if (!see) continue;
       if (own) { floor.lay(s.x, s.y, s.rOut, '#58c7ff', 0.2); floor.lay(s.x, s.y, s.rOut * k, '#58c7ff', 0.3, 0.014); } else doom(s.x, s.y, s.rOut, k); if (!own && s.kind !== 'scatter') crowd.target({ x: s.x, z: s.y, radius: s.rOut, k }); if (ROCK[s.kind]) { if (own || G.noFog || k > 0.82 || seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) crowd.rock({ fromX: s.sx, fromZ: s.sy, x: s.x, z: s.y, k, radius: ROCK[s.kind] }); continue; } // 상대 바위는 보이는 곳과 마지막 구간에서만. 쏜 자리를 드러내지 않는다
       if (!own && !G.noFog && k < 0.7 && !seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) continue; // 안개 속의 쏜 자리는 드러내지 않는다
       const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
