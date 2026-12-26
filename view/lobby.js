@@ -12,7 +12,7 @@
   const N = root.SnowNet, KEY = 'jury-snow-name', AGAIN = 'jury-snow-again';
   const MAP = root.SnowMapPick;
   const PICKS = root.SnowArmies; // 추천 부대(armies.js). 준비 화면과 같은 목록이다
-  const LEVELS = root.SnowRivals.LEVELS.filter(function (o) { return o.id !== 'idle'; }).map(function (o) { return [o.id, o.name]; });
+  const LEVELS = root.SnowRivals.LEVELS.filter(function (o) { return N.LEVELS.indexOf(o.id) >= 0; }).map(function (o) { return [o.id, o.name]; });
   // 병종 값이 바뀌어 돈을 넘으면 많은 칸부터 한 명씩 줄이고, 돈이 남으면 낼 수 있는 가장 높은 버프를 붙인다
   const base = root.SnowBattle.factions && root.SnowBattle.factions().defaults; // 진영이 없는 옛 엔진이면 없다
   function fit(list, own) {
@@ -25,6 +25,7 @@
     for (let tier = root.SnowUnits.RULES.buff.maxTier; tier > 0; tier--) { const army = whole({ slots: slots, buff: { kind: 'tough', tier: tier } }); if (!N.armyTrouble(army)) return army; }
     return whole({ slots: slots });
   }
+  const NICK = '눈토끼'; // 이름을 안 적은 사람. 겹치면 방장이 뒤에 숫자를 붙인다
   const TIP = '친구와 같은 와이파이에서 해 보세요. VPN 은 끄고, 회사 인터넷이면 다른 인터넷으로 바꿔 보세요.';
   const read = function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
   const keep = function (v) { try { localStorage.setItem(KEY, v); } catch (e) { /* 저장 못 해도 계속한다 */ } };
@@ -32,27 +33,23 @@
   function mount(box, opt) {
     const url = new URL(location.href), q = url.searchParams, isLocal = q.get('net') === 'local', dev = N.device();
     const num = function (k, d) { const v = Number(q.get(k)); return isLocal && v > 0 ? v : d; };
-    const L = { clash: null, session: null, match: null, screen: '' };
+    const L = { solo: false, clash: null, session: null, match: null, screen: '' };
     let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0;
     const el = function (tag, props, kids) { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids || []) if (k) e.append(k); return e; };
     const btn = function (text, on, cls) { return el('button', { type: 'button', textContent: text, onclick: on, className: cls || '' }); };
-    // 이름 이스터에그 여섯 가지면 그 차림새의 얼굴을 이름 앞에 둔다
-    const face = function (who) { const src = opt.heroFace && opt.heroFace(who); return src ? el('img', { src: src, alt: '' }) : null; };
     function show(id, kids, small) { L.screen = id; const s = el('div', { className: 'sheet' + (small ? ' small' : '') }, kids); s.dataset.screen = id; box.replaceChildren(s); }
     function toast(text) { if (editing) { opt.mates(null, text); return; } if (view && opt.toast) { opt.toast(text); return; } const old = box.querySelector('.toast'); if (old) old.remove(); const t = el('div', { className: 'toast', textContent: text }); t.setAttribute('role', 'status'); box.append(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4500); }
 
     // ── 첫 화면 ──
     function home(err) {
-      L.clash = null;
-      const code = N.readCode(q.get('room'), dev), who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: '친구들이 볼 이름', autocomplete: 'off' });
+      L.clash = null; L.solo = false;
+      const code = N.readCode(q.get('room'), dev), who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
       if (code && N.codeDevice(code) !== dev) return refused(N.refuse(N.codeDevice(code)));
       const at = el('input', { id: 'lobby-code', value: code, placeholder: (dev === 'pc' ? 'P' : 'M') + '1234', maxLength: 6, autocomplete: 'off' }), bad = el('p', { className: 'err', textContent: err || '', hidden: !err });
       bad.setAttribute('role', 'alert');
       const say = function (t) { bad.textContent = t; bad.hidden = !t; };
       const go = function (make) {
-        name = N.cleanName(who.value);
-        if (!name) { say('이름을 먼저 적어 주세요.'); who.focus(); return; }
-        keep(name);
+        name = N.cleanName(who.value); keep(name);
         if (make) return enter('');
         const c = N.readCode(at.value, dev);
         if (!c) { say('방 코드는 ' + (dev === 'pc' ? 'P' : 'M') + '1234 처럼 글자 하나와 숫자 네 자리예요.'); at.focus(); return; }
@@ -60,13 +57,17 @@
         enter(c);
       };
       at.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) go(false); };
-      who.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing && at.value) go(false); }; // 링크로 온 사람은 이름만 적고 Enter
-      show('home', [
-        el('h1', { textContent: 'Jury Snow! 친구와 한 판' }), el('p', { textContent: '둘에서 넷까지. 빈자리는 컴퓨터가 채워요.' }),
-        el('label', { textContent: '이름', htmlFor: 'lobby-who' }), who,
-        el('label', { textContent: '받은 방 코드', htmlFor: 'lobby-code' }), el('div', { className: 'row' }, [at, btn('들어가기', function () { go(false); }, code ? 'go' : '')]), bad,
-        el('h2', { textContent: '코드가 없으면' }), btn('새 방 만들기', function () { go(true); }, code ? '' : 'go')
-      ], true);
+      who.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) go(!at.value); }; // 링크로 온 사람은 그 방으로, 아니면 새 방으로
+      const crew = opt.crew ? el('div', { className: 'crew' }, opt.crew().map(function (l) { return el('span', {}, l.map(function (src) { return el('img', { src: src, alt: '' }); })); })) : null;
+      const card = function (title, text, kids, cls) { return el('section', { className: 'way ' + (cls || '') }, [el('h2', { textContent: title }), el('p', { textContent: text })].concat(kids)); };
+      const join = card(code ? '초대받은 방' : '친구 방에 들어가기', code ? '이름을 적고 들어가면 돼요.' : '친구가 보낸 코드를 적어요.', [el('div', { className: 'row' }, [at, btn('들어가기', function () { go(false); }, code ? 'go' : '')]), bad], code ? 'main' : '');
+      const open = card('친구와 하기', '방을 만들고 링크를 보내요. 최대 네 명, 빈자리는 컴퓨터가 채워요.', [btn('새 방 만들기', function () { go(true); }, code ? '' : 'go')], code ? '' : 'main');
+      at.setAttribute('aria-label', '받은 방 코드');
+      show('home', [crew, el('h1', { textContent: 'Jury Snow!' }), el('p', { className: 'lead', textContent: '저마다 부대를 짜 와서, 최대 네 명이 한 눈밭에서 겨뤄요.' }),
+        el('div', { className: 'called' }, [el('label', { textContent: '이름', htmlFor: 'lobby-who' }), who]),
+        el('div', { className: 'ways' }, code ? [join, open] : [open, join]),
+        el('div', { className: 'alone' }, [btn('혼자 하기', function () { name = N.cleanName(who.value); keep(name); enter('', '', true); }), el('span', { textContent: '컴퓨터 셋까지와 겨뤄요' }), opt.practice ? btn('1:1 조작 연습', function () { name = N.cleanName(who.value); keep(name); opt.practice(); }, 'plain') : null])
+      ]);
       if (!name) who.focus();
     }
     function refused(msg) {
@@ -94,13 +95,14 @@
     function back() {
       let v = ''; try { v = sessionStorage.getItem(AGAIN) || ''; sessionStorage.removeItem(AGAIN); } catch (e) { /* 없는 것과 같다 */ }
       const code = N.readCode(q.get('room'), dev), at = v.split(' ');
-      if (!name || !code || at[1] !== code || N.codeDevice(code) !== dev) return home();
+      if (!code || at[1] !== code || N.codeDevice(code) !== dev) return home();
       enter(code, at[0]);
     }
     function forget() { q.delete('room'); history.replaceState(null, '', url); }
 
-    async function enter(code, again) {
+    async function enter(code, again, solo) {
       if (stopWait) return;
+      L.solo = solo === true;
       if (root.SnowVersion && root.SnowVersion.mixed) return home('새 판이 올라오는 중이라 게임 파일이 섞였어요. 1분쯤 뒤에 새로고침해 주세요.');
       const my = ++turn, live = function () { return my === turn; }, only = function (f) { return function (v) { if (live()) f(v); }; }; // 그만둔 뒤에 온 소식은 버린다
       let node = null;
@@ -112,16 +114,16 @@
         // 다시 연 뒤에는 중개 서버가 옛 연결을 놓을 때까지, 남은 친구가 방을 이어받을 때까지 몇 번 더 해 본다
         for (let i = 0; !S; i++) { try {
         made = !code || (again === 'host' && i % 2 === 0) || (again === 'moved' && i > 5 && i % 2 === 0);
-        node = await (isLocal ? N.transports.local() : N.transports.peer());
+        node = await (isLocal || L.solo ? N.transports.local() : N.transports.peer());
         if (!live()) { node.close(); return; }
         if (num('lag', 0) || num('jitter', 0)) N.transports.lag(node, num('lag', 0), num('jitter', 0));
-        S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
-          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n) { return root.SnowRivals.army(L.session.room.level, n); } } });
+        S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
+          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level) { return root.SnowRivals.army(level, n); } } });
         } catch (e) { if (!again || i > 9 || !live() || (e.kind !== 'taken' && e.kind !== 'missing')) throw e; node.close(); await new Promise(function (ok) { setTimeout(ok, 1200); }); if (!live()) return; } }
         if (!live()) { S.leave(); return; }
         L.session = S; const now = S.room;
         if (made) now.anyMap = true; // 방 정보에 함께 실려 모두에게 보인다. 처음에는 아무거나
-        q.set('room', now.code); history.replaceState(null, '', url);
+        if (!L.solo) q.set('room', now.code); history.replaceState(null, '', url);
         room(now);
       } catch (e) {
         if (node) node.close();
@@ -146,60 +148,76 @@
     function room(R) {
       const S = L.session;
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
-      if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready, me: s.id === S.mine.id }; })); return; }
-      const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), left = R.seats.filter(function (s) { return !s.ready; }).length;
+      if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
+      const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby', left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
+      const art = function (kind, name) { return opt.art ? el('img', { className: 'art', src: opt.art(kind, name), alt: '' }) : null; };
+      // 자리 넷. 방장은 준비가 따로 없고 시작을 누르면 그대로 나간다
       const seats = R.seats.map(function (s) {
-        const mark = el('small', { textContent: s.ready ? '골랐어요' : '고르는 중', className: s.ready ? 'yes' : '' });
-        // 2대2 면 누르는 자리다. 방장은 누구든, 나머지는 자기만 옮긴다
-        const can = pair && (host || s.id === mine.id) && R.phase === 'lobby';
-        return el(can ? 'button' : 'div', Object.assign({ className: 'seat' + (s.id === mine.id ? ' me' : '') }, can ? { type: 'button', title: '누르면 ' + (2 - s.team) + '팀으로 옮겨요', onclick: function () { S.side(s.id, 1 - s.team); } } : null), [face(s.name), el('span', { textContent: s.name + (s.id === R.host ? ' (방장)' : '') + (s.id === mine.id ? ' · 나' : '') }), mark]);
+        const me = s.id === mine.id, boss = s.id === R.host, pal = pair && s.team === mine.team;
+        const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [
+          art(me ? 'me' : pal ? 'pal' : 'foe', s.name), el('b', { className: 'nm', textContent: s.name }), el('small', { textContent: (boss ? '방장' : s.ready ? '준비 끝!' : '부대 고르는 중') + (me ? ' · 나' : '') })]);
+        // 2대2: 방장은 누구든, 나머지는 자기만 옮긴다
+        if (pair && calm && (host || me)) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
+        return card;
       });
-      const empty = function () { return el('div', { className: 'seat bot' }, [el('span', { textContent: '빈자리' }), el('small', { textContent: '안 오면 컴퓨터가 싸워요' })]); };
-      if (!pair) for (let i = R.seats.length; i < R.size; i++) seats.push(empty());
+      // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다
+      const nBots = Math.max(0, R.size - R.seats.length), botTeam = pair ? N.botSides(R) : [];
+      const bots = Array.from({ length: nBots }, function (_, i) {
+        const label = '컴퓨터' + (nBots > 1 ? i + 1 : ''), s = el('select', { disabled: !host, onchange: function () { S.set({ bot: [i, s.value] }); } }, LEVELS.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
+        s.value = R.bots[i]; s.setAttribute('aria-label', label + ' 솜씨');
+        const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
+        if (off) off.setAttribute('aria-label', label + ' 빼기');
+        return el('div', { className: 'seat bot' }, [off, art('bot'), el('b', { className: 'nm', textContent: label }), s, L.solo ? null : el('small', { textContent: '친구가 오면 비켜 줘요' })]);
+      });
+      if (!pair) {
+        seats.push.apply(seats, bots);
+        for (let i = R.size; i < N.MAX; i++) seats.push(host ? btn('+ 컴퓨터', function () { S.set({ size: R.size + 1 }); }, 'seat none') : el('div', { className: 'seat none', textContent: '빈자리' }));
+      }
       const side = function (t) {
-        const l = seats.filter(function (e, i) { return R.seats[i].team === t; }), n = l.length;
-        if (fit2) while (l.length < 2) l.push(empty());
-        return el('div', { className: 'side' + (mine.team === t ? ' mine' : '') }, [el('h3', {}, [document.createTextNode((t + 1) + '팀'), mine.team === t ? el('b', { textContent: '우리 편' }) : n ? null : el('small', { textContent: '컴퓨터끼리' })])].concat(l));
+        const l = seats.filter(function (e, i) { return R.seats[i].team === t; });
+        l.push.apply(l, bots.filter(function (e, i) { return botTeam[i] === t; }));
+        return el('div', { className: 'side' + (mine.team === t ? ' mine' : '') }, [el('h3', { textContent: (mine.team === t ? '우리 편' : '상대 편') })].concat(l));
       };
       const all = cards();
       if (!mine.ready || !choice) choice = (choice && all.find(function (p) { return p.key === choice.key && p.army; })) || all.find(function (p) { return p.army; });
+      const lock = mine.ready && !host;
       const pickRow = all.map(function (p) {
-        const b = el('button', { type: 'button', disabled: mine.ready, className: p.army ? '' : 'bad', onclick: function () { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' })]);
+        const b = el('button', { type: 'button', disabled: lock, className: p.army ? '' : 'bad', onclick: function () { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' }),
+          p.army && opt.unit ? el('span', { className: 'men' }, p.army.slots.map(function (s) { return el('i', {}, [el('img', { src: opt.unit(s.unit), alt: '' }), el('em', { textContent: s.count })]); })) : null]);
         b.setAttribute('aria-pressed', String(p.key === choice.key)); return b;
       });
-      const choose = function (label, list, value, key) {
-        const s = el('select', { disabled: !host, onchange: function () { S.set({ [key]: key === 'size' ? Number(s.value) : key === 'pair' || key === 'items' ? s.value === 'true' : s.value }); } }, list.map(function (o) { return el('option', { value: o[0], textContent: o[1] }); }));
-        s.value = value; return el('label', {}, [document.createTextNode(label), s]);
-      };
+      // 둘 가운데 하나를 고르는 단추. 방장만 누른다
+      const seg = function (id, list, value) { const e = el('div', { className: 'seg', id: id }, list.map(function (o) { const b = btn(o[1], function () { S.set(o[0]); }); b.disabled = !host; b.setAttribute('aria-pressed', String(o[2] === value)); return b; })); return e; };
       const maps = MAP.listFor(N.mapsFor(R.size, pair)).map(function (o) {
         const b = el('button', { type: 'button', disabled: !host, innerHTML: MAP.pic(o.id) + '<span>' + o.name + '</span>', onclick: function () { S.room.anyMap = o.id === MAP.ANY; S.set(S.room.anyMap ? {} : { map: o.id }); } });
         b.setAttribute('aria-pressed', String(o.id === (R.anyMap ? MAP.ANY : R.map))); b.setAttribute('aria-label', o.name + '. ' + o.say); return b;
       });
-      const noPhone = dev === 'phone' && !opt.phoneBattle, can = S.canStart() && !noPhone;
-      const start = host ? Object.assign(btn('시작', function () { start.disabled = true; if (S.room.anyMap) { const l = N.mapsFor(S.room.size, N.paired(S.room)); S.set({ map: l[Math.floor(Math.random() * l.length)].id }); }; S.start().then(function () { if (!view && L.session) room(L.session.room); }); }, 'go'), { disabled: !can, id: 'lobby-start' }) : null;
-      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : R.phase === 'battle' ? '친구들이 아직 싸우는 중이에요' : left ? left + '명이 부대를 고르는 중' : !fit2 ? '두 명씩 편을 나눠 주세요' : host ? '모두 골랐어요' : '방장이 시작하기를 기다려요';
+      const noPhone = dev === 'phone' && !opt.phoneBattle, can = host && calm && !S.asking && !left && fit2 && !noPhone;
+      const start = host ? Object.assign(btn('시작', function () {
+        start.disabled = true; S.setReady(true);
+        if (S.room.anyMap) { const l = N.mapsFor(S.room.size, N.paired(S.room)); S.set({ map: l[Math.floor(Math.random() * l.length)].id }); }
+        S.start().then(function () { if (!view && L.session) room(L.session.room); });
+      }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비', function () { S.setReady(!mine.ready); }, mine.ready ? 'big' : 'go'), { id: 'lobby-ready' });
+      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '' : '링크를 보내 친구를 불러요. 컴퓨터와 바로 시작해도 돼요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
       const at = box.scrollTop, focus = box.contains(document.activeElement) ? Array.from(box.querySelectorAll('button,select')).indexOf(document.activeElement) : -1;
       show('room', [clash(R),
-        el('div', { className: 'row' }, [el('div', { className: 'code', textContent: R.code }), btn('초대 링크 복사', share), btn('나가기', leave), el('p', { textContent: '친구에게 코드나 링크를 보내 주세요. ' + (R.device === 'pc' ? '컴퓨터' : '휴대폰') + '로만 들어올 수 있어요.' })]),
+        el('div', { className: 'top' }, [
+          L.solo ? el('h1', { textContent: '혼자 하기' }) : el('div', { className: 'code', textContent: R.code, title: '방 코드' }),
+          L.solo ? null : btn('초대 링크 복사', share, 'invite'),
+          R.size === N.MAX ? seg('lobby-pair', [[{ pair: false }, '각자 싸우기', false], [{ pair: true }, '2대2', true]], pair) : null,
+          btn('나가기', leave, 'plain')]),
+        pair ? el('div', { className: 'sides' }, [side(mine.team), el('b', { className: 'vs', textContent: 'VS' }), side(1 - mine.team)]) : el('div', { className: 'seats' }, seats),
         el('div', { className: 'two' }, [
           el('section', {}, [
-            pair ? el('div', { className: 'sides' }, [side(0), side(1)]) : el('div', { className: 'seats' }, seats),
-            pair ? el('p', { className: 'hint' + (fit2 ? '' : ' bad'), textContent: fit2 ? (host ? '이름을 누르면 다른 편으로 옮겨요.' : '내 이름을 누르면 다른 편으로 옮겨요.') : '한 편에 두 명씩이어야 시작해요. 이름을 눌러 옮겨 주세요.' }) : null,
-            el('h2', { textContent: host ? '이번 판' : '이번 판 (방장이 정해요)' }),
-            el('div', { className: 'row opts' }, [
-              choose('인원', [2, 3, 4].map(function (n) { return [n, n + '명']; }), R.size, 'size'),
-              R.size === 4 ? choose('편', [[false, '각자 싸우기'], [true, '2대2']], R.pair, 'pair') : null,
-              R.size > R.seats.length ? choose('컴퓨터', LEVELS, R.level, 'level') : null,
-              dev === 'pc' ? choose('하늘 선물', [[true, '켬'], [false, '끔']], R.items, 'items') : null]), // 휴대폰 전투 화면은 아직 선물을 그리지 않는다
-            el('div', { className: 'maps' + (maps.length < 5 ? ' few' : '') }, maps)]),
+            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit ? btn('직접 짜기', function () { edit(choice.key); }, 'edit') : null]),
+            el('div', { className: 'picks' }, pickRow)]),
           el('section', {}, [
-            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대 (친구에게는 안 보여요)' }), opt.edit ? btn('직접 짜기', function () { edit(choice.key); }, 'edit') : null]),
-            el('div', { className: 'picks' }, pickRow)])
-        ]),
-        el('div', { className: 'foot' }, [btn(mine.ready ? '다시 고르기' : '이 부대로 할래요', function () { S.setReady(!mine.ready); }, mine.ready ? '' : 'go'), el('span', { textContent: say }), start])
+            el('div', { className: 'deck' }, [el('h2', { textContent: '맵' }), host ? null : el('small', { textContent: '방장이 골라요' })]),
+            el('div', { className: 'maps' + (maps.length < 5 ? ' few' : '') }, maps),
+            dev === 'pc' ? el('div', { className: 'gift' }, [el('span', { textContent: '하늘 선물' }), seg('lobby-items', [[{ items: true }, '켬', true], [{ items: false }, '끔', false]], R.items)]) : null])]), // 휴대폰 전투 화면은 아직 선물을 그리지 않는다
+        el('div', { className: 'foot' }, [el('span', { className: fit2 ? '' : 'bad', textContent: say }), start])
       ]);
       box.scrollTop = at; if (focus >= 0) { const e = box.querySelectorAll('button,select')[focus]; if (e) e.focus({ preventScroll: true }); }
-      box.querySelector('.foot button').id = 'lobby-ready';
     }
     // 방장: 판본이 다른 친구를 돌려보낸 뒤 방 위에 남겨 두는 알림. 그 친구가 들어오거나 닫으면 없어진다
     function clash(R) {
@@ -224,7 +242,7 @@
       m.ready = function () { if (L.session && L.match === m) L.session.loaded(); };
       m.leave = leave;
       view = { stop: null };
-      view = opt.play(stage, m, function () { stop(); if (L.session) room(L.session.room); }) || view;
+      view = opt.play(stage, m, function () { stop(); if (L.session) room(L.session.room); }, L.solo) || view;
     }
 
     root.addEventListener('pagehide', function () { if (L.session) L.session.leave(); });

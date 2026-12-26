@@ -3,13 +3,13 @@
 (function (G) {
   'use strict';
   const q = new URLSearchParams(location.search);
-  if (!G || !G.net || G.phone || (!q.has('room') && !q.has('net') && !q.has('friends'))) return;
+  if (!G || !G.net || G.phone || (q.has('practice') && !q.has('room'))) return;
   const box = document.createElement('div');
   box.id = 'lobby';
   document.body.append(box);
 
-  function play(stage, m, done) {
-    const o = { players: m.battle.players.map(function (p, i) { return Object.assign({ team: p.team }, m.cfg.players[i].army); }), me: m.me, bots: [], seed: m.cfg.seed, battle: m.battle, net: m,
+  function play(stage, m, done, alone) {
+    const o = { players: m.battle.players.map(function (p, i) { return Object.assign({ team: p.team }, m.cfg.players[i].army); }), me: m.me, bots: [], seed: m.cfg.seed, battle: m.battle, net: m, alone: alone,
       leave: function () { box.hidden = false; done(); } };
     m.hooks.before = G.net.before; m.hooks.after = G.net.after;
     m.hooks.rebuilt = function (b) { G.start(Object.assign(o, { battle: b })); };
@@ -35,7 +35,11 @@
     };
     return (M.last ? [one('last', '내가 짠 부대', M.last)] : []).concat(M.saved.map(function (a, i) { return a && one(String(i), a.name, a); }).filter(Boolean));
   }
-  G.lobby = window.SnowLobby.mount(box, { play: play, edit: edit, editEnd: function () { G.UI.undress(false); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
-    heroFace: function (name) { const look = window.SnowLooks.lookFor(name); return look.fur ? G.V.face('rabbitHero', G.COLOR.me, look) : ''; } // 이름 차림새의 얼굴 그림. 보통 이름이면 없다
+  // 첫 화면의 그림: 네 사람의 부대를 저마다의 색으로
+  function crew() { return [['thrower', 'shield'], ['rabbitHero', 'shovel'], ['sled', 'healer'], ['sniper', 'drummer']].map(function (l, i) { return l.map(function (id) { return G.V.face(id, i); }); }); }
+  G.lobby = window.SnowLobby.mount(box, { crew: crew, practice: function () { G.friends.close(); }, play: play, edit: edit, editEnd: function () { G.UI.undress(false); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
+    // 자리의 그림: 사람은 눈토끼 영웅(이름 이스터에그 여섯 가지면 그 차림새), 컴퓨터는 던지기꾼. 전투와 같이 나는 파랑, 같은 편은 보라(2), 상대는 빨강이다. 어떤 부대인지는 알려 주지 않는다
+    art: function (kind, name) { const C = G.COLOR; if (kind === 'bot') return G.V.face('thrower', C.foe); return G.V.face('rabbitHero', kind === 'pal' ? 2 : C[kind], window.SnowLooks.lookFor(name)); },
+    unit: function (id) { return G.V.face(id, G.COLOR.me); }
   });
 })(window.SnowGame);

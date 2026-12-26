@@ -23,7 +23,7 @@
   // G.tale: 이 판의 이야기. out[사람]: 다 쓰러진 스텝, by[누가][누구를]: 쓰러뜨린 수, storm[누구]: 눈폭풍에 쓰러진 수. 맞추느라 전투를 다시 만들어도(net 의 rebuilt) 이어 간다
   function enter(o) { const same = o.net && o === G.match; G.watching = false; const b = o.battle || make(o); G.match = o; G.battle = b; W.build(b, o.me); if (!same) W.setZoom(conf.zoom || 1); V.start(b, o.me); I.reset(); G.sel.clear(); G.hover = undefined; W.jump(...front(3)); bank = 0; if (!same) { trend = []; G.tale = { out: [], by: b.players.map(() => b.players.map(() => 0)), storm: b.players.map(() => 0) }; } endAt = 0; said = false; V.after = 0; }
   G.start = (o) => {
-    G.seed = o.seed; enter(o); G.setLevel(conf.level); if (!o.bots.length) { G.speed = 1; G.noFog = false; W.fog.on = true; }
+    G.seed = o.seed; enter(o); G.setLevel(conf.level); if (!o.bots.length) { G.speed = 1; if (o.alone) o.net.held = false; G.noFog = false; W.fog.on = true; }
     G.playing = true; G.paused = false; G.Ease.start(); document.getElementById('paused').hidden = true; I.all(); UI.battle(); I.lookAt(...front(4)); { const map = window.SnowMapPick.of(W.field), [x, y] = front(11), at = front(4)[1]; if (map) V.say(x, Math.max(at - 2.5, y), map.name, '#ffffff', 32, 2.6); }
   };
   // 혼자 하는 판: 나는 0번, 1번은 컴퓨터
@@ -68,7 +68,7 @@
   G.result = () => (G.match.net && G.match.net.summary ? G.match.net.summary.result : G.battle.result);
   function finish() { said = true; const r = G.result(), win = r.winner === mine(G.battle); V.say(W.x, W.y, win ? '이겼다!' : r.winner < 0 ? '비겼다' : '졌다…', win ? '#ffe08a' : '#ffffff', 44, 2.4); G.sound(win ? 'win' : 'lose'); }
   // 다른 창에 다녀오면 멈춰 둔다
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.playing && !G.battle.over && G.match.bots.length) UI.pause(true); last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.playing && !G.battle.over && (G.match.bots.length || G.match.alone)) UI.pause(true); last = performance.now(); });
 
   if (G.phone) { // 휴대폰용은 따로 만든다. 컴퓨터로 옮겨 갈 주소만 건넨다
     const N = window.SnowNet, room = new URLSearchParams(location.search).get('room'), box = document.getElementById('phone'), url = N.homeUrl(room), tap = box.querySelector('button'); box.hidden = false; box.querySelector('small').textContent = url;

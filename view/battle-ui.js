@@ -90,7 +90,7 @@
   U.setup = () => {
     const held = $('setup').hidden || !$('setup').firstElementChild ? null : (document.activeElement && document.activeElement.dataset.f) || picking; picking = '';
     const box = $('setup'); box.hidden = false; $('hud').hidden = true; $('result').hidden = true; $('help').hidden = $('lab').hidden = true; const scroll = box.scrollTop, tier = G.buffTier(slots), good = G.valid(slots), sheet = el('div', 'sheet'), dressing = !!G.net.pick; // 대기실에서 부대를 꾸미러 왔다
-    sheet.innerHTML = `${dressing ? '<div class="head"><h1>부대 짜기</h1><div id="mates"></div></div><p class="lead">친구에게는 싸움이 시작될 때까지 보이지 않아요.</p>' : '<div class="head"><h1>Jury Snow!</h1><label id="called">이름 <input maxlength="10" autocomplete="off" spellcheck="false" placeholder="안 적어도 돼요" data-f="called"></label><div class="seg" id="mode"><button aria-pressed="true">컴퓨터와 하기</button><button id="friends" aria-pressed="false">친구와 하기</button></div></div><p class="lead">부대를 고르고, 눈밭의 상대를 모두 쓰러뜨리면 이겨요. 상대가 누구를 데려왔는지는 만나 봐야 알아요.</p>'}
+    sheet.innerHTML = `${dressing ? '<div class="head"><h1>부대 짜기</h1><div id="mates"></div></div><p class="lead">친구에게는 싸움이 시작될 때까지 보이지 않아요.</p>' : '<div class="head"><h1>1:1 조작 연습</h1><label id="called">이름 <input maxlength="10" autocomplete="off" spellcheck="false" placeholder="안 적어도 돼요" data-f="called"></label><div class="seg" id="mode"><button id="friends">← 대기실로</button></div></div><p class="lead">부대를 고르고, 눈밭의 상대를 모두 쓰러뜨리면 이겨요. 상대가 누구를 데려왔는지는 만나 봐야 알아요.</p>'}
       <div class="cols"><section><div id="left"><h2>추천 부대</h2><div id="presets"></div></div></section><section><div class="head mine"><h2>내 부대</h2>${flagChip()}<button id="shelfB" data-f="shelf">저장한 부대 ▸</button></div>${lost.length ? `<p id="lost">안 맞던 것: ${lost.map(G.friends.esc).join(' · ')}</p>` : ''}<div id="slots"></div>
       ${purse(tier)}</section></div>
       <div id="start">${dressing ? '<button class="ghost" id="back">방으로 돌아가기</button>' : '<div class="row"><span>상대 솜씨</span><div class="seg" id="level"></div></div><div class="row"><span>맵</span><div id="maps"></div></div><div class="seg" id="gifts"></div>'}<button class="big" id="go" data-f="go">${dressing ? '이 부대로 하기' : '바로 싸우기'}<span class="key">Enter</span></button></div>`;
@@ -349,7 +349,7 @@
     segment($('fogO'), [[false, '켬'], [true, '끔 (모두 보기)']], () => !!G.noFog, (v) => { G.noFog = v; W.fog.on = !v; }); segment($('lv'), G.LEVELS.map((l) => [l.id, l.name, l.say]), () => G.level, (v) => G.setLevel(v));
     for (const [t, f] of [['같은 판 다시', () => G.again(true)], ['상대 바꿔 다시', () => G.again(false)], ['부대 다시 짜기', () => G.quit()]]) { const b = el('button', '', t); b.onclick = () => { p.hidden = true; f(); }; $('again').append(b); } $('labNote').textContent = `판 번호 ${G.seed} · F10 을 누르면 멈춰요`;
   };
-  U.pause = (on = !G.paused) => { if (!G.playing) return; if (on && !G.match.bots.length) { U.toast('사람과 겨룰 때는 멈출 수 없어요'); return; } G.paused = on; $('paused').hidden = !on; if (!$('lab').hidden) { $('lab').hidden = true; U.lab(); } };
+  U.pause = (on = !G.paused) => { if (!G.playing) return; if (on && !G.match.bots.length && !G.match.alone) { U.toast('사람과 겨룰 때는 멈출 수 없어요'); return; } G.paused = on; if (G.match.alone) G.match.net.held = on; $('paused').hidden = !on; if (!$('lab').hidden) { $('lab').hidden = true; U.lab(); } };
   U.escape = () => { if (!$('help').hidden || !$('lab').hidden) { $('help').hidden = $('lab').hidden = true; } };
 
   // ───────── 결과 ─────────

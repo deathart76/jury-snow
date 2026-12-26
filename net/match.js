@@ -37,7 +37,7 @@
       this.hostDelay = 2; this.trust = true; this.bad = 0; this.hostResult = null; this.told = false; this.asked = -1000;
       this.stat = { starved: 0, rebuilt: 0, waited: 0 };
       this.build();
-      if (this.host) this.cfg.players.forEach((p, i) => { if (p.id === null) this.addAi(i, this.cfg.level); });
+      if (this.host) this.cfg.players.forEach((p, i) => { if (p.id === null) this.addAi(i, p.level); });
     }
 
     build() {
@@ -199,7 +199,7 @@
     // 방장을 이어받는다. gone: 이미 나간 사람들
     promote() {
       this.host = true; this.held = false; this.trust = true; this.bank = 0; this.last = performance.now(); this.waitName = '';
-      this.cfg.players.forEach((p, i) => { if (p.id === null) this.addAi(i, this.cfg.level); else if (p.gone && !this.ais.has(i)) this.addAi(i, 'normal'); });
+      this.cfg.players.forEach((p, i) => { if (p.id === null) this.addAi(i, p.level); else if (p.gone && !this.ais.has(i)) this.addAi(i, 'normal'); });
       if (this.hooks.wait) this.hooks.wait('');
     }
 

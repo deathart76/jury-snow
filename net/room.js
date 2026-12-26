@@ -1,7 +1,7 @@
 // 방에 관한 순수한 규칙: 기기 종류, 방 코드, 이름, 부대와 명령 검사, 방 정보. 통신도 화면도 모른다.
 (function (N) {
   'use strict';
-  const VERSION = 5, MAX = 4;
+  const VERSION = 6, MAX = 4, LEVELS = ['easy', 'normal', 'hard']; // LEVELS: 컴퓨터 자리에서 고를 수 있는 솜씨
   // 코드의 첫 글자가 기기 종류다. 그래서 PC 방과 휴대폰 방의 코드는 겹치지 않는다
   const KIND = { pc: 'P', phone: 'M' };
 
@@ -47,7 +47,7 @@
   function emptier(seats) { return onSide(seats, 1) < onSide(seats, 0) ? 1 : 0; }
   // 한 편에 셋이 모이면 시작할 수 없다. 모자란 자리는 컴퓨터가 채운다
   function sidesFit(R) { return !paired(R) || (onSide(R.seats, 0) <= 2 && onSide(R.seats, 1) <= 2); }
-  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; for (const s of R.seats) s.team = s.team === 1 ? 1 : 0; return R; }   // 받은 방 정보
+  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); for (const s of R.seats) s.team = s.team === 1 ? 1 : 0; return R; }   // 받은 방 정보
   // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
   function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
   function mapFits(id, size, pair) { return mapsFor(size, pair).some(function (m) { return m.id === id; }); }
@@ -57,6 +57,8 @@
     if (cfg.pair !== true) return cfg.pair === undefined && cfg.players.every(function (p) { return p.team === undefined; }) ? '' : '편을 읽지 못했어요';
     return cfg.players.length === 4 && onSide(cfg.players, 0) === 2 && onSide(cfg.players, 1) === 2 ? '' : '편이 두 명씩이 아니에요';
   }
+  // 컴퓨터가 앉을 편. 시작할 때(session.js)와 대기실의 그림이 같은 차례로 정한다
+  function botSides(R) { const l = R.seats.map(function (s) { return { team: s.team }; }), out = []; while (l.length < R.size) { const t = emptier(l); out.push(t); l.push({ team: t }); } return out; }
   function mapTrouble(cfg) { return mapFits(cfg.map, cfg.players.length, cfg.pair === true) ? '' : '사람 수에 맞지 않는 맵이에요'; }
   function newId() { return Array.from(crypto.getRandomValues(new Uint32Array(3)), function (n) { return n.toString(36); }).join(''); }
 
@@ -114,5 +116,5 @@
     return 'both';
   }
 
-  Object.assign(N, { MAX: MAX, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
+  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, botSides: botSides, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
 })(window.SnowNet = window.SnowNet || {});

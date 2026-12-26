@@ -1,4 +1,5 @@
 // 친구와 하기: 대기실을 열고 닫기, 함께 싸우는 사람의 이름과 색. 통신은 net/ 과 lobby* 가 한다.
+// 게임을 열면 대기실이 첫 화면이다. ?practice 면 컴퓨터와 1:1 로 조작을 연습하는 준비 화면으로 바로 간다.
 // 여는 것만으로는 바깥에 접속하지 않는다. 접속은 대기실에서 방을 만들거나 들어갈 때 lobby.js 가 시작한다.
 (function (G) {
   'use strict';
@@ -50,14 +51,12 @@
   }
 
   const box = () => $('lobby'), open = () => { const e = box(); return !!e && !e.hidden; };
-  // 대기실이 덮고 있는 동안에는 뒤의 준비 화면을 자판으로도 못 누르게 하고, 대기실의 첫 화면에는 돌아갈 단추를 단다
+  // 대기실이 덮고 있는 동안에는 뒤의 준비 화면을 자판으로도 못 누르게 하고, 대기실의 첫 화면이 준비 화면을 가린다(lobby.css)
   function mind() {
-    const e = box(); $('setup').inert = open(); if (!e) return;
-    const home = e.querySelector('[data-screen=home],[data-screen=refused]'); if (!home || home.querySelector('#solo')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'solo'; b.textContent = '← 컴퓨터와 하기'; b.onclick = close; home.prepend(b);
+    const e = box(); $('setup').inert = open();
   }
   const eye = new MutationObserver(mind);
-  function address(on) { const u = new URL(location.href); for (const k of ['room', 'friends', 'net']) if (!on || k !== 'net') u.searchParams.delete(k); if (on) u.searchParams.set('friends', '1'); history.replaceState(null, '', u); }
+  function address(on) { const u = new URL(location.href); for (const k of ['room', 'friends', 'net']) if (!on || k !== 'net') u.searchParams.delete(k); u.searchParams.delete('practice'); if (!on) u.searchParams.set('practice', '1'); history.replaceState(null, '', u); }
   function watch() { const e = box(); if (e) eye.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); mind(); }
   // 새로고침 없이 연다. 고르던 부대가 그대로 남는다
   function show() {
