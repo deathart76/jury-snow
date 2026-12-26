@@ -39,7 +39,7 @@
     hard: [
       [['thrower', 26], ['shield', 7], ['healer', 5], ['sniper', 5], ['shovel', 5]],
       [['sniper', 8], ['shield', 7], ['thrower', 23], ['healer', 5]],
-      [['sled', 14], ['shovel', 20], ['healer', 6], ['thrower', 8]],
+      [['sled', 9], ['shield', 5], ['healer', 5], ['thrower', 24]],
       [['cannon', 9], ['shield', 7], ['trapper', 8], ['shovel', 10], ['healer', 4]],
       [['wolfRider', 12], ['shovel', 14], ['thrower', 14], ['healer', 5], ['drummer', 1]],
       [['wolfRider', 9], ['shovel', 24], ['thrower', 13], ['healer', 4]],

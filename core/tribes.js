@@ -37,6 +37,22 @@
     if (src.gk === 'flame') dmg = Math.floor(dmg * mult(T.flame.dmgLow, T.flame.dmgHigh, src.flame, T.flame.max) / 1000);
     else if (src.gk === 'grow') dmg = Math.floor(dmg * mult(T.grow.dmgLow, T.grow.dmgHigh, src.grow, T.grow.max) / 1000);
     if (v.gk === 'grow') dmg = Math.floor(dmg * mult(T.grow.takeLow, T.grow.takeHigh, v.grow, T.grow.max) / 1000);
+    const near = how === 'atk' && !!src.atk && (src.atk.kind === 'melee' || src.atk.kind === 'sweep');   // 붙어서 때린 평타인가
+    // 녹는 눈덩이: 불길이 센 불꽃 병사는 눈사람이 멀리서 던진 눈(눈 공격 평타)을 덜 아프게 맞는다. 불길이 닳으면 그대로 맞는다(snowball: { low, high } 는 불길 0 과 가득일 때의 ‰)
+    const melt = T.flame.snowball;
+    if (melt && v.gk === 'flame' && how === 'atk' && !near && src.tribe === 'snow' && !!src.atk && src.atk.dtype === 'snow') {
+      const m = mult(melt.low, melt.high, v.flame, T.flame.max);
+      if (m < 1000) {
+        dmg = Math.floor(dmg * m / 1000);
+        if (b.now - v.meltT >= T.contactEvery) { v.meltT = b.now; b.ev({ k: 'melt', id: v.id, by: src.id }); }   // 화면용: 눈덩이가 녹았다(유닛마다 contactEvery 스텝에 한 번)
+      }
+    }
+    // 언 뿌리: 그 진영이 붙어서 때린 뿌리는 rootCold 스텝 동안 뿌리로 낫지 못한다(rootCold: { 진영: 스텝 })
+    const cold = T.rootCold ? T.rootCold[src.tribe] : 0;
+    if (cold > 0 && near && v.rooted) {
+      if (v.rootCold <= 0) b.ev({ k: 'root', what: 'cold', id: v.id, by: src.id });   // 화면용: 뿌리가 얼었다(얼어 있는 동안 다시 맞아도 한 번만)
+      if (cold > v.rootCold) v.rootCold = cold;
+    }
     return dmg;
   }
   function tickGauge(b) {
@@ -61,7 +77,7 @@
   function onUnit(b, u, player, def) {
     u.tribe = player.tribe; u.gk = ''; u.flame = 0; u.grow = 0; u.fought = NEVER; u.contactT = NEVER;
     u.ember = 0; u.emberT = 0; u.emberBy = -1; u.emberSpreadT = NEVER; u.rose = false;
-    u.rooted = false; u.rootN = 0; u.uprootT = 0; u.rootW = 0; u.rootZone = -1; u.rootAge = 0; u.trailN = 0;
+    u.rooted = false; u.rootN = 0; u.uprootT = 0; u.rootW = 0; u.rootZone = -1; u.rootAge = 0; u.trailN = 0; u.rootCold = 0; u.meltT = NEVER;
     if (def.root) b.rootOn = true;
     if (def.trail) b.trailOn = true;
     if ((def.skills || []).some(function (k) { return k.p && k.p.autoLob; })) b.lobOn = true;
@@ -110,7 +126,8 @@
     // 누가 쓰러뜨렸는지는 따지지 않는다(곁에서 쓰러지기만 하면 된다). 찬바람을 맞고 있으면 안 낫는다
     const K = b.R.tribe.enabled ? b.R.tribe.flame.kindle : null;
     if (K && K.permille > 0 && !u.guide) {
-      const part = Math.min(K.cap, Math.floor(K.permille * u.price / 100)), ids = [];
+      const body = K.bodyPermille ? K.bodyPermille[u.tribe] : undefined;   // 쓰러진 몸의 진영에 따른 배율(‰, 없으면 1000). 마른 풀과 나무는 좋은 불쏘시개다
+      const part = Math.min(K.cap, Math.floor(Math.floor(K.permille * (body === undefined ? 1000 : body) / 1000) * u.price / 100)), ids = [];
       for (const o of b.bodies) {
         if (!o.alive || o.team === u.team || o.gk !== 'flame' || o.hp >= o.maxHp || o.chill > 0) continue;
         if (len(o.x - u.x, o.y - u.y) > K.radius) continue;
@@ -125,7 +142,7 @@
   function onHash(b, add) {
     if (b.tribeOn) for (const u of b.units) { add(u.flame); add(u.grow); add(u.fought); add(u.contactT); }
     for (const z of b.patches) { add(z.id); add(z.kno); add(z.owner); add(z.by); add(z.x); add(z.y); add(z.r); add(z.until); add(z.rise ? z.rise.tr : -1); }
-    if (b.rootOn) for (const u of b.units) { add(u.rooted ? 1 : 0); add(u.rootN); add(u.uprootT); add(u.rootAge); add(u.rootZone); }
+    if (b.rootOn) for (const u of b.units) { add(u.rooted ? 1 : 0); add(u.rootN); add(u.uprootT); add(u.rootAge); add(u.rootZone); add(u.rootCold); }
     if (b.trailOn) for (const u of b.units) add(u.trailN);
     if (b.emberOn) for (const u of b.units) { add(u.ember); add(u.emberT); add(u.emberBy); add(u.emberSpreadT); }
   }
@@ -323,7 +340,9 @@
       const moving = len(u.vx, u.vy) > stop;
       if (u.rooted) {
         if (moving) { dropRoot(b, u, 'move'); u.uprootT = R.uproot; continue; }
-        if (R.regenEvery > 0 && ++u.rootAge % R.regenEvery === 0 && u.chill <= 0 && u.hp < u.maxHp) b.addHeal(u, Math.floor(u.maxHp * R.regenPermille / 1000), null);
+        const frozen = u.rootCold > 0;   // 언 뿌리: 얼어 있는 스텝에는 뿌리로 낫지 못한다
+        if (frozen && --u.rootCold === 0) b.ev({ k: 'root', what: 'thaw', id: u.id });
+        if (R.regenEvery > 0 && ++u.rootAge % R.regenEvery === 0 && u.chill <= 0 && !frozen && u.hp < u.maxHp) b.addHeal(u, Math.floor(u.maxHp * R.regenPermille / 1000), null);
         continue;
       }
       if (moving) { u.rootN = 0; continue; }
@@ -340,7 +359,7 @@
     if (u.rooted) u.w = u.rootW;
     if (u.rooted && u.rootZone >= 0) { const z = b.patches.find(function (o) { return o.id === u.rootZone; }); if (z) b.removeZone(z, 'root'); }
     const was = u.rooted;
-    u.rooted = false; u.rootN = 0; u.rootZone = -1; u.rootAge = 0;
+    u.rooted = false; u.rootN = 0; u.rootZone = -1; u.rootAge = 0; u.rootCold = 0;
     if (why === 'fall') u.uprootT = 0;
     if (was) b.ev({ k: 'root', what: 'off', id: u.id, why: why });
   }

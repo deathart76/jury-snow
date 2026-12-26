@@ -266,7 +266,7 @@
       // 썰매가 지쳤거나 겨누는 중이라는 표시
       if (u.act === 'windup' && u.atk.aimLine && u.actTarget >= 0 && G.Ruse.spot(u.actTarget)) { const q = G.Ruse.spot(u.actTarget), g = { x: q.rx ?? q.x, y: q.ry ?? q.y }, d = Math.hypot(g.x - x, g.y - y); if (d > 0.1) crowd.fx('rope', (x + g.x) / 2, 0.6, (y + g.y) / 2, [d, 0.05, 0.05], u.team === me ? '#aeeaff' : '#ff9a86', [0, Math.atan2(-(g.y - y), g.x - x) * 180 / PI, 0]); }
       if (u.hero && G.Song.sag(u) > 0.4) dreads.push([u, x, y]);
-      s.bar += (u.hp - s.bar) * (1 - Math.exp(-real * 5)); const huff = own && u.tired > 0 && !huffs.has(u.slot); if (huff) huffs.add(u.slot); const low = G.Items.warm(u) > 0.5 ? u.maxHp : u.maxHp * (LOOK.hurt - (u.hero ? 0 : 0.25 * busy(x, y))); if (u.hp < low || G.hover === u.id || huff || (own && hidden)) bars.push([u, s, x, y, on, huff, low]); // 막대는 꽤 다친 유닛만, 헉헉은 부대마다 하나만
+      s.bar += (u.hp - s.bar) * (1 - Math.exp(-real * 5)); const huff = own && u.tired > 0 && !huffs.has(u.slot); if (huff) huffs.add(u.slot); const low = G.Items.warm(u) > 0.5 ? u.maxHp : u.maxHp * (LOOK.hurt - (u.hero ? 0 : 0.25 * busy(x, y))); if (u.hp < low || G.hover === u.id || huff || (own && (hidden || u.hero))) bars.push([u, s, x, y, on, huff, low]); // 막대는 꽤 다친 유닛만, 헉헉은 부대마다 하나만
       if (u.guide && own && u.job) { V.flare = { x: u.job.x, y: u.job.y, r: u.skill.p.radius, t: wall, till: b.now + 27 }; }
     }
     for (const [x, y, r] of heads) chosen.lay(x, y, r + 0.12, '#8dffc4', 0.9, 0.0145); for (const [x, y, r] of heads) chosen.lay(x, y, r + 0.36, '#2f6cf5', 0.75, 0.0135); for (const [x, y, r] of rest) chosen.lay(x, y, r + 0.16, '#8dffc4', 0.85, 0.012); // 앞에 선 병종은 녹색 둘레에 파란 겹이 하나 더 있다. 색이 아니라 겹으로 가른다. 명령 칸의 얼굴에도 같은 겹이 있다. 먼저 깐 것이 남으므로(겹친 곳을 두 번 칠하지 않는다) 앞 병종부터 깐다
@@ -419,9 +419,11 @@
     for (const [u, s, x, y, on, huff, low] of bars) {
       const top = (G.M.UNITS[u.guide ? 'scout' : u.type].top || 1.3) * (u.hero ? HERO : 1) * LOOK.size + 0.16, p = W.toScreen(x, y, top); if (p.x < -30 || p.y < -10 || p.x > W.w + 30 || p.y > W.h + 10) continue;
       const slim = u.hero ? 0 : busy(x, y), w = clamp(u.r * (1.6 - 0.4 * slim) * W.px, 14, 64), h = Math.max(2.5, clamp(W.px * 0.085, 3, 4) * (1 - 0.25 * slim)), k = clamp(u.hp / u.maxHp, 0, 1), q = clamp(s.bar / u.maxHp, 0, 1), foe = u.team !== me, px = p.x - w / 2, py = p.y - h;
-      if (u.hp < low || G.hover === u.id) { o2.fillStyle = 'rgba(16,24,52,0.92)'; o2.fillRect(px - 1, py - 1, w + 2, h + 2); if (q > k) { o2.fillStyle = '#ffffff'; o2.fillRect(px, py, w * q, h); }
+      const king = u.hero && u.owner === V.player; // 내 영웅은 멀쩡해도 막대와 꼬리표를 늘 띄운다. 발밑 고리만으로는 뭉쳤을 때 가려진다
+      if (u.hp < low || G.hover === u.id || king) { o2.fillStyle = 'rgba(16,24,52,0.92)'; o2.fillRect(px - 1, py - 1, w + 2, h + 2); if (q > k) { o2.fillStyle = '#ffffff'; o2.fillRect(px, py, w * q, h); }
       o2.fillStyle = foe ? '#ff5a3c' : '#3fdc7f'; /* 색은 편만 알린다. 남은 양은 길이로 본다 */ o2.fillRect(px, py, w * k, h); o2.globalAlpha = 1; }
       if (u.owner === V.player && u.stealth && u.stealth.on) { const left = 1 - u.stealth.t / u.def.stealth.maxSteps; o2.fillStyle = '#9fe4ff'; o2.fillRect(px, py - h - 1, w * left, h * 0.7); }
+      if (king) { const y1 = py - 5; o2.beginPath(); o2.moveTo(p.x - 13, y1 - 17); o2.lineTo(p.x - 5.5, y1 - 11); o2.lineTo(p.x, y1 - 20); o2.lineTo(p.x + 5.5, y1 - 11); o2.lineTo(p.x + 13, y1 - 17); o2.lineTo(p.x + 9.5, y1 - 2); o2.lineTo(p.x - 9.5, y1 - 2); o2.closePath(); o2.lineJoin = 'round'; o2.lineWidth = 5; o2.strokeStyle = '#ffffff'; o2.stroke(); o2.fillStyle = '#1f6bff'; o2.fill(); } // 파란 왕관: 노리는 적의 붉은 화살과 꼴이 다르다
       if (huff) text('헉헉', p.x, py - 4, 11, '#dbe6f8', 0.9);
       if (G.hover === u.id && foe) text(`${G.friends.nameOf(u.owner) ? `${G.friends.nameOf(u.owner)} · ` : ''}${u.guide ? '길잡이 펭귄' : u.def.name}`, p.x, py - 6, 13, '#ffffff');
       if (!hunter && G.hover === u.id && foe && !u.guide && wall - V.hoverAt > 0.8 && wall - V.hoverAt < 3.4) { const mine = [...new Set(b.bodies.filter((o) => o.owner === V.player && !o.guide && o.def.attack.damage).map((o) => o.type))], l = [], put = (list, say, hex) => { const id = list.find((q) => mine.includes(q)); if (id) l.push([`내 ${G.D.byId[id].name} ${say}`, hex]); }; put(G.weak(u.type), '강해요', '#7dffb0'); put(G.strong(u.type), '약해요', '#ffc79c'); if (l.length) chip(l, p.x, Math.max(148, py - 30)); } // 싸우는 중의 상성

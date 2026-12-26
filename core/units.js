@@ -282,17 +282,25 @@
     tribe: {
       enabled: true,
       // 아래 수치는 2026-12-27 에 새 상성표(typeMult)와 게임의 봇 부대(core/rivals.js 의 army. 눈사람은 룬 있음, 새 병종은 룬 없음)로 다시 맞춘 값이다(docs/rts/tribes.md 6.6절).
+      // 같은 날 밤 눈사람의 새 값(꽉 뭉쳐 던지기, 방패지기, 썰매개 기수, 늑대 기수)과 썰매 9 봇 부대에 맞춰 종족이 만났을 때만 듣는 규칙을 더하고 고쳤다(6.7절): 언 뿌리, 녹는 눈덩이, 쓰러진 몸에 따른 불쏘시개, 냉기 890 → 850
       // 기준: 넷이 각자 싸울 때 진영마다 1등 20~30%, 1:1 상성 55~70%. 새 병종에 룬이 생기거나 본편 규칙이 바뀌면 다시 맞춘다
       combatWindow: 150,    // 이 스텝 안에 피해를 주었거나 받았으면 "싸우는 중"
       contactEvery: 15,     // 한 유닛이 닿음을 치는 최소 간격(스텝)
       flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 860, dmgHigh: 1100, speedLow: 930, speedHigh: 1050, contact: { snow: -1000, sprout: 750 },
-        // 불쏘시개: 적이 쓰러지면 둘레 radius 칸의 불꽃 병사가 최대 체력의 (permille × 쓰러진 적의 값 / 100)‰ 를 되찾는다. 한 번에 cap‰ 까지
-        kindle: { radius: 4, permille: 160, cap: 200 } },
+        // 불쏘시개: 적이 쓰러지면 둘레 radius 칸의 불꽃 병사가 최대 체력의 (permille × 쓰러진 적의 값 / 100)‰ 를 되찾는다. 한 번에 cap‰ 까지.
+        // 쓰러진 몸의 진영에 따라 다르다(bodyPermille ‰, 없으면 1000): 새싹은 잘 타고, 눈사람은 젖어서 덜 탄다
+        kindle: { radius: 4, permille: 160, cap: 200, bodyPermille: { sprout: 1400, snow: 600 } },
+        // 녹는 눈덩이: 눈사람이 멀리서 던진 눈(눈 공격 평타)은 불길이 센 불꽃 병사에게 덜 아프다. 불길 0 에서 low‰, 가득에서 high‰.
+        // 맞을 때마다 불길이 식으므로(contact.snow) 계속 맞으면 녹이는 힘이 사라진다. 붙어서 때린 것, 고드름, 대포에는 듣지 않는다
+        snowball: { low: 1000, high: 700 } },
       grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -150 } },
       // 공용 틀(core/tribes.js)
       // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 9 면 한 번에 0.9, every 15 라 겹 하나가 초당 1.8). 맞는 몸의 진영에 따라 지속(bodyPermille)과 피해(hurtPermille)가 다르다(‰, 없으면 1000).
-      // 냉기: 눈사람의 찬 몸에서는 불씨가 빨리 꺼지고 약하게 탄다(겹마다 9 → 8). 불꽃의 피해 수치를 내리지 않고 눈사람과 만났을 때만 듣게 한 것이다
-      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1300, snow: 750 }, hurtPermille: { snow: 890 } },
+      // 냉기: 눈사람의 찬 몸에서는 불씨가 빨리 꺼지고 약하게 탄다(겹마다 9 → 7.65). 불꽃의 피해 수치를 내리지 않고 눈사람과 만났을 때만 듣게 한 것이다
+      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1300, snow: 750 }, hurtPermille: { snow: 850 } },
+      // 언 뿌리: 그 진영이 붙어서 때린(근접 평타) 뿌리는 이 스텝 동안 뿌리로 낫지 못한다(진영: 스텝). 던진 눈에는 그대로 낫는다.
+      // 삽꾼의 평타가 24스텝마다라 12 면 한 명이 붙었을 때 뿌리 회복의 반, 둘이 붙으면 거의 다 막는다
+      rootCold: { snow: 12 },
       // 되살아남: 씨앗 장판이 dur 스텝 남으면 hpPermille 의 체력으로 일어난다. 적이 trample 스텝 넘게 이어서 안에 서 있으면 밟혀 못 일어난다
       rise: { dur: 150, hpPermille: 500, trample: 30 }
     },
@@ -374,7 +382,7 @@
       packs: [{ name: '멀리서 퍼붓기', skills: ['packed'], runes: ['longArm'] }, { name: '범벅 만들기', skills: ['packed'], runes: ['snowCaker'] }],
       skills: [
         { id: 'packed', name: '꽉 뭉쳐 던지기', cast: 'instant', who: 'all', windup: 30, cooldown: 360, auto: true, autoWhen: 'big',
-          p: { dtype: 'impact', damage: 20, range: 7, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8, autoWeight: 4 } },
+          p: { dtype: 'impact', damage: 14, range: 7, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8, autoWeight: 4 } },
         // 처음 맞은 적의 둘레 hopRadius 안의 다른 적 hops 명에게 튄다. 튄 눈덩이의 피해는 falloff(‰)
         { id: 'bounce', name: '튕기는 눈덩이', use: '맞은 적 옆의 둘에게도 튄다. 뭉친 작은 적을 상대할 때', cast: 'instant', who: 'all', windup: 20, cooldown: 330, auto: true, autoWhen: 'flock',
           p: { dtype: 'snow', damage: 15, range: 7, projSpeed: 13, hops: 2, hopRadius: 2.5, falloff: 700, backswing: 8, pile: 1, autoCount: 2 } },
@@ -404,7 +412,7 @@
     },
     {
       id: 'shield', no: 3, name: '방패지기', tier: 1, price: 100, hand: 1,
-      body: { size: 'L', radius: 0.60, weight: 6, hp: 200, armor: 2, speed: 2.1, accel: 8, sight: 7, line: 0, slides: false },
+      body: { size: 'L', radius: 0.60, weight: 6, hp: 200, armor: 1, speed: 2.1, accel: 8, sight: 7, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 10, range: 0.5, cooldown: 30, windup: 6, backswing: 8,
         acquire: 5, prefer: 'near', onHit: { knock: 0.4, stun: 6 } },
       skillSlots: 1, equipped: ['snowWall'],
@@ -683,8 +691,8 @@
     },
     {
       id: 'dogRider', no: 15, name: '썰매개 기수', tier: 3, price: 80, hand: 3,
-      body: { size: 'M', radius: 0.50, weight: 2, hp: 95, armor: 0, speed: 4.2, accel: 6, sight: 8, line: 1, slides: true },
-      attack: { kind: 'direct', dtype: 'snow', damage: 11, range: 5, cooldown: 30, windup: 2, backswing: 2,
+      body: { size: 'M', radius: 0.50, weight: 2, hp: 88, armor: 0, speed: 4.2, accel: 6, sight: 8, line: 1, slides: true },
+      attack: { kind: 'direct', dtype: 'snow', damage: 9, range: 5, cooldown: 30, windup: 2, backswing: 2,
         projSpeed: 15, moving: true, afterShotSpeed: 3.6, afterShotSteps: 20, acquire: 6.5, prefer: 'near', onHit: { pile: 1 },
         // 어택땅으로 싸우는 동안 대상 둘레를 저절로 돈다. inside: 사거리 끝에서 안쪽으로 이만큼에서, away: 다른 적이 이만큼 가까우면 벌린다, front: 대상에게 이만큼 가까이 맞붙은 아군 앞줄이 있어야 돈다, step: 한 번에 보는 앞길(칸)
         circle: { inside: 0.5, away: 2.5, step: 1.5, front: 2 } },
@@ -708,7 +716,7 @@
     {
       id: 'wolfRider', no: 16, name: '늑대 기수', tier: 3, price: 85, hand: 2,
       body: { size: 'M', radius: 0.55, weight: 4, hp: 125, armor: 0, speed: 5.4, accel: 10, sight: 8, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 10.5, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
+      attack: { kind: 'melee', dtype: 'impact', damage: 12.5, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 7, prefer: 'back', onHit: { slow: 40, slowDur: 30 } },
       skillSlots: 1, equipped: ['pounce'],
       runes: [
