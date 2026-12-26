@@ -8,7 +8,7 @@
   const myLook = () => window.SnowLooks.lookFor(G.friends.myName()), face = (id, hue = G.COLOR.me, who) => { const hero = D.byId[id].hero; return `<img alt=""${hero ? ' class="heroFace"' : ''} src="${V.face(id, hue, hero ? (who !== undefined ? G.friends.lookOf(who) : G.playing ? G.friends.lookOf(V.player) : myLook()) : null)}">`; }, name = (id) => D.byId[id].name;
   const ICON = {
     go: '<path d="M5 5l7 7-7 7M12 5l7 7-7 7"/>', run: '<path d="M4 12h15M13 6l6 6-6 6"/>', move: '<path d="M12 20V5M5 12l7-7 7 7"/>', patrol: '<path d="M4 9h14l-4-4M20 15H6l4 4"/>', amove: '<path d="M4 20 15 9M12 5l7-1-1 7M6 13l5 5"/>', stop: '<path d="M7 7h10v10H7z"/>', hold: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', spread: '<path d="M9 9 4 4M15 9l5-5M9 15l-5 5M15 15l5 5M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>', gather: '<path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5M9 5v4H5M15 5v4h4M9 19v-4H5M15 19v-4h4"/>',
-    retreat: '<path d="M5 21V4M5 5h11l-2 4 2 4H5"/>', all: '<path d="M4 19c0-3 2-5 4-5s4 2 4 5M12 19c0-3 2-5 4-5s4 2 4 5M8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M16 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/>',
+    pilot: '<path d="M12 6V3M6 6h12v9H6zM9 10v1M15 10v1M8 19h8"/>', retreat: '<path d="M5 21V4M5 5h11l-2 4 2 4H5"/>', all: '<path d="M4 19c0-3 2-5 4-5s4 2 4 5M12 19c0-3 2-5 4-5s4 2 4 5M8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M16 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/>',
     gear: '<path d="M12 2.5v3M12 18.500v3M2.5 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/><circle cx="12" cy="12" r="5"/>',
     pause: '<path d="M8 5v14M16 5v14"/>', lab: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', sound: '<path d="M4 10v4h4l5 4V6L8 10zM17 9c1.5 2 1.5 4 0 6"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'
   };
@@ -224,14 +224,14 @@
     const cmd = (k, label, key, title, fn, cls = '') => { const b = quick(`cmd ${cls}`, `${key ? `<span class="key">${key}</span>` : ''}${svg(k)}<span>${label}</span>`, key ? `${title} (${key})` : title, fn); b.dataset.k = k; C.append(b); };
     cmd('amove', '공격', 'A', '누른 다음 갈 곳을 왼쪽 클릭해요. 가다가 적을 만나면 싸워요. 적을 누르면 그 적만 공격해요', () => I.aimAt('amove')); cmd('stop', '멈춰', 'S', '하던 일을 그만두고 서요', A.stop); cmd('hold', '지켜', 'H', '쫓지 않고 닿는 적만 때려요. 다른 명령을 내리면 풀려요', A.hold);
     cmd('patrol', '순찰', 'P', '누른 다음 왼쪽 클릭한 곳까지 오가며, 적을 만나면 싸워요', () => I.aimAt('patrol')); cmd('move', '이동', 'M', '누른 다음 갈 곳을 왼쪽 클릭해요. 가는 동안 싸우지 않아요. 오른쪽 클릭과 같아요', () => I.aimAt('move')); cmd('spread', '흩어져', '', '벌려 서면 포탄에 덜 맞아요. 켜져 있을 때 누르면 모여요', A.loose);
-    cmd('go', '전진', '', '적을 찾아가며 싸워요. 마지막 적까지 스스로 찾아가요', I.go, 'main'); cmd('retreat', '후퇴', '', '무엇을 골랐든 모두 캠프로 달아나요', A.retreat, 'main');
+    cmd('go', '전진', '', '적을 찾아가며 싸워요. 마지막 적까지 스스로 찾아가요', I.go, 'main'); cmd('retreat', '후퇴', '', '무엇을 골랐든 모두 캠프로 달아나요', A.retreat, 'main'); cmd('pilot', '부관에게<br>맡기기', '', '부관에게 잠시 지휘를 맡겨요. 다시 누르면 내가 지휘해요. 맡긴 채로 손으로 명령하면 그 병사는 잠시 내 말을 따라요', () => G.pilot.set(!G.pilot.on), 'main');
     $('aimBar').querySelector('button').onclick = I.cancel; $('paused').onclick = () => U.pause(false); tools(); layout(); if (document.activeElement) document.activeElement.blur(); U.dirty = true; hint();
   };
   function tools() {
     const T = $('tools'); T.replaceChildren(button('tool', '?', '조작법 (F1)', () => U.help()), button('tool', svg(conf.sound ? 'sound' : 'mute'), '소리', () => { conf.sound = !conf.sound; G.save(); tools(); }), button('tool', svg('lab'), '보기 설정과 시험 도구', () => U.lab()));
   }
   // 단추가 가리는 만큼 카메라의 한가운데를 옮긴다
-  function layout() { if ($('hud').hidden) return; const top = (id) => $(id).getBoundingClientRect().top; W.inset = { t: 56, b: Math.round(W.h - Math.min(top('squads'), top('cmds'))) + 4, l: 0, r: 0 }; W.place(); V.miniSize(); V.resize(); seatTags(); }
+  function layout() { if ($('hud').hidden) return; const top = (id) => $(id).getBoundingClientRect().top; W.inset = { t: 56, b: Math.round(W.h - Math.min(top('squads'), top('cmds'))) + 4, l: 0, r: 0 }; W.place(); V.miniSize(); V.resize(); seatTags(); document.documentElement.style.setProperty('--cmds', $('cmds').offsetHeight + 'px'); }
   U.layout = layout; addEventListener('resize', () => { layout(); V.resize(); });
 
   const DO = { idle: '대기', move: '이동', drive: '이동', amove: '진격', patrol: '순찰', attack: '공격', hold: '지킴', follow: '따름', cast: '스킬', return: '복귀', wall: '공격' };
@@ -304,10 +304,10 @@
       if (o.dots) for (const q of o.dots) q.e.className = on.some((u) => I.ready(u, q.sk)) ? 'on' : ''; o.s.classList.toggle('front', some > 0 && o.slot === lead);
     }
     for (const o of cards) if (o.key && o.no) o.key.hidden = !I.plain(o.no); groupTags(b);
-    const pick = I.picked().map((id) => b.units[id]), most = (f) => pick.length > 0 && pick.filter(f).length * 2 > pick.length, C = (k, on) => { const e = document.querySelector(`.cmd[data-k=${k}]`); if (e) e.classList.toggle('on', on); return e; }; for (const k of ['amove', 'move', 'patrol']) C(k, !!I.aim && I.aim.kind === k); C('hold', most((u) => u.order.type === 'hold')); C('retreat', I.fleeing()); { const e = C('go', !!I.advance), far = I.lost(), t = far ? '부대 보기' : '전진', s = e.querySelector('span:last-child'); e.classList.toggle('breathe', I.bored || far); if (s.textContent !== t) s.textContent = t; }
+    const pick = I.picked().map((id) => b.units[id]), most = (f) => pick.length > 0 && pick.filter(f).length * 2 > pick.length, C = (k, on) => { const e = document.querySelector(`.cmd[data-k=${k}]`); if (e) e.classList.toggle('on', on); return e; }; for (const k of ['amove', 'move', 'patrol']) C(k, !!I.aim && I.aim.kind === k); C('hold', most((u) => u.order.type === 'hold')); C('retreat', I.fleeing()); { const e = C('pilot', G.pilot.on).querySelector('span:last-child'), t = G.pilot.on ? '부관이<br>지휘 중' : '부관에게<br>맡기기'; if (e.innerHTML !== t) e.innerHTML = t; } { const e = C('go', !!I.advance), far = I.lost(), t = far ? '부대 보기' : '전진', s = e.querySelector('span:last-child'); e.classList.toggle('breathe', (I.bored && !G.pilot.on) || far); if (s.textContent !== t) s.textContent = t; }
     C('spread', most((u) => u.spread)); // 글은 그대로 두고 켜진 것만 보인다
     const a = I.aim; $('aimBar').hidden = !a; if (a) $('aimBar').firstElementChild.innerHTML = a.kind === 'skill' ? `${a.sk.name}: ${a.sk.cast === 'target' ? '적을' : a.sk.id === 'lineFence' ? '막을 쪽을' : a.sk.id !== 'peaLance' && I.ground.includes(a.sk.id) ? '칠 쪽을' : a.sk.cast === 'dir' ? '쏠 쪽을' : '쓸 자리를'} <b>왼쪽 클릭</b>` : `${{ amove: '싸우며 갈', move: '옮겨 갈', patrol: '오가며 지킬' }[a.kind]} 곳을 <b>왼쪽 클릭</b>`; $('hint').style.visibility = a ? 'hidden' : '';
-    const s = b.storm(), t = b.now / SPS; txt($('time'), mmss(t)); let say = ''; if (s.next) { const until = s.next.from / SPS - t; say = until > 0 ? `눈폭풍 ${Math.ceil(until)}초 뒤 좁아짐` : '눈폭풍이 좁아지는 중'; } else if (s.permille) { const n = R.storm.stages.find((q) => q.notice > b.now); say = n ? `다음 눈폭풍 ${mmss(n.from / SPS - t)}` : ''; } else say = `눈폭풍까지 ${mmss(R.storm.stages[0].from / SPS - t)}`; txt($('storm'), say); if (!b.over && s.next && s.next.from !== warned && I.core() && Math.hypot(I.core().x - s.x, I.core().y - s.y) > s.next.r - 2) { warned = s.next.from; U.toast('눈폭풍이 와요! 화살표 쪽으로 옮기세요'); G.sound('alarm'); } $('clock').classList.toggle('soon', !!s.next);
+    const s = b.storm(), t = b.now / SPS; txt($('time'), mmss(t)); let say = ''; if (s.next) { const until = s.next.from / SPS - t; say = until > 0 ? `눈폭풍 ${Math.ceil(until)}초 뒤 좁아짐` : '눈폭풍이 좁아지는 중'; } else if (s.permille) { const n = R.storm.stages.find((q) => q.notice > b.now); say = n ? `다음 눈폭풍 ${mmss(n.from / SPS - t)}` : ''; } else say = `눈폭풍까지 ${mmss(R.storm.stages[0].from / SPS - t)}`; { const n = V.outside || 0; if (n && !b.over) say = `눈폭풍 속에 ${n}명! 하얀 원 안으로`; $('clock').classList.toggle('hurt', n > 0 && !b.over); } txt($('storm'), say); if (!b.over && s.next && s.next.from !== warned && I.core() && Math.hypot(I.core().x - s.x, I.core().y - s.y) > s.next.r - 2) { warned = s.next.from; U.toast('눈폭풍이 와요! 화살표 쪽으로 옮기세요'); G.sound('alarm'); } $('clock').classList.toggle('soon', !!s.next);
     { // 영웅은 왕관과 제 남은 초를 따로 달아, 다음 무리가 아니어도 언제 오는지 보인다
       const troop = waves.filter((q) => !D.byId[q.unit].hero), first = troop.length ? Math.min(...troop.map((q) => q.wait)) : 0, l = troop.filter((q) => q.wait <= first + 30); $('wave').hidden = b.over || !waves.length; $('wave').classList.toggle('lone', !l.length); const k = $('waveKing'); k.hidden = !king; if (king) { if (!k.firstChild) k.innerHTML = `${CROWN}${face(king.unit)}<b></b>`; txt(k.lastChild, soon(king.wait)); } const left = b.bodies.filter((u) => u.owner === V.player && !u.hero && !u.guide).length, few = left > 0 && left <= 3 && first > 5 * SPS, key = `${few}/${l.map((q) => q.unit + q.count).join()}`; if (key !== waveKey) { waveKey = key; $('waveWho').innerHTML = l.slice(0, 5).map((q) => `${face(q.unit)}${q.count}`).join(' '); $('waveWho').previousElementSibling.innerHTML = few ? `${COMING}다 쓰러지면 바로 와요` : `${COMING}오는 중`; // 눈밭이 비면 엔진이 다음 무리를 곧바로 부른다
       } txt($('waveAt'), mmss(Math.ceil((first + G.Items.early()) / SPS))); }
@@ -345,22 +345,22 @@
   const known = (t) => conf.learned[t.id], teach = (t) => { conf.learned[t.id] = 1; G.save(); }; let shown = null, quiet = 0, since = 0; const told = new Set();
   // 스스로 사라진 안내는 이 판에서 다시 안 나오고, 두 판에 걸쳐 두 번 보였으면 아는 것으로 친다
   function fade(t) { told.add(t.id); conf.tipSeen[t.id] = (conf.tipSeen[t.id] || 0) + 1; if (conf.tipSeen[t.id] >= 2) teach(t); else G.save(); shown = null; quiet = performance.now() + 4000; }
-  // 싸우는 중의 알림: 지금 쓰면 여럿을 맞힐 기술. 손으로 여섯 번 써 본 사람에게는 안 뜬다
-  let luck = null, luckAt = 0, looked = 0; const deft = () => (conf.tipSeen.cast || 0) >= 6;
+  // 싸우는 중의 알림: 지금 쓰면 여럿을 맞힐 기술. 글쇠나 스킬 단추로 여섯 번 써 본 사람에게는 안 뜬다(알림의 단추로 쓴 것은 세지 않는다)
+  let luck = null, luckAt = 0, looked = 0, rest = 0; const deft = () => (conf.tipSeen.cast || 0) >= 6;
   function chance() {
-    const at = performance.now(), h = $('hint'); if (!G.playing || G.battle.over || I.aim || deft()) { if (luck) { luck = null; h.hidden = true; } return false; }
+    const at = performance.now(), h = $('hint'); if (!G.playing || G.battle.over || I.aim || deft() || at < rest) { if (luck) { luck = null; h.hidden = true; } return false; }
     if (at - looked > 250) { looked = at; const c = I.chance(); if (c) { const same = luck && luck.sk === c.sk && luck.slot === c.slot; luck = c; luckAt = at;
       if (!same) { shown = null; h.innerHTML = `<span>${D.byId[G.battle.players[V.player].slots[c.slot].unit].name}의 <b>${c.sk.name}</b>! 지금 <b class="num"></b></span>`; const b = el('button', 'now', '쓰기'); b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (luck) I.seize(luck); }; h.append(b); }
-      txt(h.querySelector('.num'), `${c.hits}명`); h.hidden = false; } }
+      txt(h.querySelector('.num'), `${c.hits}명`); h.classList.add('chance'); h.hidden = false; } }
     if (luck && at - luckAt > 900) { luck = null; h.hidden = true; } return !!luck;
   }
   function hint() {
     if (chance()) return;
     const h = $('hint'), t = TIPS.find((o) => !known(o) && !told.has(o.id)), at = performance.now(); if (foesNow()) { if (shown && at - since > 2500) fade(shown); quiet = at + 3000; } else if (shown && at - since > 6000) fade(shown);
     if (!G.playing || G.battle.over || !t || performance.now() < quiet || (t.when && !t.when() && shown !== t)) { h.hidden = true; shown = null; return; }
-    if (shown === t && !h.hidden) return; shown = t; since = at; h.innerHTML = `<span>${t.say()}</span>`; const b = el('button', '', '알았어요'); b.onclick = () => { teach(t); hint(); }; h.append(b); h.hidden = false;
+    if (shown === t && !h.hidden) return; shown = t; since = at; h.classList.remove('chance'); h.innerHTML = `<span>${t.say()}</span>`; const b = el('button', '', '알았어요'); b.onclick = () => { teach(t); hint(); }; h.append(b); h.hidden = false;
   }
-  U.hint = hint; U.learn = (what) => { if (what === 'skill' && !deft()) { conf.tipSeen.cast = (conf.tipSeen.cast || 0) + 1; G.save(); } const t = TIPS.find((o) => !known(o) && o.by.includes(what)); if (!t) return; teach(t); if (shown === t) { $('hint').hidden = true; shown = null; quiet = performance.now() + 1500; } };
+  U.hint = hint; U.learn = (what) => { if (what === 'skill') { rest = performance.now() + 1500; if (I.spot && performance.now() - I.spot.at < 6000) I.spot = null; else if (!deft()) { conf.tipSeen.cast = (conf.tipSeen.cast || 0) + 1; G.save(); } } const t = TIPS.find((o) => !known(o) && o.by.includes(what)); if (!t) return; teach(t); if (shown === t) { $('hint').hidden = true; shown = null; quiet = performance.now() + 1500; } };
 
   U.help = () => {
     const p = $('help'); if (!p.hidden) { p.hidden = true; return; } $('lab').hidden = true; p.hidden = false;
@@ -404,7 +404,10 @@
     M: { why: '', take: ['thrower'], way: '다 함께 한 명씩 노리고, 체력이 줄면 후퇴했다가 다시 싸워 보세요.' },
     L: { why: '크고 튼튼한 적이에요.', take: ['sniper'], way: '물러나며 싸우고, 그 적 하나를 다 함께 노려 보세요.' }
   };
-  function advice(foe, mine) { const c = COUNTER[foe] || COUNTER[D.byId[foe].body.size], has = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, l = c.take.map(name); const own = c.take.some((id) => mine.includes(id)), f = name(foe); return `${!own && !COUNTER[foe] ? `${f}${has(f) ? '을' : '를'} 막으려면` : c.why} ${own ? c.way : `${l.map((w, i) => (i < l.length - 1 ? w + (has(w) ? '이나 ' : '나 ') : w + (has(w) ? '을' : '를'))).join('')} 데려가 보세요.`}`.trim(); }
+  // 새싹과 불꽃은 눈사람 병종을 못 데려가고 눈벽도 못 쌓는다. 제 진영에 권할 병종이 없으면 싸우는 법만 말한다
+  const PLAIN = { sled: '썰매는 달려올 때가 가장 세요. 달려오면 옆으로 비켜 서고, 멈춘 썰매를 다 함께 노려 보세요.', rabbitHero: '눈토끼 영웅은 혼자서도 아주 세요. 다 함께 노리고, 뛰어들면 흩어져서 한꺼번에 맞지 마세요.' };
+  const kin = (id) => D.byId[id].tribe || 'snow';
+  function advice(foe, mine) { const base = COUNTER[foe] || COUNTER[D.byId[foe].body.size], home = kin(mine.find((id) => !D.byId[id].hero) || mine[0]), can = base.take.filter((id) => kin(id) === home); if (!can.length) return PLAIN[foe] || `${base.why || `${name(foe)}에게 졌어요.`} ${base.way}`; const c = { why: base.why, take: can, way: base.way }, has = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, l = c.take.map(name); const own = c.take.some((id) => mine.includes(id)), f = name(foe); return `${!own && !COUNTER[foe] ? `${f}${has(f) ? '을' : '를'} 막으려면` : c.why} ${own ? c.way : `${l.map((w, i) => (i < l.length - 1 ? w + (has(w) ? '이나 ' : '나 ') : w + (has(w) ? '을' : '를'))).join('')} 데려가 보세요.`}`.trim(); }
   // 순위: 이긴 편, 끝까지 남은 사람(남은 부대가 큰 차례), 늦게 쓰러진 차례
   function ranks(b) {
     const w = G.result().winner, worth = (p) => b.units.reduce((s, q) => s + (q.owner === p.id && q.alive && !q.guide ? q.price * q.hp / q.maxHp : 0), 0), l = b.players.map((p) => ({ p, won: p.team === w, out: G.tale.out[p.id] ?? Infinity, worth: worth(p) })).sort((x, y) => y.won - x.won || (x.out === y.out ? y.worth - x.worth : y.out - x.out));

@@ -6,11 +6,11 @@
   'use strict';
   const V = G.V, W = G.W, crowd = W.crowd, PI = Math.PI, DEG = 180 / PI, SPS = 30, clamp = G.clamp;
   const FIRE = '#ffe27a', CORE = '#fffbe6', LEAF = '#5fb84a', YOUNG = '#8fd66a', ROOT = '#8a6344', PETAL = '#ffffff', HEART = '#ffd84d';
-  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map();
+  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map(), kindles = [], fed = new Map(); // kindles: 쓰러진 자리에서 날아가는 불, fed: 기운을 얻은 때
   const seen = (x, y) => G.noFog || b.seesPoint(me, x, y), loud = (x, y) => clamp(1.25 - Math.hypot(x - W.x, y - W.y) / Math.max(22, W.w / W.px * 0.7), 0, 1);
   const hash = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
   const R = G.Tribe = {
-    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
+    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
   };
 
   // 불꽃 하나: 노란 겉불과 흰 속불. h 는 높이(칸)
@@ -41,6 +41,8 @@
   R.event = (e) => {
     if (!on) return;
     if (e.k === 'ember' && e.what === 'spread') { if (hops.length < 40) hops.push({ a: e.from, b: e.to, t: b.now / SPS }); return; }
+    // 적이 쓰러져 둘레의 불꽃 병사가 기운을 얻었다. 한꺼번에 많이 쓰러지면 가까운 넷까지만 그린다
+    if (e.k === 'kindle') { if (!seen(e.x, e.y)) return; const l = e.ids.filter((id) => V.units.get(id)).sort((p, q) => Math.hypot(b.units[p].x - e.x, b.units[p].y - e.y) - Math.hypot(b.units[q].x - e.x, b.units[q].y - e.y)); for (const id of l.slice(0, 4)) if (kindles.length < 32) kindles.push({ x: e.x, y: e.y, id, t: b.now / SPS }); for (const id of l) fed.set(id, b.now / SPS + 0.35); if (l.length) V.puff(e.x, e.y, 0.3, 6, 0.5, 0.14, FIRE, 0.4); return; }
     if (e.k === 'zone' && e.what === 'on' && (e.team === me || seen(e.x, e.y))) { if (e.kind === 'rain' || e.kind === 'meadow') { V.puff(e.x, e.y, 0.3, 10, e.r * 0.8, 0.22, YOUNG, 0.5); G.sound('breeze', loud(e.x, e.y) * 0.7); } else if (e.kind === 'bonfire' || e.kind === 'firebed') { V.puff(e.x, e.y, 0.3, 12, e.r * 0.8, 0.24, FIRE, 0.45); G.sound('smoke', loud(e.x, e.y) * 0.8); } return; }
     if (e.k === 'land') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen) return; lands.push({ x: e.x, y: e.y, r: e.r, t: b.now / SPS, own: u.team === me }); V.puff(e.x, e.y, 0.2, 18, e.r, 0.3, '#ffffff', 0.38); G.sound('thump', loud(e.x, e.y)); return; }
     if (e.k === 'line') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen && !seen(e.x, e.y)) return; lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me })); V.puff(e.x + e.dx * e.r / 2, e.y + e.dy * e.r / 2, 0.2, 14, e.r / 2, 0.22, /^(fire|spark)/.test(e.kind) ? FIRE : e.kind === 'peaLance' ? YOUNG : '#ffffff', 0.4); G.sound(e.kind === 'fireLine' || e.kind === 'sparkDash' ? 'smoke' : e.kind === 'peaLance' ? 'throw' : 'thump', loud(e.x, e.y)); return; }
@@ -60,12 +62,13 @@
     }
     for (const u of b.live) {
       const s = V.units.get(u.id); if (!s || !s.seen || u.guide || (u.stealth && u.stealth.on && u.team !== me)) continue; const x = s.rx, y = s.ry, top = (G.M.UNITS[u.type] || {}).top || 1.3;
-      if (u.gk === 'flame') flame(x, top - 0.06, y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max, t, s.seed);
+      if (u.gk === 'flame') { const g = fed.has(u.id) ? clamp(1 - Math.abs(t - fed.get(u.id) - 0.15) / 0.3, 0, 1) : 0; flame(x, top - 0.06, y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max + 0.55 * g, t, s.seed); if (g > 0) floor.lay(x, y, u.r + 0.35 * g, FIRE, 0.5 * g, 0.0126); }
       else if (u.gk === 'grow') sprout(x, top - 0.04, y, u.grow / b.R.tribe.grow.max, t, s.seed);
       if (u.rooted || u.uprootT > 0) { const o = roots.get(u.id) || roots.set(u.id, { t }).get(u.id), k = u.rooted ? clamp((t - o.t) / 0.4, 0, 1) : 0.45; floor.lay(x, y, u.r + 0.5 * k, '#a98565', 0.42, 0.011); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + s.seed * 6, l = (0.55 + 0.2 * (i % 2)) * k, d = u.r * 0.8 + l / 2; crowd.fx('ball', x + Math.cos(a) * d, 0.06, y + Math.sin(a) * d, [l * 0.6, 0.075, 0.09], ROOT, [0, -a * DEG, 0]); } } else if (roots.size) roots.delete(u.id);
       if (u.ember > 0) { floor.lay(x, y, u.r + 0.22, FIRE, 0.4, 0.0125); for (let i = 0; i < u.ember; i++) { const a = i / u.ember * PI * 2 + t * 1.6 + s.seed * 6; flame(x + Math.cos(a) * (u.r + 0.12), 0.25 + 0.12 * Math.sin(t * 5 + i), y + Math.sin(a) * (u.r + 0.12), 0.34, t, i + s.seed); } } // 불꽃의 수가 곧 겹이다
     }
     hops = hops.filter((h) => t - h.t < 0.35); for (const h of hops) { const p = V.units.get(h.a), q = V.units.get(h.b), k = clamp((t - h.t) / 0.35, 0, 1); if (!p.seen || !q.seen) continue; for (let i = 0; i < 3; i++) { const v = clamp(k - i * 0.1, 0, 1); flame(p.rx + (q.rx - p.rx) * v, 0.6 + Math.sin(v * PI) * 0.9, p.ry + (q.ry - p.ry) * v, 0.4 - i * 0.1, t, i); } }
+    kindles = kindles.filter((h) => t - h.t < 0.4); for (const h of kindles) { const q = V.units.get(h.id), k = clamp((t - h.t) / 0.4, 0, 1); if (!q || !q.seen) continue; for (let i = 0; i < 2; i++) { const v = clamp(k - i * 0.12, 0, 1); flame(h.x + (q.rx - h.x) * v, 0.3 + Math.sin(v * PI) * 1.1 + v * 0.6, h.y + (q.ry - h.y) * v, 0.5 - i * 0.18, t, i + h.id); } }
     lands = lands.filter((q) => t - q.t < 0.4); for (const q of lands) { const k = clamp((t - q.t) / 0.4, 0, 1); floor.lay(q.x, q.y, q.r * (0.5 + 0.5 * k), q.own ? '#58c7ff' : '#ff7a4f', 0.4 * (1 - k), 0.013); }
     // 한 줄로 치는 스킬: 쓴 병사에게서 먼 쪽으로 차례로 솟았다가 가라앉는다. 바닥 띠의 너비가 맞는 너비다
     lines = lines.filter((q) => t - q.t < 0.75); for (const q of lines) {

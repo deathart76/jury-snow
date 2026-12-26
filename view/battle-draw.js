@@ -61,6 +61,11 @@
     rawFx(kind, x, y, z, s, hex, rot, m);
   };
   const loud = (x, y) => { const d = Math.hypot(x - W.x, y - W.y); return clamp(1.25 - d / Math.max(22, W.w / W.px * 0.7), 0, 1); };
+  // 눈폭풍 속에 있는 내 병사: 발밑이 붉게 깜빡이고, 위쪽 시계가 몇 명인지 알린다
+  function exposed(t) {
+    V.outside = 0; const s = b.storm(); if (!s.permille || b.over || G.watching) return;
+    for (const u of b.live) { if (u.owner !== V.player || u.guide || Math.hypot(u.x - s.x, u.y - s.y) <= s.r) continue; V.outside++; const q = V.units.get(u.id); floor.lay(q.rx, q.ry, u.r + 0.5, '#ff3d1f', 0.4 + 0.3 * Math.sin(t * 9), 0.0135); }
+  }
   V.now = () => now; V.say = say; V.focus = null; V.puff = (x, y, h, n, spread, r, hex = '#ffffff', life = 0.42) => { if (V.fx.length < 260) V.fx.push({ k: 'puff', x, y, h, n, spread, r, hex, life, t: now, s: Math.random() * 9 }); };
 
   // ───────── 한 스텝이 끝난 뒤: 자리 적기와 사건 읽기 ─────────
@@ -281,7 +286,7 @@
       const o = G.Ruse.any(q.target), own = q.team === me; if (!o || !o.alive || !(own ? G.Ruse.open(o) : o.team === me)) continue; const s = G.Ruse.spot(o.id), k = clamp((q.t - alpha) / q.dur, 0, 1), hex = own ? '#58c7ff' : '#ff3d1f'; floor.lay(s.rx, s.ry, o.r + 0.35 + 1.7 * k, hex, 0.34, 0.016); floor.lay(s.rx, s.ry, o.r + 0.35, hex, 0.4, 0.018);
       if (own || shown(b.units[q.id])) { const a = V.units.get(q.id), d = Math.hypot(s.rx - a.rx, s.ry - a.ry); if (d > 0.1) crowd.fx('rope', (a.rx + s.rx) / 2, 0.7, (a.ry + s.ry) / 2, [d, 0.07, 0.07], hex, [0, Math.atan2(-(s.ry - a.ry), s.rx - a.rx) * 180 / PI, 0]); }
     }
-    projectiles(t, alpha); effects(t); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
+    projectiles(t, alpha); effects(t); exposed(t); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
     crest.count = 0; for (const q of landed) G.RuneFx.ring(crest, ...q);
     floor.seal(); strip.seal(); extent.seal(); chosen.seal(); gust.seal(); crest.seal(); crowd.end(); W.fog.frame(real); paint(bars, targets, holds, dreads);
   };

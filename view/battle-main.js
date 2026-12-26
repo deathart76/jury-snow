@@ -23,7 +23,7 @@
   // G.tale: 이 판의 이야기. out[사람]: 다 쓰러진 스텝, by[누가][누구를]: 쓰러뜨린 수, storm[누구]: 눈폭풍에 쓰러진 수. 맞추느라 전투를 다시 만들어도(net 의 rebuilt) 이어 간다
   function enter(o) { const same = o.net && o === G.match; G.watching = false; const b = o.battle || make(o); G.match = o; G.battle = b; W.build(b, o.me); if (!same) W.setZoom(conf.zoom || 1); V.start(b, o.me); I.reset(); G.sel.clear(); G.hover = undefined; W.jump(...front(3)); bank = 0; if (!same) { trend = []; G.tale = { out: [], by: b.players.map(() => b.players.map(() => 0)), storm: b.players.map(() => 0) }; } endAt = 0; said = false; V.after = 0; }
   G.start = (o) => {
-    G.seed = o.seed; enter(o); G.setLevel(conf.level); if (!o.bots.length) { G.speed = 1; if (o.alone) o.net.held = false; G.noFog = false; W.fog.on = true; }
+    G.pilot.reset(); G.seed = o.seed; enter(o); G.setLevel(conf.level); if (!o.bots.length) { G.speed = 1; if (o.alone) o.net.held = false; G.noFog = false; W.fog.on = true; }
     G.playing = true; G.paused = false; G.Ease.start(); document.getElementById('paused').hidden = true; I.all(); UI.battle(); I.lookAt(...front(4)); { const map = window.SnowMapPick.of(W.field), [x, y] = front(11), at = front(4)[1]; if (map) V.say(x, Math.max(at - 2.5, y), map.name, '#ffffff', 32, 2.6); }
   };
   // 혼자 하는 판: 나는 0번, 1번은 컴퓨터
@@ -33,7 +33,7 @@
   G.quit = () => { G.playing = false; UI.setup(); };
 
   // 사람의 명령은 모두 여기를 지난다. 통신이 붙은 판에서는 b.command 가 방장에게 보낸다
-  G.command = (c) => G.battle.command(c);
+  G.command = (c) => { if (c.units) G.pilot.touch(c.units); return G.battle.command(c); };
 
   // 남은 부대의 크기: 값 × 남은 체력. 두 편이면 [우리 편, 상대], 셋 넷이 겨루면 편마다 하나
   const mine = (b) => b.players[V.player].team, sizes = (b) => { const s = new Array(b.teams).fill(0); for (const u of b.units) if (u.alive && !u.guide) s[u.team] += u.price * u.hp / u.maxHp; return b.teams === 2 && mine(b) ? s.reverse() : s; };
@@ -49,7 +49,7 @@
     G.net.before(); b.step(); G.net.after(b);
   }
   // 통신이 붙은 판(G.match.net)은 스텝을 net 이 돌린다. 스텝의 앞뒤에 할 일을 내준다. pick: 대기실에서 부대를 꾸미러 왔을 때 돌아갈 길
-  G.net = { pick: null, before: () => { I.lead(); I.step(); }, after: (b) => { V.step(); if (b.players.length > 2) falls(b); if (b.now % 30 === 1) trend.push(sizes(b)); } };
+  G.net = { pick: null, before: () => { if (!G.pilot.on) I.lead(); I.step(); G.pilot.step(G.battle); }, after: (b) => { V.step(); if (b.players.length > 2) falls(b); if (b.now % 30 === 1) trend.push(sizes(b)); } };
   // 셋 넷이 겨루다 내 병사가 다 쓰러지면 끝날 때까지 전장 전체를 본다. 같은 편이 남아 있으면 그대로 우리 편 시야다
   let rushed = null;
   function spectate(b) {

@@ -27,5 +27,8 @@
     const { emblems, ...look } = LOOKS[key], r = roll >= 0 && roll < 1 ? roll : 0, emblem = emblems[Math.floor(r * emblems.length)];
     return { ...look, name: key, id: emblems.length > 1 ? `${look.id}-${emblem.shape}` : look.id, emblem };
   }
-  window.SnowLooks = { BASE, NAMES: Object.keys(LOOKS), lookFor, rollFor };
+  // 부관이 된 토끼: 우주리라는 이름을 쓰는 사람의 부관은 안경을 낀 회색 토끼다
+  const AIDE = Object.freeze({ 우주리: Object.freeze({ id: 'aide-gray', fur: '#a9adb8', mark: '#7c818e', scarf: '#5b6fa8', edge: '#eef1f7', belly: '#f1f2f6', blush: '#f0a3b1', glasses: '#c8862b' }) });
+  const aideFor = (name) => { const key = typeof name === 'string' ? name.normalize('NFC').trim() : ''; return Object.prototype.hasOwnProperty.call(AIDE, key) ? AIDE[key] : null; };
+  window.SnowLooks = { aideFor, BASE, NAMES: Object.keys(LOOKS), lookFor, rollFor };
 })();

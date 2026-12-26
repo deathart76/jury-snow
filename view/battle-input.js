@@ -77,7 +77,7 @@
     stop: () => plainOrder('stop', '멈춰!', false), hold: () => plainOrder('hold', '지켜!', I.shift),
     loose() { const l = picked(), wide = l.filter((id) => unit(id).spread).length * 2 > l.length; plainOrder(wide ? 'gather' : 'spread', wide ? '모여!' : '흩어져!', false); },
     // 후퇴: 무엇을 골랐든 늘 모두 캠프로. 캠프가 눈폭풍에 먹혔거나 45초(걸어가 고치고 돌아올 시간) 안에 먹힐 것이면 캠프 쪽의 안전한 자리로
-    retreat() { drop(); const men = army().filter((u) => !u.guide), wide = men.length > 1 ? B().formation(men, B().storm().x, B().storm().y, 1, 0, men.filter((u) => u.spread).length * 2 > men.length).reduce((m, q, i) => Math.max(m, Math.hypot(q.x - B().storm().x, q.y - B().storm().y) + men[i].r), 0) : 0; /* 모여 섰을 때 가장 바깥 병사까지. 이만큼 안쪽으로 들어가야 가장자리도 새 원 안에 선다 */ const s = B().storm(), c = B().players[V.player].camp, soon = B().now + 1350, f = B().storm(soon), r = Math.max(0, Math.min(s.r, f.next && f.next.from <= soon ? f.next.r : f.r) - Math.max(4, wide + 1.5)), d = Math.hypot(c.x - s.x, c.y - s.y), k = Math.min(1, r / d), p = { x: s.x + (c.x - s.x) * k, y: s.y + (c.y - s.y) * k }, all = slotIds('all'); if (send('move', p, all, false)) { const m = middle(all); I.home = p; homing = all; V.mark('home', p.x, p.y); V.say(m.x, m.y, '모두 후퇴!', '#ffffff', 18); G.sound('move'); } }
+    retreat() { drop(); G.pilot.set(false); /* 봇이 도로 데리고 나가지 않게 */ const men = army().filter((u) => !u.guide), wide = men.length > 1 ? B().formation(men, B().storm().x, B().storm().y, 1, 0, men.filter((u) => u.spread).length * 2 > men.length).reduce((m, q, i) => Math.max(m, Math.hypot(q.x - B().storm().x, q.y - B().storm().y) + men[i].r), 0) : 0; /* 모여 섰을 때 가장 바깥 병사까지. 이만큼 안쪽으로 들어가야 가장자리도 새 원 안에 선다 */ const s = B().storm(), c = B().players[V.player].camp, soon = B().now + 1350, f = B().storm(soon), r = Math.max(0, Math.min(s.r, f.next && f.next.from <= soon ? f.next.r : f.r) - Math.max(4, wide + 1.5)), d = Math.hypot(c.x - s.x, c.y - s.y), k = Math.min(1, r / d), p = { x: s.x + (c.x - s.x) * k, y: s.y + (c.y - s.y) * k }, all = slotIds('all'); if (send('move', p, all, false)) { const m = middle(all); I.home = p; homing = all; V.mark('home', p.x, p.y); V.say(m.x, m.y, '모두 후퇴!', '#ffffff', 18); G.sound('move'); } }
   };
   // 후퇴하는 중인가: 후퇴를 받은 병사의 절반 넘게 아직 그리로 달리고 있다
   let homing = [];
@@ -107,8 +107,25 @@
     if (sk.id === 'hardBrake') { ids = ids.filter((id) => unit(id).rp === 'run' || unit(id).rp === 'line'); if (!ids.length) { no('썰매가 달릴 때 멈춰 세워요'); return; } }
     if (sk.id === 'patchUp') { ids = ids.filter((id) => unit(id).hp < unit(id).maxHp); if (!ids.length) { no('다친 데가 없어요'); return; } }
     if (sk.id === 'pit' || sk.id === 'bellTrap' || sk.id === 'springPad') { ids = ids.filter((id) => B().pitAllowed(unit(id))); if (!ids.length) { no('다른 구덩이와 너무 가까워요'); return; } }
-    if (['packed', 'pounce', 'bounce', 'headwind', 'stomp', 'shieldPush', 'tumble', 'snowFling', 'pointBlank', 'mittenGrab', 'drag'].includes(sk.id) && !list.some((u) => near(u, u.r + (sk.p.range || sk.p.dist || sk.p.radius)))) { no('적이 더 가까워야 해요'); return; }
+    if (['packed', 'pounce', 'bounce', 'headwind', 'stomp', 'shieldPush', 'tumble', 'snowFling', 'pointBlank', 'mittenGrab', 'drag'].includes(sk.id) && !list.some((u) => near(u, reachOf(u, sk)))) { if (!stalk(sk, ids)) no('둘레에 적이 안 보여요'); return; }
     G.command({ player: V.player, type: 'skill', skill: sk.id, units: ids }); if (!DRUMS.includes(sk.id)) { hop(ids); G.sound('skill'); } learn('skill'); // 북은 엔진이 받은 뒤에(ready 사건) 북채를 들며 소리를 낸다. 거절되면 까닭만 뜬다
+  }
+  // 짧은 거리의 스킬을 멀리서 눌렀다: 거절하지 않고 한 명이 다가가서 쓴다. 커서 곁의 적이 먼저이고, 없으면 가장 가까운 적이다. 다른 명령을 받으면 그만둔다
+  const stalks = new Map(), reachOf = (u, sk) => u.r + (sk.p.range || sk.p.dist || sk.p.radius);
+  function stalk(sk, ids) {
+    const men = ids.map(unit).filter((u) => u && ready(u, sk) && !stalks.has(u.id)); if (!men.length) return ids.some((id) => stalks.has(id)); // 벌써 가는 중이다
+    const c = I.cursor.over ? W.toField(I.cursor.x, I.cursor.y) : null, foes = bodies().filter((e) => e.team !== men[0].team && spied(men[0].team, e)); let aim = c && closest(c, foes.filter((e) => gapTo(e, c) - e.r <= 1.5)), who = aim && closest(aim, men);
+    if (!aim) { let d = 14; for (const u of men) for (const e of foes) if (gapTo(u, e) < d) { d = gapTo(u, e); aim = e; who = u; } } if (!aim) return false;
+    const on = !!I.advance && I.advance.ids.includes(who.id); halt([who.id]); leave([who.id]); stalks.set(who.id, { sk, target: aim.id, until: B().now + 240, on }); V.say(who.x, who.y, '다가가서 써요', '#ffffff', 15); V.focus = { id: aim.id, t: V.wall() }; G.sound('move'); creep(true); return true;
+  }
+  function creep(now) {
+    if (!now && B().now % 5 !== 0) return;
+    for (const [id, q] of Array.from(stalks)) {
+      const u = unit(id), e = unit(q.target), end = () => { stalks.delete(id); if (q.on && I.advance && alive(id)) I.advance.ids.push(id); };
+      if (!alive(id) || !alive(q.target) || !spied(u.team, e) || !ready(u, q.sk) || B().now > q.until) { end(); if (alive(id)) G.command({ player: V.player, type: 'amove', units: [id], x: u.x, y: u.y }); continue; }
+      if (gapTo(u, e) - e.r <= reachOf(u, q.sk) - 0.3) { end(); G.command({ player: V.player, type: 'skill', skill: q.sk.id, units: [id] }); hop([id]); G.sound('skill'); learn('skill'); continue; }
+      if (now || B().now % 10 === 0) G.command({ player: V.player, type: 'move', units: [id], x: e.x, y: e.y });
+    }
   }
   // 겨눈 자리에 한 명이 쓴다. 엔진이 가장 가까운 사람을 고른다. 같은 스킬은 pressGap 안에 다시 받지 않으므로, 빨리 이어 누른 것은 줄에 세워 차례로 보낸다
   const runs = new Map(), lastPress = new Map(), gate = (sk) => (lastPress.has(sk.id) ? lastPress.get(sk.id) + B().R.skill.pressGap + 1 : -1);
@@ -129,8 +146,8 @@
     const q = runs.get(key); if (!q || B().now < gate(q.sk)) return; const j = q.jobs.shift(); if (!q.jobs.length) runs.delete(key); if (!j) return; const ids = j.ids.filter((id) => alive(id) && ready(unit(id), q.sk)); if (!ids.length || (j.to.target !== undefined && !alive(j.to.target))) return;
     G.command(Object.assign({ player: V.player, type: 'skill', skill: q.sk.id, units: ids }, j.to)); lastPress.set(q.sk.id, B().now); if (ids.includes(guideId())) I.guideFree = B().now + 300; const s = j.to.target === undefined ? j.to : unit(j.to.target); V.note(s.x, s.y);
   }
-  const leave = (ids) => { for (const [k, q] of runs) { for (const j of q.jobs) j.ids = j.ids.filter((id) => !ids.includes(id)); q.jobs = q.jobs.filter((j) => j.ids.length); if (!q.jobs.length) runs.delete(k); } }; // 다른 명령을 받은 사람은 줄에서 빠진다
-  I.step = () => { if (!live()) return; for (const key of Array.from(runs.keys())) pump(key); march(); idle(); };
+  const leave = (ids) => { for (const id of ids) stalks.delete(id); for (const [k, q] of runs) { for (const j of q.jobs) j.ids = j.ids.filter((id) => !ids.includes(id)); q.jobs = q.jobs.filter((j) => j.ids.length); if (!q.jobs.length) runs.delete(k); } }; // 다른 명령을 받은 사람은 줄에서 빠진다
+  I.step = () => { if (!live()) return; for (const key of Array.from(runs.keys())) pump(key); creep(); march(); idle(); };
   // 단추: 왼쪽 = 글쇠와 같은 일, 오른쪽 = 저절로 쓰기 켬/끔
   I.bindSkill = (el, n) => { el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') I.peek = n; }); el.addEventListener('pointerleave', () => { if (I.peek === n) I.peek = -1; }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); I.shift = e.shiftKey; if (e.button === 0) cast(n); else if (e.button === 2) auto(n); }); };
   // 북처럼 겨누지 않고 둘레에 듣는 스킬이 지금 닿는 데: 칠 사람(엔진과 같은 기준으로 고른다)과 걸릴 병사. 단추에 마우스를 올린 동안만 보인다
@@ -172,10 +189,11 @@
   }
   const working = (u) => u.job || (u.act === 'windup' && u.actKind === 'skill') || u.fuse >= 0 || (u.stealth && u.stealth.on), fighting = (u) => u.target >= 0 && u.order.type !== 'move';
   I.go = () => { // 전진 단추. 고른 병사가 없으면 모두에게
-    if (!live()) return; if (I.lost()) { const ids = I.advance.ids; I.visit(flock(ids.filter(alive).map(unit))); I.follow = () => ids.filter(alive).map(unit); return; } /* 부대 보기를 누르면 화면을 직접 움직일 때까지 그 부대를 따라간다 */ if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
+    if (!live()) return; if (I.lost()) { const ids = sent().ids; I.visit(flock(ids.filter(alive).map(unit))); I.follow = () => ids.filter(alive).map(unit); return; } /* 부대 보기를 누르면 화면을 직접 움직일 때까지 그 부대를 따라간다 */ if (!picked().length) I.all(); const ids = picked().filter((id) => !unit(id).guide); if (!ids.length) { G.sound('no'); return; } drop(); leave(ids); still = 0; if (army().every((u) => u.guide || ids.includes(u.id))) G.pilot.set(false); I.advance = { ids, goal: null, at: -999 }; hop(ids); G.sound('attack'); V.say(...at(), '전진!', '#ffffff', 18); march(true); learn('advance'); G.UI.dirty = true;
   };
   // 전진하던 부대가 화면 밖에 있나. 이때 전진 단추는 그 부대를 보여 준다
-  I.lost = () => { const A = I.advance; if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
+  const sent = () => I.advance || (G.pilot.on ? { ids: army().filter((u) => !u.guide).map((u) => u.id), goal: 0 } : null); // 전진시켰거나 부관이 데리고 나간 병사
+  I.lost = () => { const A = sent(); if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
   function march(first) {
     const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; wiped = true; G.UI.dirty = true; return; }
     const main = us.filter((u) => !u.def.stealth), c = middle((main.length ? main : us).map((u) => u.id)), raw = likely(c), goal = Object.assign(raw, safe(raw)), moved = !A.goal || gapTo(goal, A.goal) > 4, war = us.filter(fighting).length * 3 > us.length;
@@ -329,7 +347,7 @@
 
   // ───────── 매 장면 ─────────
   let core = null; I.core = () => core; // 내 부대의 한복판(화면과는 상관없다)
-  I.reset = () => { wiped = false; seats.clear(); I.follow = heading = null; core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
+  I.reset = () => { stalks.clear(); wiped = false; seats.clear(); I.follow = heading = null; core = front = null; I.aim = I.drag = I.home = I.advance = I.mouseTip = I.rim = null; pan = gone = null; I.guideFree = 0; runs.clear(); lastPress.clear(); I.bored = false; V.focus = null; seenGrid = null; still = 0; lastKey = ''; backAt = 0; keys.clear(); I.cards = G.cardOrder(B().players[V.player].slots.map((s) => s.unit)); groups.clear(); I.cards.forEach((slot) => groups.set(I.noOf(slot), { slot, ids: new Set(), out: new Set() })); if (guideId() >= 0) groups.set(I.guideNo, { slot: null, ids: new Set([guideId()]), out: new Set() }); };
   // 부대의 한복판. 무리가 갈라지면 지금 보던 무리를 계속 본다(사이의 빈 땅을 비추지 않는다)
   // 가장 많이 모인 무리의 가운데. 싸우는 병사는 두 몫, 캠프에 막 온 예비대는 적게 쳐서 싸움터를 먼저 본다
   function flock(list) { let best = null, top = -1; const home = B().players[V.player].camp; for (const c of list) { const l = list.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) < 8), n = l.reduce((v, u) => v + (u.target >= 0 ? 2 : Math.hypot(u.x - home.x, u.y - home.y) < 12 ? 0.3 : 1), 0); if (n > top) { top = n; best = l; } } return best ? middle(best.map((u) => u.id)) : core; }

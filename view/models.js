@@ -1360,6 +1360,7 @@ window.SnowModels = (() => {
         if (look.scarf) k.add(k.box(0.2, 0.1, 0.27, 0.036), 'P', [x + 0.02, 0.428, z * 2], [0, 0, 22]).add(k.box(0.036, 0.112, 0.282, 0.016), edge, [x + 0.115, 0.468, z * 1.92], [0, 0, 22]); // 뒤에서도 편이 보이게 끝단은 부대 색
         else k.add(k.box(0.06, 0.095, 0.25, 0.024), edge, [x, 0.42, z * 2], [0, 0, 24]);
       }
+      if (look.glasses) { k.on('H'); for (const z of [-1, 1]) { stick(k.ring(0.122, 0.014, 24).rotateY(PI / 2), look.glasses + '!', z * 25, 8, 1.12); stick(k.box(0.012, 0.018, 0.2, 0.005), look.glasses + '!', z * 62, 9, 1.07); } stick(k.box(0.014, 0.02, 0.09, 0.006), look.glasses + '!', 0, 9, 1.13); } // 둥근 안경과 다리
       if (look.emblem) HERO.wear(k, look, { body, stick, cloth, shade });
     },
     // 차림새마다 다른 옷과 소품
