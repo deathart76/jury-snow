@@ -53,6 +53,8 @@
       L.screen = id; const s = el('main', { className: (id === 'home' ? 'home' : 'sheet') + (small ? ' small' : '') }, kids); s.dataset.screen = id;
       const brand = el('div', { className: 'brand', innerHTML: BADGE + '<span>Jury Snow<i>!</i></span>' });
       box.replaceChildren(el('header', { className: 'bar-top' }, [el('div', {}, [brand, act('book', '게임 방법', how, 'text')])]), s);
+      // 긴 이름은 자르지 않고 글자를 줄여 다 보인다
+      for (const e of s.querySelectorAll('.nick')) for (let px = 14; e.scrollWidth > e.clientWidth && px >= 9; px--) e.style.fontSize = px + 'px';
     }
     // 게임 방법: 처음 온 사람이 첫 판에 쓸 것만. 나머지는 전투 중 F1 에 있다
     function how() {

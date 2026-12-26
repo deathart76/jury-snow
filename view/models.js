@@ -47,6 +47,7 @@ window.SnowModels = (() => {
     { id: 'blue', name: '파랑', shape: '네모', color: '#1f55d8', sides: 4, grow: 1.2, turn: 45 },
     { id: 'ink', name: '먹색', shape: '세모', color: '#33333d', sides: 3, grow: 1.42, turn: 90 },
     { id: 'yellow', name: '노랑', shape: '육각', color: '#ffd21f', sides: 6, grow: 1.08, turn: 0 },
+    { id: 'pal', name: '하늘', shape: '세모', color: '#2cc0dc', sides: 3, grow: 1.42, turn: 90 }, // 2대2 에서 같은 편
   ];
 
   // 표에 없는 색은 '#rrggbb' 로 바로 쓴다. 끝에 '!' 를 붙이면 테두리가 없다.
@@ -289,8 +290,9 @@ window.SnowModels = (() => {
   const UNITS = {}, ORDER = [];
   function define(id, spec) {
     const rig = { H: [0, 0.46, 0], E: [0.3, 0.7, 0], A: [0, 0.5, 0.26], L: [0, 0.5, -0.26], X: [0, 0.5, 0], T: [0, 0.9, 0], ...spec.rig };
-    const lod = [1.25, 0.58].map((q) => { const k = Kit(q, rig); spec.build(k); return k.finish(); });
-    UNITS[id] = { id, bones: spec.extra || (spec.rig && spec.rig.D) ? BONES.length : PLAIN, r: 0.4, hop: 0.12, period: 0.42, lean: 8, xParent: 'A', ...spec, rig, lod, dur: { attack: 0.6, skill: 1.1, hit: 0.3, stun: 1.6, die: 1.1, ...spec.dur } };
+    // 덩어리는 처음 쓸 때 만든다. 병종이 많아도 켜는 시간이 늘지 않는다. 싸우기 전에 warm 으로 미리 만들어 둔다
+    let made = null;
+    UNITS[id] = { id, bones: spec.extra || (spec.rig && spec.rig.D) ? BONES.length : PLAIN, r: 0.4, hop: 0.12, period: 0.42, lean: 8, xParent: 'A', ...spec, rig, get lod() { return made || (made = [1.25, 0.58].map((q) => { const k = Kit(q, rig); spec.build(k); return k.finish(); })); }, dur: { attack: 0.6, skill: 1.1, hit: 0.3, stun: 1.6, die: 1.1, ...spec.dur } };
     if (!spec.prop && !spec.variant && !ORDER.includes(id)) ORDER.push(id);
     return UNITS[id];
   }
@@ -1509,5 +1511,6 @@ window.SnowModels = (() => {
   });
 
   const STAT = (id) => { const [a, b] = UNITS[id].lod; return { near: a.triangles, far: b.triangles, nearLine: a.lineTriangles, farLine: b.lineTriangles }; };
-  return { UNITS, ORDER, TEAMS, FOE_FOOT, HEX, BONES, define, createCrowd, heroOf, stat: STAT };
+  const warm = (ids) => { for (const id of new Set(ids)) if (UNITS[id]) UNITS[id].lod; };
+  return { UNITS, ORDER, TEAMS, warm, FOE_FOOT, HEX, BONES, define, createCrowd, heroOf, stat: STAT };
 })();

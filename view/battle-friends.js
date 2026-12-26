@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id), TEAMS = G.M.TEAMS;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   // 색만으로 가르지 않게, 발밑 무늬(models.js 의 TEAMS)와 같은 모양을 이름 앞에 단다
-  const MARK = ['<circle cx="8" cy="8" r="6.5"/>', '<path d="M2 2h12v12H2z"/>', '<path d="M8 1l7.500 13.500H.5z"/>', '<path d="M4.500 1.800h7L15 8l-3.500 6.200h-7L1 8z"/>'];
+  const MARK = ['<circle cx="8" cy="8" r="6.5"/>', '<path d="M2 2h12v12H2z"/>', '<path d="M8 1l7.500 13.500H.5z"/>', '<path d="M4.500 1.800h7L15 8l-3.500 6.200h-7L1 8z"/>']; MARK.push(MARK[2]); // 같은 편도 세모
   const mark = (hue) => `<svg class="mark" viewBox="0 0 16 16" style="fill:${TEAMS[hue].color}">${MARK[hue]}</svg>`;
   const net = () => (G.match && G.match.net) || null;
   const nameOf = (id) => { const m = net(), p = m && m.cfg.players[id]; return p ? p.name : ''; };
@@ -27,7 +27,7 @@
 
   // 그림판(canvas)에 같은 모양을 그린다
   function shape(c, hue, x, y, r) {
-    const n = [0, 4, 3, 6][hue]; c.fillStyle = TEAMS[hue].color; c.beginPath(); if (!n) c.arc(x, y, r, 0, 7);
+    const n = [0, 4, 3, 6, 3][hue]; c.fillStyle = TEAMS[hue].color; c.beginPath(); if (!n) c.arc(x, y, r, 0, 7);
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - (n === 6 ? 0 : Math.PI / 2) + (n === 4 ? Math.PI / 4 : 0), k = n === 6 ? r : r * 1.2; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k); } c.closePath(); c.fill();
   }
   // 이 사람의 병사가 다 쓰러졌고 더 올 병사도, 돌아올 영웅도 없다

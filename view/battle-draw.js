@@ -23,7 +23,7 @@
 
   V.doom = doom; V.hatch = (...a) => strip.lay(...a); // 상대 것이 떨어질 자리와 상대의 빗금 바닥. 다른 파일도 쓴다
 
-  V.start = (battle, player) => { b = battle; me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
+  V.start = (battle, player) => { b = battle; G.M.warm(b.units.map((u) => u.type).concat('scout')); /* 싸우다 처음 나온 병종 때문에 멈칫하지 않게 */ me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
 
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
@@ -125,7 +125,7 @@
         if (now - s.hit > 0.85) s.hit = now; return;
       }
       case 'die': {
-        s.dead = now; s.deadSeen = see; if (u.owner === V.player && !u.guide && !e.self) fallen(u, e); if (!see) return; s.x = u.x; s.y = u.y; V.puff(x, y, 0.4, 10, 0.8, 0.18, '#ffffff', 0.7); G.sound('down', vol); if (u.team === me) V.pings.push({ x, y, t: wall, die: true }); return;
+        s.dead = now; s.deadSeen = see; if (u.owner === V.player && !u.guide && !e.self) fallen(u, e); if (!see) return; s.x = u.x; s.y = u.y; V.puff(x, y, 0.4, 15, 1.15, 0.2, '#ffffff', 0.7); V.puff(x, y, 0.7, 5, 1, 0.12, tint(u), 0.6); G.Hits.fell(u, tint(u), now); G.sound('down', vol); if (u.team === me) V.pings.push({ x, y, t: wall, die: true }); return;
       }
       case 'heal': if (see && Math.random() < 0.7) V.fx.push({ k: 'heal', id: u.id, x, y, life: 0.7, t: now }); if (see) G.sound('heal', vol); return;
       case 'shot': if (see || (e.to >= 0 && G.Ruse.open(G.Ruse.any(e.to)))) { G.sound(e.instant ? 'ice' : 'throw', vol); if (e.instant) { const v = G.Ruse.any(e.to); const p = G.Rocks.block(b, u, v) || v; if (p !== v) G.Rocks.splat(p.x, p.y, (v.x - x) / (Math.hypot(v.x - x, v.y - y) || 1), (v.y - y) / (Math.hypot(v.x - x, v.y - y) || 1)); V.fx.push({ k: 'streak', x, y, x2: p.x, y2: p.y, life: 0.22, t: now, big: u.actKind === 'skill' }); } } return;
@@ -277,7 +277,7 @@
       const o = G.Ruse.any(q.target), own = q.team === me; if (!o || !o.alive || !(own ? G.Ruse.open(o) : o.team === me)) continue; const s = G.Ruse.spot(o.id), k = clamp((q.t - alpha) / q.dur, 0, 1), hex = own ? '#58c7ff' : '#ff3d1f'; floor.lay(s.rx, s.ry, o.r + 0.35 + 1.7 * k, hex, 0.34, 0.016); floor.lay(s.rx, s.ry, o.r + 0.35, hex, 0.4, 0.018);
       if (own || shown(b.units[q.id])) { const a = V.units.get(q.id), d = Math.hypot(s.rx - a.rx, s.ry - a.ry); if (d > 0.1) crowd.fx('rope', (a.rx + s.rx) / 2, 0.7, (a.ry + s.ry) / 2, [d, 0.07, 0.07], hex, [0, Math.atan2(-(s.ry - a.ry), s.rx - a.rx) * 180 / PI, 0]); }
     }
-    projectiles(t, alpha); effects(t); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
+    projectiles(t, alpha); effects(t); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
     crest.count = 0; for (const q of landed) G.RuneFx.ring(crest, ...q);
     floor.seal(); strip.seal(); extent.seal(); chosen.seal(); gust.seal(); crest.seal(); crowd.end(); W.fog.frame(real); paint(bars, targets, holds, dreads);
   };

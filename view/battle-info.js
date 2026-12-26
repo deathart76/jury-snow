@@ -95,14 +95,14 @@ window.SnowGame = window.SnowGame || {};
   const size = /[?&]field=(\d+)x(\d+)/.exec(location.search);
   if (size) { const w = Number(size[1]), h = Number(size[2]); G.testField = { w, h, camps: [[7, h / 2], [w - 7, h / 2]], flag: [w / 2, h / 2], rocks: [] }; }
   // 부대 색 번호(models.js 의 TEAMS 차례). 나는 늘 파랑, 상대는 차례로 빨강, 보라, 주황. 뒤의 둘은 색각 이상에도 밝기로 갈리게 여기서 고른 색이다(발밑 무늬는 세모와 육각)
-  const COLOR = { me: 1, foe: 0 }, TINTS = [0, 2, 3];
+  const COLOR = { me: 1, foe: 0, pal: 4 }, TINTS = [0, 2, 3];
   Object.assign(M.TEAMS[2], { name: '보라', color: '#c98bff' }); Object.assign(M.TEAMS[3], { name: '주황', color: '#ffb52e' });
-  // mine: 내 번호, who: 알고 싶은 사람의 번호. 사람마다 색이 하나다. 편을 먹은 판에서는 같은 편이 보라, 상대가 빨강과 주황
+  // mine: 내 번호, who: 알고 싶은 사람의 번호. 사람마다 색이 하나다. 편을 먹은 판에서는 같은 편이 하늘빛(내 파랑 쪽), 상대가 빨강과 주황(더운 색)
   // 상대의 차례는 대기실에서 선 차례(cfg 의 seat)다. 캠프 자리는 판마다 섞이므로 번호로 세면 대기실에서 본 색과 달라진다
   const seatOf = (b, i) => { const n = G.match && G.match.net; return n && n.battle === b && n.cfg.players[i].seat !== undefined ? n.cfg.players[i].seat : i; };
   const hue = (b, mine, who) => {
     const me = b.players[mine].team; if (who === mine) return COLOR.me;
-    const free = b.teams === b.players.length; if (!free && b.players[who].team === me) return TINTS[1];
+    const free = b.teams === b.players.length; if (!free && b.players[who].team === me) return COLOR.pal;
     const at = seatOf(b, who); let n = 0; for (const p of b.players) if (p.team !== me && p.id !== who && seatOf(b, p.id) < at) n++;
     return free ? TINTS[n % TINTS.length] : [TINTS[0], TINTS[2]][n % 2];
   };

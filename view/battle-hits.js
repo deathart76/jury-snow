@@ -1,3 +1,4 @@
+// 싸운 자국: 쓰러진 자리에 눈더미와 부대 색 목도리가 잠깐 남아 어디서 크게 싸웠는지 보인다.
 // 손으로 쓴 기술이 몇 명을 맞히고 몇 명을 쓰러뜨렸는지 맞은 자리에 크게 띄운다. 저절로 나간 기술과 보통 공격은 말하지 않는다.
 // 한 번 눌러 여럿이 함께 쓴 기술은 하나로 센다. 안 보이는 적이 맞은 것은 세지 않는다(안개 속을 알려 주지 않는다).
 (function (G) {
@@ -6,8 +7,8 @@
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
   const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60 }, NORMAL = 40;
   const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash']);
-  let b = null, me = 0, casts = [], by = new Map();
-  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); };
+  let b = null, me = 0, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
+  H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; };
   const mine = (e) => (e.how === 'atk' ? SHOTS.has(e.from) : e.how === 'boom' ? BOOMS.has(e.from) : true);
   H.event = (e) => {
     if (e.k === 'hand') {
@@ -30,6 +31,16 @@
       G.V.say(x, y - 0.8, text, down ? '#ffd23c' : '#ffffff', size, 1.5); c.text = G.V.texts[G.V.texts.length - 1];
     }
     casts = casts.filter((c) => b.now <= c.till); for (const [id, c] of by) if (b.now > c.till) by.delete(id);
+  };
+  // 눈에 보인 채 쓰러진 병사의 자국
+  H.fell = (u, hex, t) => { if (u.type === 'bomber' || u.guide) return; left.push({ x: u.x, y: u.y, r: u.r, a: u.id * 2.4, hex, t }); if (left.length > MOST) left.shift(); };
+  H.frame = (crowd, t) => {
+    left = left.filter((q) => t - q.t < STAY);
+    for (const q of left) {
+      const a = t - q.t - 0.75; if (a <= 0) continue; const k = Math.min(1, a * 5) * Math.min(1, (STAY - (t - q.t)) / SOAK), r = 0.13 + q.r * 0.4, c = Math.cos(q.a), s = Math.sin(q.a);
+      crowd.fx('ball', q.x, 0, q.y, [r * 1.25, r * 0.5 * k, r * 1.1], '#ffffff', [0, q.a * 57, 0]); crowd.fx('ball', q.x + c * r, 0, q.y + s * r, [r * 0.6, r * 0.42 * k, r * 0.6], '#ffffff');
+      if (k > 0.3) crowd.fx('block', q.x - c * r * 0.35, r * 0.5 * k, q.y - s * r * 0.35, [r * 0.95, 0.05, 0.09], q.hex, [0, q.a * 57 + 40, 8]);
+    }
   };
   G.Hits = H;
 })(window.SnowGame);
