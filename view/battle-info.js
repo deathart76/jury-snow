@@ -3,7 +3,8 @@
 window.SnowGame = window.SnowGame || {};
 (function (G) {
   'use strict';
-  const D = window.SnowUnits, M = window.SnowModels;
+  const D = window.SnowUnits, M = window.SnowModels, T = window.SnowTribes;
+  for (const u of D.all()) { D.byId[u.id] = u; if (!M.UNITS[u.id]) M.UNITS[u.id] = M.UNITS[T.STAND[u.id]]; } // 화면은 모든 진영의 병종을 번호로 찾는다. 엔진은 byId 를 읽지 않는다
 
   // 한 줄 설명. 없으면 모형 쪽 설명을 쓴다
   // 상성: 앞의 병종이 뒤의 병종에게 강하다(뚜렷한 것부터). 같은 뼈대에 같은 값(600)어치를 더해 16판씩 붙여,
@@ -64,9 +65,10 @@ window.SnowGame = window.SnowGame || {};
     roll: '곧게만 굴러서 옆으로 비키면 안 맞아요', stomp: '바로 둘레에만 닿아요', tumble: '방패지기처럼 무거운 적은 안 밀려요', longLine: '앞에 선 적이 대신 걸려요', rescue: '앞에 선 다른 친구가 대신 걸려요', chargeDrum: '치는 동안 북치기가 서 있어서 노려지면 끊겨요', dreadDrum: '적 가까이까지 가야 해요', holdDrum: '짧게 끝나고 한동안 다시 못 받아요. 그때 몰아치면 뚫려요',
     lap: '눈구덩이에 빠지면 멈춰요', snowTail: '멀리서 쏘는 적은 못 떼어 내요', pounce: '방패지기 앞에서 막혀요', bail: '빠져도 눈붙이가 없으면 다시 못 싸워요', bigBoulder: '걸어서 비키면 안 맞고, 가까운 곳에는 못 던져요', tickBoulder: '터지기 전에 비키거나 치울 수 있어요', hopSlam: '뛰어든 뒤 적 한가운데에 남아요', ballKick: '앞에 선 적이 대신 맞아요', hindKick: '바로 곁의 한 명에게만 써요', earSpin: '멀리서 쏘는 적에게는 안 닿아요'
   };
+  Object.assign(SAY, T.SAY); Object.assign(SKILL_SAY, T.SKILL_SAY); Object.assign(WHY, T.WHY); Object.assign(WEAK, T.WEAK); Object.assign(AUTO_SAY, T.AUTO_SAY);
   // 카드 순서. 고른 순서가 아니라 병종마다 정해진 순서로 놓아, 같은 병종이 되도록 같은 숫자에 오게 한다: 앞줄 → 뒷줄 → 돕는 병종.
   // 화면에서만 쓰는 순서다. 엔진에는 늘 원래 칸 번호를 보낸다
-  const RANK = ['shield', 'captain', 'shovel', 'wolfRider', 'sled', 'dogRider', 'bomber', 'thrower', 'sniper', 'cannon', 'catapult', 'blower', 'fisher', 'healer', 'drummer', 'trapper', 'scout', 'rabbitHero'];
+  const RANK = ['shield', 'captain', 'shovel', 'wolfRider', 'sled', 'dogRider', 'bomber', 'thrower', 'sniper', 'cannon', 'catapult', 'blower', 'fisher', 'healer', 'drummer', 'trapper', 'scout', 'rabbitHero'].concat(T.RANK);
   const rank = (id) => { const i = RANK.indexOf(id); return D.byId[id].hero ? 99 : i < 0 ? RANK.length : i; }; // 영웅은 늘 맨 끝
   // 병종 이름들을 받아 카드 차례대로 원래 칸 번호를 돌려준다
   const cardOrder = (ids) => ids.map((id, i) => i).sort((a, b) => rank(ids[a]) - rank(ids[b]) || a - b);
@@ -80,6 +82,7 @@ window.SnowGame = window.SnowGame || {};
     captain: { attack: 0.42, skill: 1 }, fisher: { attack: 0.4, skill: 1 }, drummer: { attack: 0.267, skill: 0.27 }, wolfRider: { attack: 0.14, skill: 0.2 }, catapult: { attack: 0.68, skill: 1.28 }
   };
 
+  for (const id in T.STAND) if (!HIT[id]) HIT[id] = HIT[T.STAND[id]];
   // 수는 예산 3000, 50명, 5칸에 맞춰 적었다. 규칙의 예산이나 사람 수가 이보다 작으면 같은 비율로 줄여 쓴다
   const WRITTEN = { seed: 3000, maxUnits: 50 };
   function fit(slots) {
@@ -87,7 +90,7 @@ window.SnowGame = window.SnowGame || {};
     for (let i = 0; i < 200 && (out.reduce((s, [id, n]) => s + D.byId[id].price * n, 0) > A.seed || out.reduce((s, q) => s + q[1], 0) > A.maxUnits); i++) out.reduce((m, q) => (q[1] > m[1] ? q : m))[1]--; return out;
   }
   // 추천 부대. 목록은 armies.js 한 곳에 있고 대기실(lobby.js)도 같은 것을 읽는다
-  const PRESETS = window.SnowArmies.map((p) => Object.assign({}, p, { slots: fit(p.slots) }));
+  const PRESETS = window.SnowArmies.concat(T.open ? T.ARMIES : []).map((p) => Object.assign({}, p, { slots: fit(p.slots) }));
   // 고를 수 있는 스킬과 추천 묶음은 엔진의 목록에서만 읽는다. 첫 묶음이 기본값이라, 안 만지면 이것을 끼고 나간다. 스킬 차례가 Q W E 차례다
   const skillsOf = (def) => window.SnowBattle.choices(def.id).skills.map((s) => def.skills.find((k) => k.id === s.id)), kitsOf = (def) => window.SnowBattle.choices(def.id).packs;
   // 이 칸이 들고 가는 스킬(글쇠 차례). ids 가 없으면 첫 추천 묶음, 그것도 없으면 엔진의 기본
@@ -118,10 +121,11 @@ window.SnowGame = window.SnowGame || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(conf)); } catch (e) { /* 저장 못 해도 계속한다 */ } };
 
   // 엔진과 모형이 모두 준비된 병종만
-  const usable = D.UNITS.filter((u) => {
+  const usable = D.all().filter((u) => {
+    if (!T.ids().includes(u.tribe || 'snow')) return false;
     if (!M.UNITS[u.id]) return false;
     const slots = [{ unit: u.id, count: 1 }]; if (u.hero) slots.push({ unit: 'thrower', count: 1 }); // 영웅만으로는 시작할 수 없다
-    try { window.SnowBattle.create({ players: [{ team: 0, slots }, { team: 1, slots }] }); return true; } catch (e) { return false; }
+    try { window.SnowBattle.create({ players: [0, 1].map((team) => ({ team, tribe: u.tribe || 'snow', slots })) }); return true; } catch (e) { return false; }
   });
   const ok = (id) => usable.some((u) => u.id === id);
   const costOf = (slots) => slots.reduce((s, [id, n]) => s + D.byId[id].price * n, 0);
@@ -132,7 +136,7 @@ window.SnowGame = window.SnowGame || {};
     if (!spent) return 0;
     return Math.max(0, Math.min(B.maxTier, Math.floor((D.RULES.army.seed - spent) / Math.ceil(spent * B.tierCostPermille / 1000))));
   };
-  const valid = (slots) => slots.length > 0 && slots.length <= D.RULES.army.slots && slots.every(([id, n]) => ok(id) && n > 0) && costOf(slots) <= D.RULES.army.seed && countOf(slots) <= D.RULES.army.maxUnits && slots.some(([id]) => !D.byId[id].hero) && slots.every(([id, n]) => n <= mostOf(id)) && slots.reduce((s, [id, n]) => s + (D.byId[id].hero ? n : 0), 0) <= 1; // 영웅은 하나뿐이고, 영웅만으로는 못 나간다
+  const valid = (slots) => slots.length > 0 && slots.length <= D.RULES.army.slots && slots.every(([id, n]) => ok(id) && n > 0 && D.tribeOf(id) === T.of(slots)) && costOf(slots) <= D.RULES.army.seed && countOf(slots) <= D.RULES.army.maxUnits && slots.some(([id]) => !D.byId[id].hero) && slots.every(([id, n]) => n <= mostOf(id)) && slots.reduce((s, [id, n]) => s + (D.byId[id].hero ? n : 0), 0) <= 1; // 영웅은 하나뿐이고, 영웅만으로는 못 나간다
   const mostOf = (id) => (D.byId[id].hero ? 1 : D.RULES.army.maxUnits);
 
   // 스킬의 수치 하나. runes 는 그 칸이 낀 룬(번호만 있으면 된다). 룬이 바꾸는 값(set)까지 셈한다

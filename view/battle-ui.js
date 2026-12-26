@@ -19,6 +19,13 @@
   let slots = [], buff = conf.buff, flag = conf.flag || null, flagOpen = false; // 처음에는 칸이 모두 비어 있다. 한 판 하고 돌아오면 방금 고른 부대가 남아 있다
   const left = () => R.army.seed - G.costOf(slots), room = () => R.army.maxUnits - G.countOf(slots);
   // 담아 둔 부대(battle-box.js)를 칸에 푼다. lost: 불러오면서 알릴 것. solo: 대기실에서 짜는 동안 치워 둔 혼자 하기의 칸. draft: 대기실에서 짜다 만 부대
+  // 진영은 고른 병종이 정하고, 칸이 비었을 때만 tribe 를 본다. 바꾸면 짜던 칸은 진영마다 따로 남겨 둔다
+  const T = window.SnowTribes, nowTribe = () => (slots.length ? T.of(slots) : tribe); let tribe = 'snow'; const kept = {};
+  function tribeBar() {
+    if (!T.open) return; const now = nowTribe(), bar = el('div', 'seg'); bar.id = 'tribe';
+    for (const t of T.LIST) { const b = tag(el('button', '', t.name), `tribe:${t.id}`); b.setAttribute('aria-pressed', t.id === now); b.tip = `<div><strong>${t.name}</strong><p>${t.say}</p><p class="how">${t.edge}</p></div>`; b.onclick = () => { if (t.id === now) return; kept[now] = slots; tribe = t.id; slots = kept[tribe] || []; openKit = null; flagOpen = false; lost = []; U.setup(); }; bar.append(b); }
+    $('left').prepend(bar);
+  }
   let lost = [], solo = null, draft = null, mates = null, keyNow = '';
   const copy = (l) => l.map((s) => s.map((v) => (Array.isArray(v) ? v.slice() : v)));
   function unpack(a) { lost = G.Box.troubles(a); slots = G.Box.mend(a); buff = a.buff; flag = G.Box.flagOf(a); openKit = null; flagOpen = false; }
@@ -96,7 +103,7 @@
       ${purse(tier)}</section></div>
       <div id="start">${dressing ? '<button class="ghost" id="back">방으로 돌아가기</button>' : '<div class="row"><span>상대 솜씨</span><label id="level"><input type="range" min="0" step="1" aria-label="상대 솜씨"><b></b></label></div><div class="row"><span>맵</span><div id="maps"></div></div><div class="seg" id="gifts"></div>'}<button class="big" id="go" data-f="go">${dressing ? '이 부대로 하기' : '바로 싸우기'}<span class="key">Enter</span></button></div>`;
     box.replaceChildren(sheet); box.scrollTop = scroll; roll(); $('shelfB').onclick = () => shelf(); if (G.Flag.on) { $('flagB').onclick = () => { flagOpen = !flagOpen; openKit = null; note0 = ''; U.setup(); }; $('flagB').tip = '<div><strong>진영 깃발</strong><p>부대 모두에게 들어요. 안 골라도 기본 깃발을 들고 나가요</p></div>'; }
-    for (const p of G.PRESETS) { if (flagOpen || openKit && slots.includes(openKit)) break; const b = tag(el('button', 'preset', `<span class="hand">${HAND[p.hand]}</span><strong>${p.name}</strong><p>${p.say}</p><div class="who">${G.cardOrder(p.slots.map((s) => s[0])).map((i) => `<i>${face(p.slots[i][0])}<span>${p.slots[i][1]}</span></i>`).join('')}</div>`), `preset:${G.PRESETS.indexOf(p)}`); b.setAttribute('aria-pressed', isPreset(p)); b.onclick = () => { if (!isPreset(p)) flag = p.flag || null; slots = copy(p.slots); lost = []; U.setup(); }; $('presets').append(b); }
+    if (!flagOpen && !openKit) tribeBar(); for (const p of G.PRESETS) { if ((p.tribe || 'snow') !== nowTribe()) continue; if (flagOpen || openKit && slots.includes(openKit)) break; const b = tag(el('button', 'preset', `<span class="hand">${HAND[p.hand]}</span><strong>${p.name}</strong><p>${p.say}</p><div class="who">${G.cardOrder(p.slots.map((s) => s[0])).map((i) => `<i>${face(p.slots[i][0])}<span>${p.slots[i][1]}</span></i>`).join('')}</div>`), `preset:${G.PRESETS.indexOf(p)}`); b.setAttribute('aria-pressed', isPreset(p)); b.onclick = () => { if (!isPreset(p)) flag = p.flag || null; slots = copy(p.slots); lost = []; U.setup(); }; $('presets').append(b); }
     const line = G.cardOrder(slots.map((s) => s[0])); // 전투 화면의 카드와 같은 차례
     const alone = slots.length > 0 && slots.every((s) => D.byId[s[0]].hero); // 영웅만 골랐다
     const rows = line.slice(), last = rows.length && D.byId[slots[rows[rows.length - 1]][0]].hero ? rows.pop() : -1; if (last >= 0) rows[R.army.slots - 1] = last; // 영웅은 늘 마지막 칸
@@ -183,7 +190,9 @@
   function pickUnit(i) {
     const box = $('picker'), sheet = el('div', 'sheet', '<div class="head"><h2>누구를 데려갈까요?</h2><button class="ghost">닫기</button></div><div id="units"></div>'); box.hidden = false; box.replaceChildren(sheet); picking = (document.activeElement && document.activeElement.dataset.f) || ''; const close = () => { box.hidden = true; refocus(picking); }; sheet.querySelector('.ghost').onclick = close; box.onclick = (e) => { if (e.target === box) close(); };
     const free = left() + (slots[i] ? slots[i][1] * D.byId[slots[i][0]].price : 0), space = room() + (slots[i] ? slots[i][1] : 0);
+    const mine = i < slots.length && slots.length === 1 ? D.tribeOf(slots[0][0]) : nowTribe();
     for (const u of G.usable) {
+      if (D.tribeOf(u.id) !== mine) continue;
       const most = Math.min(space, G.mostOf(u.id), Math.floor(free / u.price)), taken = u.hero && slots.some((s, k) => k !== i && s[0] === u.id), bar = (v) => `<i style="--v:${Math.round(clamp(v, 0.04, 1) * 100)}%"></i>`, b = el('button', `unit${u.hero ? ' hero' : ''}`, `${face(u.id)}<span><strong>${u.name}</strong>${u.hero ? `<em>${CROWN}하나뿐</em>` : ''}<span class="cost num">${u.price}</span><small>${G.say(u.id)}</small><span class="dots">체력${bar(u.hero ? 1 : u.body.hp / 260)}공격${bar(dps(u))}거리${bar(Math.sqrt((u.attack.range || u.attack.radius || 0.4) / 30))}빠르기${bar(u.body.speed / 6)}</span>${edgeRow(u.id)}</span>`); b.tip = `<div><strong>${u.name}</strong><p>${G.say(u.id)}</p>${edgeSay(u.id)}</div>`;
       b.disabled = taken || most < 1; if (b.disabled) b.querySelector('small').innerHTML = `<b class="why">${taken ? '이미 데려가요. 한 부대에 하나뿐이에요' : space < 1 ? `자리가 꽉 찼어요 (${R.army.maxUnits}명까지)` : free < u.price ? `눈꽃이 ${u.price - free} 모자라요. 다른 병종을 줄이면 살 수 있어요` : '더 데려갈 수 없어요'}</b>`; b.onclick = () => { slots[i] = [u.id, Math.max(1, Math.min(most, Math.round(R.army.seed * 1.1 / R.army.slots / u.price), Math.ceil(R.army.maxUnits * 1.5 / R.army.slots)))]; picking = `who:${i}`; box.hidden = true; U.setup(); }; $('units').append(b);
     }
@@ -322,7 +331,7 @@
   const skillTip = () => { const k = armed(), sk = I.skillsOf(I.front())[k]; return `적을 만나면 <b>${I.keyName.skill(k)}</b>를 ${sk && sk.cast === 'instant' ? '눌러 스킬을 써요' : '누르고 쓸 곳을 <b>왼쪽 클릭</b>'}`; };
   const TIPS = [
     { id: 'go', by: ['advance'], say: () => '<b>전진</b> 단추를 누르면 적을 찾아가 싸워요' },
-    { id: 'scroll', by: ['scroll'], say: () => '화면 끝에 <b>마우스</b>를 대면 화면이 움직여요. <b>${I.keyName.all}</b>는 전체 고르기, 두 번이면 내 부대로' },
+    { id: 'scroll', by: ['scroll'], say: () => `화면 끝에 <b>마우스</b>를 대면 화면이 움직여요. <b>${I.keyName.all}</b>는 전체 고르기, 두 번이면 내 부대로` },
     { id: 'wheel', by: ['zoom'], say: () => '<b>마우스 휠</b>을 굴리면 가까이, 멀리 봐요' },
     { id: 'point', by: ['attack', 'move'], say: () => '<b>오른쪽 클릭</b>: 눈밭이면 이동, 적이면 그 적만 공격' },
     { id: 'amove', by: ['amove'], say: () => '<b>A</b>를 누르고 갈 곳을 <b>왼쪽 클릭</b>: 가다가 적을 만나면 싸워요' },

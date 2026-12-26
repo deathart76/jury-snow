@@ -41,6 +41,7 @@
     const cost = G.costOf(here), many = G.countOf(here);
     if (cost > A.seed) out.push(`눈꽃이 ${cost - A.seed} 넘쳐요`);
     if (many > A.maxUnits) out.push(`병사가 ${many - A.maxUnits}명 많아요`);
+    if (here.some(([id]) => D.tribeOf(id) !== D.tribeOf(here[0][0]))) out.push('두 진영의 병사가 섞였어요');
     if (heroes > 1) out.push('영웅은 한 마리뿐이에요');
     if (!here.some(([id]) => !D.byId[id].hero)) out.push('함께 싸울 병사가 없어요');
     return out;

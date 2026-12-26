@@ -73,6 +73,7 @@
     if (a.buff && a.buff.tier) out.buff = { kind: ['strong', 'tough'].indexOf(a.buff.kind) >= 0 ? a.buff.kind : 'both', tier: a.buff.tier };
     const f = a.faction;   // 진영: 큰 것 하나와 작은 것 둘까지
     if (f && typeof f === 'object') out.faction = { big: f.big ? String(f.big) : null, small: (Array.isArray(f.small) ? f.small : []).slice(0, 4).map(String) };
+    out.tribe = ['sprout', 'fire'].indexOf(a.tribe) >= 0 ? a.tribe : 'snow';   // 늘 적어야 엔진이 다른 진영의 병종이 섞였는지 본다
     return window.SnowBattle.modernArmy(out);
   }
   // 문제가 있으면 설명하는 글, 없으면 ''
@@ -103,7 +104,7 @@
 
   // 규칙과 수치가 같은 판본인지. 새로고침을 안 한 사람이 섞이면 계산이 어긋나므로 들어올 때 막는다
   function build() {
-    const text = JSON.stringify([window.SnowUnits.RULES, window.SnowUnits.UNITS, window.SnowMaps.MAPS, window.SnowMaps.MANY]) +
+    const text = JSON.stringify([window.SnowUnits.RULES, window.SnowUnits.all(), window.SnowMaps.MAPS, window.SnowMaps.MANY]) +
       window.SnowBattle.create({ players: [{ slots: [{ unit: 'thrower', count: 1 }] }], events: false }).constructor;
     let h = 2166136261;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);

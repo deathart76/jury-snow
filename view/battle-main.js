@@ -7,7 +7,7 @@
   const SAY = 2000; // 마지막 병사가 쓰러지는 것을 다 보여 준 뒤 승패를 알리고, 그다음 결과 화면을 연다(ms)
   // 고르는 화면의 칸 [병종, 수, 스킬들, 저절로 쓰기를 끈 스킬들, 룬 [고유, 공통]] → 엔진의 칸. 안 만진 것은 첫 추천 묶음으로 채운다
   const pair = (slots) => slots.map(([unit, count, ids, off, runes]) => { const def = G.D.byId[unit], l = G.skillsTaken(def, ids), r = G.runesTaken(def, runes), at = (kind) => (r.find((o) => o.kind === kind) || { id: null }).id; return { unit, count, skills: l.map((s) => s.id), auto: l.filter((s) => s.auto && !(off || []).includes(s.id)).map((s) => s.id), runes: G.Flag.on ? [at('own')] : [at('own'), at('common')] }; });
-  G.pack = (slots, kind, team, flag) => Object.assign({ team, slots: pair(slots), buff: { kind, tier: G.buffTier(slots) } }, G.Flag.on ? { faction: G.Flag.full(flag) } : null); // flag: 진영에서 고른 것. 없으면 기본값
+  G.pack = (slots, kind, team, flag) => Object.assign({ team, tribe: window.SnowTribes.of(slots), slots: pair(slots), buff: { kind, tier: G.buffTier(slots) } }, G.Flag.on ? { faction: G.Flag.full(flag) } : null); // flag: 진영에서 고른 것. 없으면 기본값
 
   // 상대 지휘: 컴퓨터가 맡은 사람마다 하나. 난이도와 부대는 모두 core/rivals.js 의 것이다
   G.setLevel = (id) => { G.level = G.LEVELS.some((l) => l.id === id) ? id : 'normal'; minds = G.match.bots.map((who) => Object.assign({ who }, window.SnowRivals.commander(G.level, who, G.match.seed))); };
@@ -27,7 +27,7 @@
     G.playing = true; G.paused = false; G.Ease.start(); document.getElementById('paused').hidden = true; I.all(); UI.battle(); I.lookAt(...front(4)); { const map = window.SnowMapPick.of(W.field), [x, y] = front(11), at = front(4)[1]; if (map) V.say(x, Math.max(at - 2.5, y), map.name, '#ffffff', 32, 2.6); }
   };
   // 혼자 하는 판: 나는 0번, 1번은 컴퓨터
-  const solo = (a, seed, map) => { return { players: [G.pack(a.slots, a.buff, 0, a.flag), Object.assign({ team: 1 }, window.SnowRivals.army(conf.level, seed))], me: 0, bots: [1], seed, rules: { items: G.gifts() }, field: G.testField || window.SnowMaps.byId(map).field }; };
+  const solo = (a, seed, map) => { return { players: [G.pack(a.slots, a.buff, 0, a.flag), Object.assign({ team: 1 }, window.SnowRivals.army(conf.level, seed, window.SnowTribes.ids()))], me: 0, bots: [1], seed, rules: { items: G.gifts() }, field: G.testField || window.SnowMaps.byId(map).field }; };
   G.begin = (a, seed = 1 + Math.floor(Math.random() * 99999)) => { army = a; G.start(solo(a, seed, window.SnowMapPick.settle(conf.map, seed))); };
   G.again = (same) => (same ? G.start(G.match) : army ? G.begin(army) : G.quit());
   G.quit = () => { G.playing = false; UI.setup(); };

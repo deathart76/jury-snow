@@ -31,7 +31,7 @@
   function armies() {
     const B = G.Box, M = B.read(), one = function (key, name, a) {
       const bad = B.troubles(a), p = bad.length ? null : G.pack(B.mend(a), a.buff, 0, B.flagOf(a));
-      return { key: key, name: name, say: B.summary(a), army: p && Object.assign({ slots: p.slots, buff: p.buff }, p.faction ? { faction: p.faction } : null), why: bad[0] + (bad.length > 1 ? ' 외 ' + (bad.length - 1) + '가지' : '') };
+      return { key: key, name: name, say: B.summary(a), tribe: window.SnowTribes.of(a.slots), army: p && Object.assign({ slots: p.slots, buff: p.buff }, p.faction ? { faction: p.faction } : null, { tribe: p.tribe }), why: bad[0] + (bad.length > 1 ? ' 외 ' + (bad.length - 1) + '가지' : '') };
     };
     return (M.last ? [one('last', '내가 짠 부대', M.last)] : []).concat(M.saved.map(function (a, i) { return a && one(String(i), a.name, a); }).filter(Boolean));
   }

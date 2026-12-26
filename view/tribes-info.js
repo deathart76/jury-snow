@@ -1,0 +1,106 @@
+// 새 진영(새싹, 불꽃)의 화면 자료: 진영 고르기, 카드 글, 추천 부대, 아직 모형이 없는 병종의 대역. battle-info.js 와 lobby.js 가 함께 읽는다.
+// 글의 원본은 docs/rts/cards-tribes.md 다. 규칙과 수치는 core/units-*.js 에 있다
+(function (root) {
+  'use strict';
+  const T = root.SnowTribes = {
+    // 새 진영을 고를 수 있나. 공개하기 전에는 주소에 ?tribes 를 붙였을 때만 켠다. 꺼져 있어도 파일은 모두가 읽으므로 켠 친구와 같은 방에서 싸울 수 있다
+    open: /[?&]tribes\b/.test(root.location ? root.location.search : ''),
+    LIST: [
+      { id: 'snow', name: '눈사람', face: 'thrower', say: '고르게 튼튼해요. 벽과 덫으로 자리를 지켜요', edge: '불꽃에 강하고 새싹에 약해요' },
+      { id: 'sprout', name: '새싹', face: 'stump', say: '오래 싸울수록 자라서 세져요. 멈춰 서면 뿌리내려 나아요', edge: '눈사람에 강하고 불꽃에 약해요' },
+      { id: 'fire', name: '불꽃', face: 'matcher', say: '빠르고 세요. 싸우는 동안 불길이 줄고, 쉬면 다시 타올라요', edge: '새싹에 강하고 눈사람에 약해요' }
+    ],
+    // 추천 부대. 모양은 armies.js 와 같다
+    ARMIES: [
+      { id: 'peaBasic', tribe: 'sprout', name: '콩밭 정석', say: '그루터기가 막고 콩알을 퍼부어요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 28], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'meadow', tribe: 'sprout', name: '꽃밭 깔기', say: '홀씨로 꽃밭을 깔고 그 위에서 싸워요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sporer', 8, undefined, ['bigSpore']], ['stump', 11], ['pea', 16], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'grove', tribe: 'sprout', name: '어미 나무 숲', say: '어미 나무 곁에 모여 나으면서 버텨요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4, undefined, ['springRain']], ['sporer', 3, undefined, ['bigSpore']]] },
+      { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙이고 풍등으로 불밭을 깔아요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 14], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['foxRider', 8], ['lanterner', 6, undefined, ['bigLantern']]] },
+      { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 잔뜩 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
+      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '불여우가 둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] }
+    ],
+    // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다
+    STAND: { stump: 'shield', pea: 'thrower', waterer: 'healer', sporer: 'cannon', frogRider: 'wolfRider', elderTree: 'captain', emberKid: 'bomber', matcher: 'thrower', logger: 'healer', lanterner: 'catapult', foxRider: 'wolfRider', fireGoblin: 'captain' },
+    // 카드 차례: 앞줄, 뒷줄, 돕는 병종
+    RANK: ['elderTree', 'stump', 'frogRider', 'pea', 'sporer', 'waterer', 'fireGoblin', 'emberKid', 'foxRider', 'matcher', 'lanterner', 'logger'],
+    SAY: {
+      stump: '멈춰 서면 뿌리내려요. 안 밀리고 조금씩 나아요',
+      pea: '작은 콩알을 쉬지 않고 쏴요',
+      waterer: '물을 뿌려 다친 친구를 고쳐요',
+      sporer: '홀씨를 멀리 쏘아 꽃밭을 깔아요. 친구는 낫고 적은 느려져요',
+      frogRider: '눈벽과 병사를 폴짝 넘어 뒷줄을 덮쳐요',
+      elderTree: '아주 크고 튼튼해요. 뿌리내리면 둘레의 친구가 조금씩 나아요',
+      emberKid: '작고 빠르고 아주 싸요. 달라붙어 불씨를 붙여요',
+      matcher: '성냥을 빨리 던져 불씨를 겹겹이 붙여요',
+      logger: '다친 친구를 고치고 불길을 다시 올려 줘요',
+      lanterner: '풍등을 아주 멀리 띄워요. 내린 자리가 불밭이 돼요',
+      foxRider: '아주 빨라요. 달린 자리에 불 자국이 남아요',
+      fireGoblin: '크고 아주 세요. 적을 쓰러뜨리면 다시 활활 타올라요'
+    },
+    UNIT_WEAK: {
+      stump: '뿌리를 뽑는 데 잠깐 걸려요. 멀리서 쏘는 적은 못 쫓아가요',
+      pea: '한 발 한 발이 약해서 튼튼한 적은 오래 걸려요',
+      waterer: '혼자서는 거의 못 싸워요. 찬바람을 맞은 친구는 못 고쳐요',
+      sporer: '붙으면 못 쏴요. 꽃밭은 불이 닿으면 타 버려요',
+      frogRider: '뛰어든 뒤 혼자 남으면 금방 쓰러져요',
+      elderTree: '아주 느려요. 불씨가 오래 붙어요',
+      emberKid: '아주 약해서 닿기 전에 맞으면 금방 쓰러져요',
+      matcher: '가까이 가야 던질 수 있고, 몸이 약해요',
+      logger: '혼자서는 거의 못 싸워요',
+      lanterner: '풍등이 느려서 움직이는 적은 못 맞혀요. 붙으면 못 쏴요',
+      foxRider: '느려지면 불 자국이 안 남아요. 멈춰서 싸우면 약해요',
+      fireGoblin: '오래 끌면 불길이 줄어요. 눈에 닿으면 더 빨리 식어요'
+    },
+    SKILL_SAY: {
+      rootSpread: '뿌리를 뻗어 둘레의 적을 느리게 해요',
+      podBurst: '앞의 적에게 콩알을 흩뿌려 느리게 해요',
+      springRain: '누른 자리에 {dur} 봄비를 내려요. 친구는 낫고 빨리 자라고 불씨가 꺼져요. 적의 눈벽은 녹아요',
+      bigSpore: '누른 자리에 큰 홀씨를 떨어뜨려 넓은 꽃밭을 깔아요',
+      leap: '눈벽과 병사를 뛰어넘어 내려앉으며 둘레를 밀쳐요',
+      branchSlam: '가지를 내려쳐 둘레의 적을 멈춰 세워요',
+      rush: '가까운 적에게 와락 달려들어 불씨를 붙여요',
+      matchbox: '성냥갑을 던져요. 맞은 적과 곁의 둘에게 튀며 불씨가 두 겹씩 붙어요',
+      bonfire: '누른 자리에 {dur} 모닥불을 피워요. 친구는 불길이 오르고 조금 나아요. 들어온 적은 불씨가 붙어요',
+      bigLantern: '누른 자리에 큰 풍등을 띄워요. 내린 자리가 넓은 불밭이 돼요',
+      foxLap: '불여우가 {dur} 확 빨라져요. 적을 둘러 달리면 불 울타리가 돼요',
+      wrestle: '곁의 적 하나를 잡아 우리 쪽으로 던져요'
+    },
+    WHY: {
+      rootSpread: '근접 떼가 달라붙을 때',
+      podBurst: '적이 코앞까지 왔을 때',
+      springRain: '여럿이 한꺼번에 다칠 때',
+      bigSpore: '자리 잡고 버티는 적에게',
+      leap: '뒷줄 사수를 노릴 때',
+      branchSlam: '둘러싸였을 때',
+      rush: '느리고 뭉친 줄에 붙을 때',
+      matchbox: '뭉쳐 다니는 무리에게',
+      bonfire: '길게 끄는 싸움에서',
+      bigLantern: '뿌리내린 큰 몸과 자리 잡은 포에게',
+      foxLap: '느린 무리를 둘러쌀 때',
+      wrestle: '줄 안의 적을 끌어낼 때'
+    },
+    WEAK: {
+      rootSpread: '바로 둘레에만 닿고, 거의 안 아파요',
+      podBurst: '바로 앞에만 닿아요',
+      springRain: '찬바람을 맞은 친구는 못 고쳐요. 한 번에 하나만 내려요',
+      bigSpore: '예고를 보고 비키면 안 맞아요. 가까운 친구도 다쳐요. 꽃밭은 불에 타요',
+      leap: '뛰어든 뒤 적 한가운데에 남아요',
+      branchSlam: '내려치기 전에 잠깐 멈춰 서요',
+      rush: '혼자 깊이 들어가 둘러싸이기 쉬워요',
+      matchbox: '흩어진 적에게는 한 명만 맞아요',
+      bonfire: '한자리에 있어서 앞으로 나간 친구는 못 받아요. 한 번에 하나만 피워요',
+      bigLantern: '아주 천천히 날아가서 걸어서 비키면 안 맞아요. 가까운 친구도 다쳐요',
+      foxLap: '느려지면 불 자국이 안 남아요',
+      wrestle: '무거운 적은 조금만 끌려와요. 바로 곁의 한 명에게만 써요'
+    },
+    AUTO_SAY: {
+      springRain: '친구 여럿이 다치면',
+      bigSpore: '적 여럿이 모이면',
+      bonfire: '친구 여럿이 다치면',
+      bigLantern: '적 여럿이 모이면'
+    }
+  };
+  T.of = (slots) => (slots && slots.length && root.SnowUnits.tribeOf(slots[0].unit || slots[0][0])) || 'snow'; // 부대의 진영은 병종이 말해 준다. 따로 저장하지 않는다
+  T.name = (id) => (T.LIST.find((t) => t.id === id) || T.LIST[0]).name;
+  T.ids = () => (T.open ? T.LIST.map((t) => t.id) : ['snow']);
+})(window);

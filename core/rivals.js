@@ -1,7 +1,7 @@
 // 컴퓨터 상대의 자료: 난이도마다 부대 목록과 지휘. 화면(혼자 하기)과 통신(대기실의 컴퓨터)이 함께 읽는다. 읽기만 한다.
 // - 브라우저: units.js, battle.js, commander.js 다음에 <script src="core/rivals.js"> → window.SnowRivals
 //   SnowRivals.LEVELS                      [{ id, name, say, every(몇 스텝마다 생각하나), mind, off, delay(보고 나서 움직이기까지 [최소, 최대] 스텝), spend(돈을 쓰는 몫) }]
-//   SnowRivals.army(난이도 id, 시드)       → { slots: [{ unit, count, skills, runes }], buff, faction }  SnowBattle.create 의 players 에 team 만 더해 그대로 넣는다. 같은 시드면 같은 부대
+//   SnowRivals.army(난이도 id, 시드, 진영들) → { tribe, slots: [{ unit, count, skills, runes }], buff, faction }  SnowBattle.create 의 players 에 team 만 더해 그대로 넣는다. 같은 시드면 같은 부대
 //   SnowRivals.commander(난이도 id, 사람 번호, 시드, 함께 움직일 사람 번호(없으면 -1)) → { every, mind }   if (b.now % every === 0) for (const c of mind.think(b.observe(사람))) b.command(c)
 // 상대에게 체력이나 피해를 몰래 더 주지 않는다. 차이는 부대 구성, 룬, 판단의 빠르기와 솜씨뿐이다. 승률은 node tools/levels.cjs 로 잰다(docs/rts/balance-log.md)
 (function (root) {
@@ -47,20 +47,37 @@
     ]
   };
 
+  // 새 진영의 부대. 솜씨마다 같은 목록이고, 쉬움은 수를 줄여 온다
+  const TRIBES = {
+    sprout: [
+      [['stump', 12], ['pea', 28], ['waterer', 4]],
+      [['sporer', 8], ['stump', 11], ['pea', 16], ['waterer', 4]],
+      [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]]
+    ],
+    fire: [
+      [['emberKid', 14], ['matcher', 18], ['logger', 4], ['foxRider', 8], ['lanterner', 6]],
+      [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
+      [['foxRider', 18], ['matcher', 14], ['emberKid', 12], ['logger', 4]]
+    ]
+  };
+  const unit = function (id) { return D.byId[id] || D.unit(id); };
+
   function level(id) { return LEVELS.find(function (l) { return l.id === id; }) || LEVELS[2]; }
-  function army(id, seed) {
-    const L = level(id), list = ARMIES[L.id] || ARMIES.normal, r = B.mulberry32((seed * 7 + 13) >>> 0), pick = list[Math.floor(r() * list.length)], R = D.RULES.buff;
+  // tribes: 나올 수 있는 진영들. 안 주면 늘 눈사람이고, 그때는 예전과 같은 부대가 나온다
+  function army(id, seed, tribes) {
+    const L = level(id), r = B.mulberry32((seed * 7 + 13) >>> 0), tribe = tribes && tribes.length > 1 ? tribes[Math.floor(r() * tribes.length)] : 'snow', R = D.RULES.buff;
+    const list = TRIBES[tribe] || ARMIES[L.id] || ARMIES.normal, few = TRIBES[tribe] && L.id === 'easy' ? 0.75 : 1, pick = list[Math.floor(r() * list.length)];
     const slots = pick.map(function (q) {
-      const u = D.byId[q[0]], k = q[2] === -1 ? null : u.packs[q[2] || 0];
-      return { unit: q[0], count: q[1], skills: k ? k.skills.slice() : u.equipped.slice(), runes: k ? k.runes.slice() : [null] };
+      const u = unit(q[0]), k = q[2] === -1 ? null : u.packs[q[2] || 0];
+      return { unit: q[0], count: Math.max(1, Math.floor(q[1] * few)), skills: k ? k.skills.slice() : u.equipped.slice(), runes: k ? k.runes.slice() : [null] };
     });
-    const cost = slots.reduce(function (s, q) { return s + q.count * D.byId[q.unit].price; }, 0);
+    const cost = slots.reduce(function (s, q) { return s + q.count * unit(q.unit).price; }, 0);
     const tier = Math.max(0, Math.min(R.maxTier, Math.floor((D.RULES.army.seed * L.spend - cost) / Math.ceil(cost * R.tierCostPermille / 1000))));
     const buff = { kind: ['tough', 'strong', 'both'][Math.floor(r() * 3)], tier: tier }, F = B.factions(), any = function (list) { return list[Math.floor(r() * list.length)]; };
     // 진영: 쉬움과 허수아비는 없음. 나머지는 큰 것 하나와 서로 다른 색의 작은 것 둘을 시드로 고른다
-    if (L.id === 'easy' || L.id === 'idle') return { slots: slots, buff: buff, faction: { big: null, small: [] } };
+    if (L.id === 'easy' || L.id === 'idle') return { tribe: tribe, slots: slots, buff: buff, faction: { big: null, small: [] } };
     const first = any(F.small), second = any(F.small.filter(function (q) { return q.color !== first.color; }));
-    return { slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak'; })).id, small: [first.id, second.id] } };
+    return { tribe: tribe, slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak'; })).id, small: [first.id, second.id] } };
   }
   // lead: 짝이 된 같은 편 사람의 번호. 주면 그 사람의 부대와 함께 움직인다
   function commander(id, player, seed, lead) {

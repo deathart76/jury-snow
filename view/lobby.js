@@ -11,12 +11,12 @@
   'use strict';
   const N = root.SnowNet, KEY = 'jury-snow-name', AGAIN = 'jury-snow-again';
   const MAP = root.SnowMapPick;
-  const PICKS = root.SnowArmies; // 추천 부대(armies.js). 준비 화면과 같은 목록이다
+  const TRIBES = root.SnowTribes, PICKS = root.SnowArmies.concat(TRIBES.open ? TRIBES.ARMIES : []); // 추천 부대(armies.js). 준비 화면과 같은 목록이다
   const LEVELS = root.SnowRivals.LEVELS.filter(function (o) { return N.LEVELS.indexOf(o.id) >= 0; }).map(function (o) { return [o.id, o.name]; });
   // 병종 값이 바뀌어 돈을 넘으면 많은 칸부터 한 명씩 줄이고, 돈이 남으면 낼 수 있는 가장 높은 버프를 붙인다
   const base = root.SnowBattle.factions && root.SnowBattle.factions().defaults; // 진영이 없는 옛 엔진이면 없다
   function fit(list, own) {
-    const flag = own || base, whole = function (army) { return base ? Object.assign(army, { faction: { big: flag.big, small: flag.small.slice() } }) : army; };
+    const flag = own || base, tribe = TRIBES.of(list), whole = function (army) { army.tribe = tribe; return base ? Object.assign(army, { faction: { big: flag.big, small: flag.small.slice() } }) : army; };
     const slots = list.map(function (s) {
       const c = root.SnowBattle.choices(s[0]), kit = c.packs[0], ids = s[2] || kit.skills, off = s[3] || [];
       return { unit: s[0], count: s[1], skills: ids.slice(), auto: c.skills.filter(function (k) { return k.auto && ids.indexOf(k.id) >= 0 && off.indexOf(k.id) < 0; }).map(function (k) { return k.id; }), runes: kit.runes.slice() };
@@ -41,6 +41,7 @@
     const url = new URL(location.href), q = url.searchParams, isLocal = q.get('net') === 'local', dev = N.device();
     const num = function (k, d) { const v = Number(q.get(k)); return isLocal && v > 0 ? v : d; };
     const L = { solo: false, clash: null, session: null, match: null, screen: '' };
+    let tribe = 'snow'; // 고른 진영. 'any' 면 랜덤
     let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0;
     const el = function (tag, props, kids) { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids || []) if (k) e.append(k); return e; };
     const btn = function (text, on, cls) { return el('button', { type: 'button', textContent: text, onclick: on, className: cls || '' }); };
@@ -150,7 +151,7 @@
         if (!live()) { node.close(); return; }
         if (num('lag', 0) || num('jitter', 0)) N.transports.lag(node, num('lag', 0), num('jitter', 0));
         S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, level: lastLevel(), rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
-          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level) { return root.SnowRivals.army(level, n); } } });
+          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level) { return root.SnowRivals.army(level, n, TRIBES.ids()); } } });
         } catch (e) { if (!again || i > 9 || !live() || (e.kind !== 'taken' && e.kind !== 'missing')) throw e; node.close(); await new Promise(function (ok) { setTimeout(ok, 1200); }); if (!live()) return; } }
         if (!live()) { S.leave(); return; }
         L.session = S; const now = S.room;
@@ -165,14 +166,16 @@
       } finally { if (live() && stopWait) stopWait(); }
     }
     // 고를 수 있는 부대: 내가 짠 것이 먼저, 그다음 추천 부대. 고른 것은 choice 에 통째로 들고 있어 다른 창에서 지워도 남는다
-    function cards() { return (opt.armies ? opt.armies() : []).concat(PICKS.map(function (p) { return { key: p.id, name: p.name, say: p.say, army: fit(p.slots, p.flag) }; })); }
-    function army() { return choice && choice.army; }
+    function cards() { return (opt.armies ? opt.armies() : []).concat(PICKS.map(function (p) { return { key: p.id, name: p.name, say: p.say, tribe: p.tribe || 'snow', army: fit(p.slots, p.flag) }; })); }
+    // '랜덤'은 시작할 때 추천 부대 가운데 하나를 뽑는다. 진영을 먼저 뽑아 세 진영이 같은 비율로 나온다
+    function lucky() { const any = function (l) { return l[Math.floor(Math.random() * l.length)]; }, t = any(TRIBES.ids()); return any(cards().filter(function (c) { return c.army && c.tribe === t && PICKS.some(function (p) { return p.id === c.key; }); })).army; }
+    function army() { return tribe === 'any' ? lucky() : choice && choice.army; }
     function edit(key) {
       const S = L.session; if (editing || !S || !S.mine) return;
       editing = true; const go = opt.edit(key);
       if (S.mine.ready) S.setReady(false); // 짜는 동안에는 준비 전이다
       room(S.room);
-      go.then(function (done) { editing = false; if (done) choice = null; if (L.session) room(L.session.room); });
+      go.then(function (done) { editing = false; if (done) { choice = null; const made = opt.armies()[0]; if (made) tribe = made.tribe; } if (L.session) room(L.session.room); });
     }
     function shut() { if (editing) { opt.editEnd(); editing = false; } }
 
@@ -214,9 +217,13 @@
         l.push.apply(l, bots.filter(function (e, i) { return botTeam[i] === t; }));
         return el('div', { className: 'side' + (mine.team === t ? ' mine' : '') }, [el('h3', { textContent: (mine.team === t ? '우리 편' : '상대 편') })].concat(l));
       };
-      const all = cards();
-      if (!mine.ready || !choice) choice = (choice && all.find(function (p) { return p.key === choice.key && p.army; })) || all.find(function (p) { return p.army; });
+      const all = cards().filter(function (p) { return p.tribe === tribe; });
+      if (tribe !== 'any' && (!mine.ready || !choice)) choice = (choice && all.find(function (p) { return p.key === choice.key && p.army; })) || all.find(function (p) { return p.army; });
       const lock = mine.ready && !host;
+      const tribeRow = TRIBES.open ? el('div', { className: 'seg tribes', id: 'lobby-tribe' }, TRIBES.LIST.concat({ id: 'any', name: '랜덤' }).map(function (t) {
+        const b = btn(t.name, function () { tribe = t.id; choice = null; room(L.session.room); }); b.disabled = lock; b.setAttribute('aria-pressed', String(t.id === tribe)); return b;
+      })) : null, about = TRIBES.LIST.find(function (t) { return t.id === tribe; });
+      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '시작할 때 진영과 부대를 뽑아 줘요. 나도 싸움이 시작돼야 알아요' }) : null;
       const pickRow = all.map(function (p) {
         const b = el('button', { type: 'button', disabled: lock, className: p.army ? '' : 'bad', onclick: function () { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' }),
           p.army && opt.unit ? el('span', { className: 'men' }, p.army.slots.map(function (s) { return el('i', {}, [el('img', { src: opt.unit(s.unit), alt: '' }), el('em', { textContent: s.count })]); })) : null]);
@@ -245,8 +252,8 @@
         pair ? el('div', { className: 'sides' }, [side(mine.team), el('b', { className: 'vs', textContent: 'VS' }), side(1 - mine.team)]) : el('div', { className: 'seats' }, seats),
         el('div', { className: 'two' }, [
           el('section', {}, [
-            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
-            el('div', { className: 'picks' }, pickRow)]),
+            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit && tribe !== 'any' ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
+            tribeRow, tribeSay, el('div', { className: 'picks' }, pickRow)]),
           el('section', {}, [
             el('div', { className: 'deck' }, [el('h2', { textContent: '맵' }), host ? null : el('small', { textContent: '방장이 골라요' })]),
             el('div', { className: 'maps' + (maps.length < 5 ? ' few' : '') }, maps),
