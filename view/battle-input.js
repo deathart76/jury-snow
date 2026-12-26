@@ -355,12 +355,30 @@
   };
   const GROUND = I.ground = ['rootLine', 'quake', 'fireLine', 'branchSweep', 'peaLance', 'sparkDash'];
 
+  // 지금 쓰면 화면 안의 적을 가장 많이 맞힐 큰 기술(처음 하는 사람에게 알려 준다). 보이는 적만 센다. 셋이 안 되면 null
+  I.chance = () => {
+    if (!live()) return null; const slots = B().players[V.player].slots; let best = null;
+    const foes = bodies().filter((u) => u.team !== B().players[V.player].team && spied(B().players[V.player].team, u)), seen = foes.filter((u) => { const q = W.toScreen(u.x, u.y, 0.4); return q.x > 40 && q.x < innerWidth - 40 && q.y > 90 && q.y < innerHeight - 220; });
+    if (seen.length < 3) return null;
+    for (const slot of I.cards) skillsOf(slot).forEach((sk, n) => {
+      const P = sk.p, beam = sk.cast === 'dir' && P.width && !P.pull && sk.id !== 'longLine', r = beam ? 0.9 : P.rOut || P.radius, far = beam ? P.range || P.dist : sk.cast === 'point' ? sk.range : 0; if (!P.damage || !r || P.gap || P.outer || !(beam || sk.cast === 'point' || sk.cast === 'instant')) return;
+      // 한 줄로 나가는 것은 그 적 쪽으로 쏘았을 때 바위에 막히기 전까지 줄에 걸리는 적을 센다
+      const inLine = (u, c, d) => { const ux = (c.x - u.x) / d, uy = (c.y - u.y) / d, l = far + u.r, stop = G.Rocks.block(B(), u, { x: u.x + ux * l, y: u.y + uy * l }), end = stop ? gapTo(stop, u) : l; return (e) => { const g = (e.x - u.x) * ux + (e.y - u.y) * uy; return g > 0 && g - e.r <= end && Math.abs((e.x - u.x) * uy - (e.y - u.y) * ux) <= e.r + P.width / 2; }; };
+      for (const u of army()) { if (u.slot !== slot || !ready(u, sk)) continue;
+        for (const c of far ? seen : [u]) { const d = gapTo(u, c); if (far && (d > far || d < (P.minRange || 0.1))) continue; const hits = foes.filter(beam ? inLine(u, c, d) : (e) => gapTo(e, c) - e.r <= r).length, hero = G.D.byId[slots[slot].unit].hero ? 1 : 0; if (hits >= 3 && (!best || hits + hero > best.hits + best.hero)) best = { slot, sk, n, hits, hero, r, x: c.x, y: c.y, point: far > 0 }; } }
+    });
+    return best;
+  };
+  // 알림의 단추를 눌렀다. 고른 부대는 그대로 두고 그 병종만 앞에 세워 겨눈다(글쇠를 누른 것과 같다)
+  I.seize = (c) => { if (!live()) return; const ids = slotIds(c.slot); if (!ids.length) return; if (!picked().length) I.all(); else if (!ids.some((id) => G.sel.has(id))) pick(ids); tabbed = true; front = c.slot; I.shift = false; I.spot = { sk: c.sk.id, x: c.x, y: c.y, r: c.r, at: performance.now() }; G.UI.dirty = true; cast(c.n); };
+
   // ───────── 겨누는 동안 보여 줄 것: 닿는 거리, 범위, 맞을 적(고칠 친구) ─────────
   I.preview = (floor, crowd, reach) => {
     I.reached = null; const a = I.aim; if (!a) { const hot = glow && performance.now() - glow.t < 1000 ? glow : null, n = I.peek >= 0 ? I.peek : hot ? hot.n : -1; if (n < 0) return; const k = I.front(), sk = live() && k !== null ? skillsOf(k)[n] : null; if (sk && I.did(sk.id)) return; /* 치는 동안은 치는 그 북의 원을, 친 뒤에는 결과를 */ const q = I.reach(n, hot && hot.n === n && hot.who && hot.who.alive && (hot.who.act === 'windup' || performance.now() - hot.t < 300) ? hot.who : undefined); if (!q) return; const s = V.units.get(q.who.id); I.reached = q; floor.lay(s.rx, s.ry, q.r, q.off ? '#1d3f8f' : q.foe ? '#6a35d9' : q.hold ? '#2a6fe0' : '#ffc94a', q.foe || q.hold ? 0.2 : 0.3, 0.0112); floor.lay(s.rx, s.ry, q.who.r + 0.5, '#58c7ff', 0.75, 0.013); for (const u of q.hit) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, q.foe ? '#ff3d1f' : q.hold ? '#2a6fe0' : '#ffab1a', 0.62, 0.018); } return; } const p = I.cursor.over ? inside(W.toField(I.cursor.x, I.cursor.y)) : null;
     if (a.kind !== 'skill') { if (p && (G.hover === undefined || a.kind !== 'amove')) floor.lay(p.x, p.y, 0.55, a.kind === 'amove' ? '#ff3d1f' : '#1fc46e', 0.4); return; }
     const sk = a.sk, all = casters(a.slot), on = all.filter((u) => ready(u, sk)), next = on.length ? on : all.filter((u) => after(u, sk)), list = next.length || !I.shift ? next : all, P = sk.p; aimedAt = performance.now(); if (!list.length) { cancel(); return; } const who = p ? closest(p, list) : list[0], s = V.units.get(who.id), team = who.team, foes = bodies().filter((u) => u.team !== team && spied(team, u));
     if (sk.range > 2) for (const u of list) { const q = V.units.get(u.id); reach.lay(q.rx, q.ry, sk.range + (sk.cast === 'target' ? u.r : 0), '#1f6fe0', 0.13, 0.008); } // 닿는 데까지는 옅은 판 하나로. 여럿이 겹쳐도 진해지지 않는다
+    { const c = I.spot; /* 마우스가 아직 단추 위에 있을 때도 보인다 */ if (c && c.sk === sk.id && performance.now() - c.at < 4000) floor.lay(c.x, c.y, Math.max(1.4, c.r), '#ffc93c', 0.6 + 0.2 * Math.sin(performance.now() / 160), 0.02); } // 알림을 눌러 겨눌 때만: 적이 모인 자리
     floor.lay(s.rx, s.ry, who.r + 0.5, '#58c7ff', 0.75, 0.013); if (P.minRange) floor.lay(s.rx, s.ry, P.minRange, '#6b7488', 0.34, 0.009); /* 너무 가까워 못 쓰는 자리 */ if (!p) return;
     const hit = (u, hex = '#ff3d1f') => { const q = V.units.get(u.id); floor.lay(q.rx, q.ry, u.r + 0.32, hex, 0.62, 0.018); };
     if (sk.id === 'lineFence') { const d = Math.hypot(p.x - who.x, p.y - who.y) || 1, ux = (p.x - who.x) / d, uy = (p.y - who.y) / d, h = P.length / 2, x = s.rx + ux * P.ahead, y = s.ry + uy * P.ahead; G.Moves.fence(x - uy * h, y + ux * h, x + uy * h, y - ux * h, G.M.TEAMS[G.hue(B(), V.player, who.owner)].color, 0.7); G.Song.plate(x, y, h, 0.6, Math.atan2(-ux, -uy), 1, 1, '#58c7ff', 0.5); for (const u of foes) { const k = clamp((u.x - x) * -uy + (u.y - y) * ux, -h, h); if (Math.hypot(u.x - x + uy * k, u.y - y - ux * k) <= u.r + 0.3) hit(u); } return; } // 칠 자리: 앞에 가로로

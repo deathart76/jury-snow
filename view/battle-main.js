@@ -51,7 +51,9 @@
   // 통신이 붙은 판(G.match.net)은 스텝을 net 이 돌린다. 스텝의 앞뒤에 할 일을 내준다. pick: 대기실에서 부대를 꾸미러 왔을 때 돌아갈 길
   G.net = { pick: null, before: () => { I.lead(); I.step(); }, after: (b) => { V.step(); if (b.players.length > 2) falls(b); if (b.now % 30 === 1) trend.push(sizes(b)); } };
   // 셋 넷이 겨루다 내 병사가 다 쓰러지면 끝날 때까지 전장 전체를 본다. 같은 편이 남아 있으면 그대로 우리 편 시야다
+  let rushed = null;
   function spectate(b) {
+    if (G.watching && G.match.net.fast && rushed !== b && !b.over) { rushed = b; UI.watch('봇끼리 남았어요. 끝까지 네 배로 빨리 보여 줘요'); }
     if (G.watching || !G.match.net || b.over || b.players.length < 3 || !G.friends.down(b, b.players[V.player])) return; const pal = b.teams < 3 && b.players.find((p) => p.id !== V.player && p.team === mine(b));
     if (pal) { G.watching = true; I.cancel(); G.sel.clear(); UI.watch(`내 병사는 다 쓰러졌어요. ${G.friends.sir(pal.id, true)}이 아직 싸우고 있어요`); G.friends.follow(b, pal.id); return; }
     G.watching = G.noFog = true; W.fog.on = false; I.cancel(); G.sel.clear(); W.zoom = W.far(); W.jump(...W.field.flag); UI.watch('다 쓰러졌어요. 왼쪽 위의 이름을 누르면 그 부대를 볼 수 있어요'); }

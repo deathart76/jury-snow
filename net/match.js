@@ -8,6 +8,7 @@
   'use strict';
   const STEP = 1000 / 30, CHECK = 60;          // 상태 요약값은 2초마다 견준다
   const LATE = 60, CAUGHT = 15, BUDGET = 12000; // 2초 넘게 뒤처지면 기다려 준다. 한 사람에게 한 판에 모두 12초까지
+  const RUSH = 4;                               // 사람이 모두 쓰러지고 봇끼리 남으면 이만큼 빨리 돌린다
   const MAX_CMDS = 20;                          // 한 사람이 한 스텝에 넣을 수 있는 명령 수
   // 시작 정보 하나로 모두가 같은 전투를 만든다
   function battleOf(cfg) {
@@ -22,7 +23,7 @@
     // o: { cfg, me(내 번호), host, send(msg)(참가자 → 방장, 방장 → 모두), sendTo(id, msg), hooks }
     // hooks: before(b), after(b): 스텝 앞뒤 / wait(이름 또는 ''): 누구를 기다리나 / rebuilt(b): 다시 만든 전투 / note(글) / over(결과)
     constructor(o) {
-      this.cfg = o.cfg; this.me = o.me; this.host = o.host; this.speed = o.cfg.speed || 1;
+      this.cfg = o.cfg; this.me = o.me; this.host = o.host; this.pace = this.speed = o.cfg.speed || 1; this.fast = false;
       this.send = o.send; this.sendTo = o.sendTo; this.hooks = o.hooks || {};
       this.frames = [];               // frames[스텝] = [[사람, 표, 명령], ...]
       this.running = false; this.held = false; this.closed = false;
@@ -110,8 +111,16 @@
       this.last = now;
       if (!this.running || this.closed || this.held) return;
       if (this.battle.over) return this.finish();
+      if (!this.fast && this.battle.now % 15 === 0 && this.spare()) { this.fast = true; this.speed = this.pace * RUSH; }
       if (this.host) this.pumpHost(real); else this.pumpGuest(real);
       if (this.battle.over) this.finish();
+    }
+    // 아직 싸우는 사람이 없나(영웅만 남은 편은 진 것이다). 전투 상태만 보므로 모두가 같은 때에 안다
+    spare() {
+      const b = this.battle, live = new Set();
+      if (b.players.length < 3) return false;
+      for (const u of b.units) if (!u.guide && (b.standing[u.team] > 0 || b.hasReserve(u.team)) && (u.alive || u.inReserve || (u.hero && u.canReturn))) live.add(u.owner);
+      return this.cfg.players.every(function (p, i) { return p.id === null || p.gone || !live.has(i); });
     }
     pumpHost(real) {
       if (this.waitFor(real)) return;

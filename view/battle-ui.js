@@ -231,7 +231,7 @@
     const T = $('tools'); T.replaceChildren(button('tool', '?', '조작법 (F1)', () => U.help()), button('tool', svg(conf.sound ? 'sound' : 'mute'), '소리', () => { conf.sound = !conf.sound; G.save(); tools(); }), button('tool', svg('lab'), '보기 설정과 시험 도구', () => U.lab()));
   }
   // 단추가 가리는 만큼 카메라의 한가운데를 옮긴다
-  function layout() { if ($('hud').hidden) return; const top = (id) => $(id).getBoundingClientRect().top; W.inset = { t: 56, b: Math.round(W.h - Math.min(top('squads'), top('cmds'))) + 4, l: 0, r: 0 }; W.place(); V.miniSize(); V.resize(); }
+  function layout() { if ($('hud').hidden) return; const top = (id) => $(id).getBoundingClientRect().top; W.inset = { t: 56, b: Math.round(W.h - Math.min(top('squads'), top('cmds'))) + 4, l: 0, r: 0 }; W.place(); V.miniSize(); V.resize(); seatTags(); }
   U.layout = layout; addEventListener('resize', () => { layout(); V.resize(); });
 
   const DO = { idle: '대기', move: '이동', drive: '이동', amove: '진격', patrol: '순찰', attack: '공격', hold: '지킴', follow: '따름', cast: '스킬', return: '복귀', wall: '공격' };
@@ -242,7 +242,10 @@
   function groupTags(b) {
     const l = [...I.groups.keys()].sort((x, y) => (x || 10) - (y || 10)).filter((n) => !I.plain(n)).map((n) => { const ids = I.groupIds(n), kinds = [...new Set(ids.map((id) => (b.units[id].guide ? 'scout' : b.units[id].type)))], on = ids.length > 0 && ids.length === I.picked().length && ids.every((id) => G.sel.has(id)); return { n, c: ids.length, kinds, on }; }).filter((g) => g.c), key = JSON.stringify(l); if (key === tags) return; tags = key;
     $('groups').replaceChildren(...l.map((g) => quick(`tag${g.on ? ' on' : ''}`, `<b>${g.n}</b>${g.kinds.slice(0, 3).map((k) => face(k)).join('')}<span class="num">${g.c}</span>`, `${g.n}번 부대 부르기 (${g.n})`, () => I.recall(g.n))));
+    seatTags();
   }
+  // 번호표는 첫 카드 바로 위에 붙인다. 카드는 가운데로 모이므로 화면 폭마다 자리가 다르다
+  function seatTags() { const c = document.querySelector('#squads .squad'); if (c) $('groups').style.left = c.offsetLeft + 'px'; }
   // 앞에 선 병종의 스킬
   let spellKey = '';
   // 이 스킬이 앞의 스킬이 끝나기를 기다리나: 받아 두었거나(then) Shift 로 줄에 세운 것
@@ -342,12 +345,22 @@
   const known = (t) => conf.learned[t.id], teach = (t) => { conf.learned[t.id] = 1; G.save(); }; let shown = null, quiet = 0, since = 0; const told = new Set();
   // 스스로 사라진 안내는 이 판에서 다시 안 나오고, 두 판에 걸쳐 두 번 보였으면 아는 것으로 친다
   function fade(t) { told.add(t.id); conf.tipSeen[t.id] = (conf.tipSeen[t.id] || 0) + 1; if (conf.tipSeen[t.id] >= 2) teach(t); else G.save(); shown = null; quiet = performance.now() + 4000; }
+  // 싸우는 중의 알림: 지금 쓰면 여럿을 맞힐 기술. 손으로 여섯 번 써 본 사람에게는 안 뜬다
+  let luck = null, luckAt = 0, looked = 0; const deft = () => (conf.tipSeen.cast || 0) >= 6;
+  function chance() {
+    const at = performance.now(), h = $('hint'); if (!G.playing || G.battle.over || I.aim || deft()) { if (luck) { luck = null; h.hidden = true; } return false; }
+    if (at - looked > 250) { looked = at; const c = I.chance(); if (c) { const same = luck && luck.sk === c.sk && luck.slot === c.slot; luck = c; luckAt = at;
+      if (!same) { shown = null; h.innerHTML = `<span>${D.byId[G.battle.players[V.player].slots[c.slot].unit].name}의 <b>${c.sk.name}</b>! 지금 <b class="num"></b></span>`; const b = el('button', 'now', '쓰기'); b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); if (luck) I.seize(luck); }; h.append(b); }
+      txt(h.querySelector('.num'), `${c.hits}명`); h.hidden = false; } }
+    if (luck && at - luckAt > 900) { luck = null; h.hidden = true; } return !!luck;
+  }
   function hint() {
+    if (chance()) return;
     const h = $('hint'), t = TIPS.find((o) => !known(o) && !told.has(o.id)), at = performance.now(); if (foesNow()) { if (shown && at - since > 2500) fade(shown); quiet = at + 3000; } else if (shown && at - since > 6000) fade(shown);
     if (!G.playing || G.battle.over || !t || performance.now() < quiet || (t.when && !t.when() && shown !== t)) { h.hidden = true; shown = null; return; }
     if (shown === t && !h.hidden) return; shown = t; since = at; h.innerHTML = `<span>${t.say()}</span>`; const b = el('button', '', '알았어요'); b.onclick = () => { teach(t); hint(); }; h.append(b); h.hidden = false;
   }
-  U.hint = hint; U.learn = (what) => { const t = TIPS.find((o) => !known(o) && o.by.includes(what)); if (!t) return; teach(t); if (shown === t) { $('hint').hidden = true; shown = null; quiet = performance.now() + 1500; } };
+  U.hint = hint; U.learn = (what) => { if (what === 'skill' && !deft()) { conf.tipSeen.cast = (conf.tipSeen.cast || 0) + 1; G.save(); } const t = TIPS.find((o) => !known(o) && o.by.includes(what)); if (!t) return; teach(t); if (shown === t) { $('hint').hidden = true; shown = null; quiet = performance.now() + 1500; } };
 
   U.help = () => {
     const p = $('help'); if (!p.hidden) { p.hidden = true; return; } $('lab').hidden = true; p.hidden = false;
