@@ -60,7 +60,7 @@
     function how() {
       const d = el('dialog', { className: 'how' }, [title('book', '게임 방법'), el('p', { textContent: '상대의 병사를 모두 쓰러뜨리면 이겨요. 싸우는 것은 병사가 알아서 하고, 어디서 싸울지는 내가 정해요.' }),
         el('ul', {}, HOW.map(function (o) { return el('li', {}, [el('span', {}, o[0].map(function (k) { return el('kbd', { textContent: k }); })), el('b', { textContent: o[1] })]); })), btn('알겠어요', function () { d.close(); }, 'go')]);
-      d.onclose = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.close(); }; box.append(d); d.showModal();
+      d.onclose = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.close(); }; box.append(d); d.showModal(); d.scrollTop = 0; // 낮은 화면에서 아래 단추에 초점이 가며 밀린 채 열리지 않게
     }
     function toast(text) { if (editing) { opt.mates(null, text); return; } if (view && opt.toast) { opt.toast(text); return; } const old = box.querySelector('.toast'); if (old) old.remove(); const t = el('div', { className: 'toast', textContent: text }); t.setAttribute('role', 'status'); box.append(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 4500); }
 

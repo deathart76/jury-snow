@@ -250,6 +250,7 @@
       arriveDelay: 90,        // 부른 뒤 3초에 캠프에 나타난다
       dangerDist: 12, dangerCount: 5,   // 캠프에서 이 거리 안에 적이 이만큼 있으면 온 무리가 안전한 옆자리에서 한꺼번에 나온다
       sideMin: 14, sideStep: 6, sideRings: 3,   // 옆자리를 찾는 거리: 캠프에서 sideMin 칸부터 sideStep 칸씩 sideRings 번
+      rearDists: [9, 13], rearSafe: 6,   // 본대가 캠프에서 joinDist 보다 멀리 나가 있으면 온 무리가 본대의 뒤(캠프 쪽) 이만큼에서 나온다. rearSafe 칸 안에 적이 있으면 그 자리는 쓰지 않는다. 빈 배열이면 늘 캠프
       joinDist: 12            // 본대가 캠프에서 이보다 먼 곳에 있거나 그리로 가는 중이면 온 무리가 뒤따라 합류한다
     },
     // 눈토끼 영웅(13.8절). 영웅만 남으면 진다
@@ -275,6 +276,21 @@
       { id: 'iceShell', name: '얼음 껍질', group: '버티기', color: 'blue', use: '한참 안 맞았으면 다음 한 번을 크게 덜 아프게 맞는다', good: '저격수, 눈대포, 내려찍기, 첫눈', bad: '눈보라꾼과 던지기꾼의 잦은 공격', p: { rest: 180, cut: 300 } },
       { id: 'brightEye', name: '밝은 눈', group: '눈치', color: 'green', use: '더 멀리 보고, 가까이 숨은 것을 찾아낸다', good: '스파이, 덫꾼, 투석기의 눈', bad: '숨는 것이 없는 상대', set: { 'body.sight': ['+', 5], 'detect': ['max', 6] } }
     ],
+    // 종족 시험판: 사람마다 tribe('snow'|'fire'|'sprout'|'human')를 주면 불꽃은 불길, 새싹은 자람 게이지를 얻는다. 수치는 모두 정수(‰ 는 천분율)
+    tribe: {
+      enabled: true,
+      // 아래 수치는 2026-12-26 4차 측정값이다(v27.1, 눈사람 18종에 게이지만 얹어 짝마다 832판: 눈사람>불꽃 59.3%, 불꽃>새싹 58.8%, 새싹>눈사람 62.7%, 인간과는 46~48%).
+      // 진영 병종이 들어오고 예비대가 정해지면 다시 맞춘다(docs/rts/tribes.md 6절)
+      combatWindow: 150,    // 이 스텝 안에 피해를 주었거나 받았으면 "싸우는 중"
+      contactEvery: 15,     // 한 유닛이 닿음을 치는 최소 간격(스텝)
+      flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 930, dmgHigh: 1120, speedLow: 970, speedHigh: 1070, contact: { snow: -1000, sprout: 1500 } },
+      grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 2500, fire: -300 } },
+      // 공용 틀(core/tribes.js). 아직 쓰는 병종이 없다. 수치는 모두 시작값(미검증)
+      // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10). 맞는 몸의 진영에 따라 지속이 다르다(‰, 없으면 1000)
+      ember: { per: 20, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 2000, snow: 500 } },
+      // 되살아남: 씨앗 장판이 dur 스텝 남으면 hpPermille 의 체력으로 일어난다. 적이 trample 스텝 넘게 이어서 안에 서 있으면 밟혀 못 일어난다
+      rise: { dur: 150, hpPermille: 500, trample: 30 }
+    },
     // 진영(부대 전체의 성격, faction-runes.md): 큰 것 하나와 작은 것 둘. 작은 것은 위의 commonRunes 이고 서로 다른 색에서 고른다. 부대의 faction: { big, small } 로 고른다
     // p 는 다른 규칙의 수치를 그 사람에게만 덮어쓰는 값이다
     faction: {

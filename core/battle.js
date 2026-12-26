@@ -101,7 +101,7 @@
 //   전장에 병사가 없으면 다음 무리 하나가 바로 온다(그다음 무리는 거기서 90초 뒤). 영웅은 나누지 않는다. slots 에 reserve 를 직접 적으면 그 수를 남긴다(시험용)
 //   b.reserves(사람) → 앞으로 올 무리 [{ wave(몇째 무리), slot, unit, count, wait(나타날 때까지 남은 스텝) }], 가까운 차례부터. 없으면 []. 상대 것은 숨은 정보이니 화면에 내지 않는다. 관측에도 reserves 로 들어 있다(자기 것만)
 //   온 무리: 본대가 캠프에서 12칸보다 먼 곳에 있거나 그리로 가는 중이면 그곳으로 어택땅, 아니면 캠프에서 기다린다. 캠프가 눈폭풍 원 밖이면 원 안으로 간다. 이 이동은 b.log 에 남지 않는다
-//   사건 { k: 'reserve', player, n(온 수), list: [{ slot, unit, count }], slot, unit(list 의 첫 줄), ids: [온 유닛 번호], join: 합류하러 갔나, at: 캠프에 적이 많아 옆에서 나왔으면 그 자리 { x, y }, 아니면 null }. 아직 안 온 유닛도 b.units 에 있다(alive: false, inReserve: true)
+//   사건 { k: 'reserve', player, n(온 수), list: [{ slot, unit, count }], slot, unit(list 의 첫 줄), ids: [온 유닛 번호], join: 합류하러 갔나, at: 본대의 뒤에서 나왔으면 { x, y, rear: true }, 캠프에 적이 많아 옆에서 나왔으면 { x, y }, 캠프면 null }. 아직 안 온 유닛도 b.units 에 있다(alive: false, inReserve: true)
 // ■ 맵 아이템(rules.md 15.7절, 수치는 RULES.items): jitter(전투 시드)가 있는 판에만 나온다. rules.items 로 끄고 켠다
 //   b.items: [{ id, kind(땅에 닿기 전 null, 물음표 상자는 집을 때까지 'dud'), x, y, landAt, goneAt, take: { player, from } | null }]. 한 번에 하나. 모두에게 보인다. 관측의 items 도 같다
 //     kind: cocoa | clock | star | skates | snowman | letter | blizzard | dud. 집는 정도 = (b.now - take.from) / RULES.items.take. 적이 함께 있는 동안 from 이 한 스텝씩 밀린다
@@ -150,6 +150,10 @@
 //     상대 화면에는 진짜 look 병사로 그린다. 기 꺾는 북에 닿으면 dread·dreadN 이, 엇박 북에 닿으면 muteT·muteBar 가, 꼬리 눈보라에 닿으면 slowT 가 유닛처럼 바뀐다. 겹이 줄어도 gloom less 사건은 없다(겉모습만). 미끼를 치는 shot 사건의 to 와 b.shots 의 target 은 미끼 번호다. 공격 명령의 target 에 미끼 번호를 그대로 넣어도 된다
 //   엇박 북: { k: 'offbeat', what: 'ready'(t) | 'on'(ids 걸린 적, cut 준비 중이던 스킬이나 가락이 끊긴 적, dur) | 'cut', id, team, x, y, r }. 걸린 유닛은 u.muteT(남은 스텝)
 //   낚싯줄 울타리 lineFence: { k: 'fence', what: 'on'(fence, id, team, x0, y0, x1, y1, dur) | 'trip'(fence, id, x, y) | 'end'(fence, why: 'time' | 'full' | 'owner' | 'cut' 눈 파헤치기에 끊김) }. b.fences(관측에도 fences) [{ id, x0, y0, x1, y1, team, armAt, until, left }]
+// ■ 바깥 모듈(진영 등)이 끼는 문: SnowBattle.extend({ skills, runes, methods, tribes, hooks: { 이름: 함수 } }). 같은 id 는 예외. 걸이는 등록한 차례로 부르고, 없으면 아무 일도 없다
+//   player(b, 사람, 입력의 사람) / unit(b, 유닛, 사람, 병종 표 항목) / spawn(b, 유닛)(되살아남 같은 모듈이 부른다) / tick(b)(tickTimers 뒤) / hit(b, 맞는 유닛, 피해, 때린 쪽, how) → 피해(여럿이면 이어 준다)
+//   speed(b, 유닛, 속도) → 속도 / fall(b, 유닛, 쓰러뜨린 쪽)(쓰러짐이 확정된 뒤) / hash(b, add) / observe(b, 유닛, 적 복사본)
+//   tribes: 맡는 종족. 눈사람이 아닌 종족의 사람이 있는데 맡은 모듈이 없으면 create 가 예외. 바깥 모듈이 쓸 작은 함수는 SnowBattle.util(len, edge, damage10, mulberry32, SPS)
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
 (function (root) {
   'use strict';
@@ -159,6 +163,10 @@
   const EPS = 1e-6;
   const LATE_WAVE = 99;   // 다시 뭉치는 눈이 마지막 무리 뒤에 새로 모으는 무리
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
+  const TRIBES = ['snow', 'fire', 'sprout', 'human'];
+  // 걸이(hook): 진영 같은 바깥 모듈이 엔진 흐름에 끼는 자리. SnowBattle.extend 로 등록한다. 등록이 없으면 아무 일도 없다
+  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [] };
+  const MODULES = {};   // 진영 모듈이 맡겠다고 알린 종족
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
   const GONE = { alive: false }, NONE = [];
@@ -439,15 +447,18 @@
     }
     return '';
   }
+  // 병종 표. 데이터를 따로 주면 그 표 그대로, 안 주면(기본) 모든 진영의 병종을 합친 표
+  function unitTable(D) { return D === BASE && BASE.all ? BASE.all() : D.UNITS; }
   function checkArmy(army, data, size) {
-    const D = data || BASE, A = armyLimits(D.RULES, size), B = D.RULES.buff, slots = (army && army.slots) || [];
+    const D = data || BASE, A = armyLimits(D.RULES, size), B = D.RULES.buff, slots = (army && army.slots) || [], table = unitTable(D);
     if (slots.length > A.slots) return '칸은 ' + A.slots + '개까지입니다(' + slots.length + '칸)';
     const wrong = army ? badFaction(D.RULES, army) : '';
     if (wrong) return wrong;
     let count = 0, cost = 0, troops = 0, heroes = 0;
     for (const s of slots) {
-      const def = D.UNITS.find(function (u) { return u.id === s.unit; });
+      const def = table.find(function (u) { return u.id === s.unit; });
       if (!def) return '없는 병종입니다: ' + s.unit;
+      if (army && army.tribe !== undefined && (def.tribe || 'snow') !== army.tribe) return def.name + '은(는) ' + (def.tribe || 'snow') + ' 진영의 병종이라 ' + army.tribe + ' 부대에 넣을 수 없습니다';   // tribe 를 준 부대에만 건다
       if (!Number.isInteger(s.count) || s.count < 1) return def.name + '의 수는 1 이상의 정수여야 합니다: ' + s.count;
       const bad = badSkills(def, s);
       if (bad) return bad;
@@ -641,7 +652,9 @@
         b.expose(u);
         if (edge(u, t) > sk.range + b.R.attack.rangeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
         const was = t.pd;
+        b.from = 'weakIcicle';
         b.instantShot(u, t, p.damage, p.dtype, {}, 1);
+        b.from = '';
         if (!t.hero || t.pd === was || b.now < t.weakT) return;   // 눈벽이나 바위가 막았으면 더 주지 않는다
         const full = Math.floor(t.maxHp * p.heroPermille / 1000), want = Math.floor(t.maxHp * p.heroPermille * b.halfFur(t) / 1000000), extra = b.ratioRoom(t, want);
         if (want < full) b.noteRune(t, 'thickFur', 0, full - want, t.id);
@@ -1056,7 +1069,7 @@
       });
       this.army = armyLimits(R, cfg.army);
       this.defs = {}; this.autoAt = {};
-      for (const d of data.UNITS) this.defs[d.id] = d;
+      for (const d of unitTable(data)) this.defs[d.id] = d;
       this.now = 0;
       this.over = false;
       this.result = null;
@@ -1111,9 +1124,13 @@
         }
         const camp = self.field.camps[i], wrong = badFaction(R, p);
         if (wrong) throw new Error(wrong);
+        const tribe = p.tribe === undefined ? 'snow' : p.tribe;
+        if (TRIBES.indexOf(tribe) < 0) throw new Error('없는 종족입니다: ' + tribe);
+        if (tribe !== 'snow' && !MODULES[tribe]) throw new Error('종족 모듈이 읽히지 않았습니다(core/tribes.js): ' + tribe);   // 기기마다 다르게 읽혀 결정론이 깨지는 일을 막는다
         const bigRune = p.faction && p.faction.big ? R.faction.big.find(function (r) { return r.id === p.faction.big; }) : null, big = bigRune ? { id: bigRune.id, p: bigRune.p } : { id: '', p: {} };
         const V = big.id === 'vanguard' ? Object.assign({}, R.reserve, big.p) : R.reserve;   // 이 사람의 예비대 수치
-        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, big: big, waves: V, again: 0, late: false, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [] });
+        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, tribe: tribe, big: big, waves: V, again: 0, late: false, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [] });
+        self.callHooks('player', self.players[i], p);
         self.stats.push({}); self.runeStats.push(slots.map(function () { return {}; })); self.castStats.push(slots.map(function () { return {}; }));
         slots.forEach(function (s, si) {
           const def = self.defs[s.unit];
@@ -1211,6 +1228,7 @@
       u.runes = u.runeSet.filter(function (r) { return RUNES[r.id]; });
       for (const o of this.units) if (o.owner === u.owner) u.phase++;
       this.units.push(u);
+      this.callHooks('unit', u, player, def);
       return u;
     }
 
@@ -1763,6 +1781,7 @@
       if (this.now === 0) this.ev({ k: 'faction', list: this.players.map(function (p) { return { player: p.id, team: p.team, big: p.big.id || null }; }) });
       this.takeCommands();
       this.tickTimers();
+      this.callHooks('tick');
       if (this.now % this.R.fog.every === 0) this.look();
       for (const u of this.live) this.decide(u);
       for (const u of this.live) this.move(u);
@@ -3115,6 +3134,7 @@
       if (u.skate > this.now) v = v * this.R.items.kinds.skates.speedPermille / 1000;
       if (u.dread > 0) v = v * u.dreadP.speedPermille / 1000;
       for (const r of u.runes) if (RUNES[r.id].speed) v = RUNES[r.id].speed(this, u, r.p, v);
+      for (const h of HOOKS.speed) v = h(this, u, v);
       return v;
     }
     bareSpeed(u) {
@@ -3270,7 +3290,9 @@
         if (e.team === u.team || edge(u, e) > 0.1) continue;
         if ((e.x - u.x) * f.dx + (e.y - u.y) * f.dy <= 0) continue;
         const p = f.p;
+        this.from = 'slide';   // 화면용: 기술로 맞힌 것
         this.strike(u, e, p.damage, p.dtype, { slow: p.slow, slowDur: p.slowDur, stun: p.stun }, false, 1, 1);
+        this.from = '';
         this.expose(u);
         u.struck = this.now;
         return true;
@@ -4081,8 +4103,11 @@
       return room;
     }
     halfFur(u) { const r = u.runeSet.find(function (o) { return o.id === 'thickFur'; }); return r ? r.p.half : 1000; }
+    // 걸이를 부른다(등록된 것이 없으면 아무 일도 없다)
+    callHooks(name, a, b, c) { const L = HOOKS[name]; for (let i = 0; i < L.length; i++) L[i](this, a, b, c); }
     // 받는 피해 +, 받는 피해 -, 주는 피해 - 는 저마다 가장 센 것 하나만 듣는다(겹침 규칙 1). 비율 피해('weak')는 받는 피해 +로 커지지 않는다
     addDamage(v, dmg, src, how, base) {
+      for (const h of HOOKS.hit) dmg = h(this, v, dmg, src, how);
       const raw = dmg;
       if (src.dread > 0) { dmg = Math.max(1, Math.floor(dmg * src.dreadP.givePermille / 1000)); if (src.team !== v.team) for (const o of src.dreads) this.credit(o.by, 'guard', (raw - dmg) / 10 / src.dreadN); }
       const weak = dmg;
@@ -4604,6 +4629,7 @@
       if (this.R.hero.respawn && u.hero) { u.respawn = this.now + this.R.hero.respawnSteps; u.canReturn = u.respawn < this.R.hero.respawnUntil; }
       if (u.hero) this.count(u.owner, u.type, 'fell', 1);
       this.regroup(u);
+      this.callHooks('fall', u, by);
     }
     // 다시 뭉치는 눈: 쓰러진 싼 병사를 다음 무리에 넣는다. 자폭한 폭죽, 이미 다시 온 병사, 영웅은 아니다. 남은 무리가 없으면 한 번만 새로 모은다
     regroup(u) {
@@ -4758,7 +4784,7 @@
           const to = this.whereToJoin(p);
           for (const u of c.list) { if (u.again) this.wake(u); else if (V.latePermille) u.hp = Math.floor(u.maxHp * V.latePermille / 1000); }
           for (const u of c.list) { u.alive = true; u.inReserve = false; u.coming = false; }
-          const side = this.sideDoor(p);
+          const side = this.rearOf(p) || this.sideDoor(p);
           this.place(c.list, p, null, side);
           this.refreshLive();
           const kinds = this.bySlot(c.list);
@@ -4785,6 +4811,23 @@
       if (!this.opt.storm) return null;
       const s = this.storm(), r = Math.max(0, (s.next ? s.next.r : s.r) - 3), dx = p.camp.x - s.x, dy = p.camp.y - s.y, d = len(dx, dy);
       return d <= r ? null : { x: s.x + dx / d * r, y: s.y + dy / d * r };
+    }
+    // 본대가 나가 있으면 온 무리가 나올 본대의 뒤. 본대는 나온 무리를 뺀 병사들의 한가운데에 가장 가까운 병사다. 캠프 가까이에 있거나 뒤가 막혔거나 적이 가까우면 null(캠프로 온다)
+    rearOf(p) {
+      const V = this.R.reserve, c = p.camp, F = this.field, own = this.bodies.filter(function (u) { return u.owner === p.id && !u.hero && !(u.stealth && u.stealth.on); });
+      if (!own.length || !V.rearDists.length) return null;
+      const m = this.centroid(own), s = this.storm(), safe = this.opt.storm ? (s.next ? s.next.r : s.r) - 3 : Infinity;
+      let mid = null, bd = Infinity;
+      for (const u of own) { const d = len(u.x - m.x, u.y - m.y); if (d < bd) { bd = d; mid = u; } }
+      const d = len(c.x - mid.x, c.y - mid.y), self = this;
+      if (d <= V.joinDist) return null;
+      for (const r of V.rearDists) {
+        const x = mid.x + (c.x - mid.x) / d * Math.min(r, d), y = mid.y + (c.y - mid.y) / d * Math.min(r, d);
+        if (x < 4 || y < 4 || x > F.w - 4 || y > F.h - 4 || len(x - s.x, y - s.y) > safe || this.rocks.some(function (o) { return boxDist(o, x, y) < 3; })) continue;
+        if (this.bodies.some(function (e) { return e.team !== p.team && len(e.x - x, e.y - y) <= self.R.reserve.rearSafe; })) continue;
+        return { x: x, y: y, rear: true };
+      }
+      return null;
     }
     // 캠프를 적이 차지하고 있으면 온 무리가 나올 옆자리. 둘레에 적이 없고 안전한 원 안이며 우리 부대 쪽에 가까운 곳. 캠프가 괜찮거나 자리가 없으면 null
     sideDoor(p) {
@@ -4903,6 +4946,7 @@
         foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind,
           guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
           skills: u.skills.length, cast: u.act === 'windup' && u.actKind === 'skill' ? u.actT : 0, beat: u.beat, mute: u.muteBar > this.now });
+        for (const h of HOOKS.observe) h(this, u, foes[foes.length - 1]);
       }
       const g = p.guide >= 0 ? this.units[p.guide] : null;
       let rival = 0;
@@ -4968,6 +5012,7 @@
       for (const o of this.decoys) { add(o.x); add(o.y); }
       for (const o of this.items) { add(o.x); add(o.y); add(o.take ? o.take.from : -1); }
       for (const o of this.snowmen) add(o.hp);
+      for (const h of HOOKS.hash) h(this, add);
       return h >>> 0;
     }
   }
@@ -4983,7 +5028,20 @@
     return b;
   }
 
-  const api = { create: function (cfg) { return new Battle(cfg); }, replay: replay, fieldScale: function (field, data) { return fieldScale((data || BASE).RULES, field); }, checkArmy: checkArmy, armyLimits: function (size, data) { return armyLimits((data || BASE).RULES, size); }, choices: choices, factions: factions, modernArmy: modernArmy, badFaction: function (army, data) { return badFaction((data || BASE).RULES, army); }, damage10: damage10, edge: edge, mulberry32: mulberry32, LOCK: LOCK };
+  // 바깥 모듈(진영 등)이 엔진에 끼어드는 문. spec: { skills: {id: 항목}, runes: {id: 항목}, hooks: {이름: 함수}, methods: {이름: 함수}, tribes: [맡는 종족] }
+  // 이미 있는 스킬·룬·메서드 id 나 모르는 걸이 이름이면 예외. 걸이 이름과 부르는 자리는 HOOKS 와 callHooks 를 본다
+  function extend(spec) {
+    const hooks = spec.hooks || {}, proto = Battle.prototype;
+    for (const k of Object.keys(hooks)) if (!HOOKS[k] || typeof hooks[k] !== 'function') throw new Error('없는 걸이입니다: ' + k);
+    for (const [table, add, what] of [[SKILLS, spec.skills, '스킬'], [RUNES, spec.runes, '룬'], [proto, spec.methods, '메서드']]) for (const id of Object.keys(add || {})) if (id in table) throw new Error('이미 있는 ' + what + '입니다: ' + id);
+    for (const t of spec.tribes || []) if (TRIBES.indexOf(t) < 0 || t === 'snow') throw new Error('맡을 수 없는 종족입니다: ' + t);
+    for (const [table, add] of [[SKILLS, spec.skills], [RUNES, spec.runes], [proto, spec.methods]]) Object.assign(table, add || {});
+    for (const k of Object.keys(hooks)) HOOKS[k].push(hooks[k]);
+    for (const t of spec.tribes || []) MODULES[t] = true;
+  }
+  const util = { len: len, edge: edge, damage10: damage10, mulberry32: mulberry32, SPS: SPS };
+
+  const api = { extend: extend, util: util, create: function (cfg) { return new Battle(cfg); }, replay: replay, fieldScale: function (field, data) { return fieldScale((data || BASE).RULES, field); }, checkArmy: checkArmy, armyLimits: function (size, data) { return armyLimits((data || BASE).RULES, size); }, choices: choices, factions: factions, modernArmy: modernArmy, badFaction: function (army, data) { return badFaction((data || BASE).RULES, army); }, damage10: damage10, edge: edge, mulberry32: mulberry32, LOCK: LOCK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.SnowBattle = api;
 })(typeof window !== 'undefined' ? window : null);
