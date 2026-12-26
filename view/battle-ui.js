@@ -275,6 +275,8 @@
     if (kind === 'won') { U.toast(`몰아붙이고 있어요 (쓰러뜨림 ${won.length}, 잃음 ${lost.length})`); return; }
     const wait = Math.min(...waves.map((q) => q.wait)), help = wait <= 30 * SPS ? ` · ${mmss(Math.ceil(wait / SPS))} 뒤 예비대와 합칠 수 있어요` : ''; U.toast(`밀리고 있어요 (잃음 ${lost.length}, 쓰러뜨림 ${won.length})${help}`, true, help ? 3400 : 2300);
   }
+  // 요 10초의 흐름: 잃은 값과 쓰러뜨린 값. 부관이 형세를 말할 때 빨간 띠와 어긋나지 않게 함께 본다
+  U.flow = () => { const at = G.battle.now, sum = (f) => fallen.reduce((v, q) => v + (at - q.t <= 10 * SPS && f(q) ? q.v : 0), 0); return { lost: sum((q) => q.ours), won: sum((q) => !q.ours && q.pal < 0) }; };
   // 내 영웅이 오면 작은 지도 위에 큰 초상이 잠깐 나오고 그 카드가 반짝인다
   let heraldT = 0; const calm = () => { clearTimeout(heraldT); $('herald').hidden = true; for (const o of cards) o.c.classList.remove('king'); };
   // 선물을 받은 병종의 카드가 한 번 빛난다. slots: 받은 칸들
@@ -289,7 +291,7 @@
   }
   U.frame = () => { // 1초에 열 번쯤
     const b = G.battle, waves = b.reserves(V.player), hero = b.heroes().find((h) => h.owner === V.player), king = waves.find((q) => D.byId[q.unit].hero), team = b.players[V.player].team, mine = b.units.filter((u) => u.owner === V.player && !u.guide);
-    const lead = I.front(); if (lead !== null) V.come = null; spellRow(b, lead);
+    const lead = I.front(); if (lead !== null) V.come = null; spellRow(b, lead); $('squads').classList.toggle('multi', I.kinds().length > 1);
     for (const o of cards) {
       const all = o.slot === 'all' ? mine : o.slot === 'guide' ? b.units.filter((u) => u.id === b.players[V.player].guide) : mine.filter((u) => u.slot === o.slot), on = all.filter((u) => u.alive); let hp = 0, max = 0; for (const u of on) hp += u.hp; for (const u of all) if (!u.inReserve) max += u.maxHp; // 아직 안 온 예비대는 뺀다
       const picked = on.length > 0 && on.every((u) => G.sel.has(u.id)) && (o.slot !== 'all' || true); const chosen = on.filter((u) => G.sel.has(u.id)), some = chosen.length, whole = on.length; o.s.classList.toggle('on', picked); o.s.classList.toggle('part', some > 0 && !picked); o.s.classList.toggle('off', !some); o.c.classList.toggle('held', whole > 0 && on.filter((u) => u.order.type === 'hold').length * 2 > whole); o.c.classList.toggle('gone', !on.length); o.nNow = o.slot === 'guide' ? (on.length ? '' : `${Math.ceil(Math.max(0, all[0] ? all[0].respawn - b.now : 0) / SPS)}초`) : some && !picked ? `${some}/${on.length}` : on.length; o.hp.style.width = `${hp / Math.max(1, max) * 100}%`;

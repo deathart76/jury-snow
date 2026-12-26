@@ -29,7 +29,7 @@
     bunny: 'M6 12Q2 0 6 2q3 0 5 8h2q2-9 5-8 3 1-1 10 5 3 2 7-2 3-7 3t-7-3q-2-4 1-7z M8 16h.1m7.9 0h.1m-5.2 2q1.2 1 2.4 0', gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-6q1-5 4-5z M5.5 11h5m-2.5-2.5v5m7-3h.2m3 2h.2', plus: 'M12 5v14m-7-7h14', key: 'M14 3a6 6 0 1 1-2 11l-7 7H2v-4l7-7a6 6 0 0 1 5-7z M16 7h.1', copy: 'M8 8h12v13H8z M5 16H3V3h13v2',
     snow: 'M12 2v20M3.300 7l17.400 10M3.300 17l17.400-10M9.500 3.500 12 6l2.500-2.500M9.500 20.500 12 18l2.500 2.500', target: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 1v6m0 10v6M1 12h6m10 0h6' };
   const BADGE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#bfe6ff"/><g stroke="#2b2340" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"><circle cx="24" cy="31" r="11" fill="#fff"/><circle cx="24" cy="17" r="8" fill="#fff"/><path d="M15.500 21.500q8.500 5 17 0l-1 4q-7.500 3.500-15 0z" fill="#d74f7f"/><path d="M21 16h.1m5.800 0h.1" stroke-width="3.200"/></g><path d="m24 18 6 1.500-6 1.300z" fill="#ff8a3d"/></svg>';
-  const HOW = [[['왼쪽 끌기'], '병사 고르기'], [['A', '왼쪽 클릭'], '가다가 적을 만나면 싸우기'], [['오른쪽 클릭'], '이동. 적을 누르면 그 적만 공격'], [['Q', 'W', 'E', 'R'], '고른 병사의 스킬'], [['S', 'H'], '멈추기, 제자리 지키기'], [['1', '2', '3'], '부대 부르기. 두 번 누르면 그리로 화면'], [['Ctrl', '숫자'], '고른 병사를 그 번호로 정하기'], [[/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl', 'A'], '모두 고르기']];
+  const HOW = [[['전진'], '적을 찾아가 싸워요. 처음엔 이것만 눌러도 돼요'], [['후퇴'], '밀리면 캠프로. 고치고 예비대와 합쳐 다시 나가요'], [['부관에게 맡기기'], '대신 지휘해 줘요. 언제든 돌려받아요'], [['왼쪽 끌기'], '병사 고르기'], [['A', '왼쪽 클릭'], '가다가 적을 만나면 싸우기'], [['오른쪽 클릭'], '이동. 적을 누르면 그 적만 공격'], [['Q', 'W', 'E', 'R'], '고른 병사의 스킬'], [['1', '2', '3'], '부대 부르기. 두 번 누르면 그리로 화면'], [[/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl', 'A'], '모두 고르기']];
   const NICK = '눈토끼'; // 이름을 안 적은 사람. 겹치면 방장이 뒤에 숫자를 붙인다
   const TIP = '친구와 같은 와이파이에서 해 보세요. VPN 은 끄고, 회사 인터넷이면 다른 인터넷으로 바꿔 보세요.';
   const read = function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
@@ -59,7 +59,7 @@
     }
     // 게임 방법: 처음 온 사람이 첫 판에 쓸 것만. 나머지는 전투 중 F1 에 있다
     function how() {
-      const d = el('dialog', { className: 'how' }, [title('book', '게임 방법'), el('p', { textContent: '상대의 병사를 모두 쓰러뜨리면 이겨요. 싸우는 것은 병사가 알아서 하고, 어디서 싸울지는 내가 정해요.' }),
+      const d = el('dialog', { className: 'how' }, [title('book', '게임 방법'), el('p', { textContent: '상대의 병사를 모두 쓰러뜨리면 이겨요. 싸우는 것은 병사가 알아서 하고, 어디서 싸울지는 내가 정해요. 눈폭풍이 오면 하얀 원 안으로 들어가세요.' }),
         el('ul', {}, HOW.map(function (o) { return el('li', {}, [el('span', {}, o[0].map(function (k) { return el('kbd', { textContent: k }); })), el('b', { textContent: o[1] })]); })), btn('알겠어요', function () { d.close(); }, 'go')]);
       d.onclose = function () { d.remove(); }; d.onclick = function (e) { if (e.target === d) d.close(); }; box.append(d); d.showModal(); d.scrollTop = 0; // 낮은 화면에서 아래 단추에 초점이 가며 밀린 채 열리지 않게
     }

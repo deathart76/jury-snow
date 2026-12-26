@@ -66,13 +66,13 @@
       else add(1, 'look', '적을 <i>찾아 나설게요</i>');
     }
     l.sort((a, c) => c[0] - a[0]); for (const q of l) { const before = spoke; say(b.now, ...q); if (spoke !== before) return; }
-    if (b.now - spoke > 6 * SPS && men.length) { const t = state(b, v, m, men, foes); if (t !== idle) { idle = t; spoke = b.now; weight = 0; show(t, m.home || t.startsWith('적이 더') ? 'sad' : t.includes('앞서요') ? 'happy' : t.endsWith('가는 중이에요') ? 'go' : 'talk'); } }
+    if (b.now - spoke > 6 * SPS && men.length) { const t = state(b, v, m, men, foes); if (t !== idle) { idle = t; spoke = b.now; weight = 0; show(t, m.home || (t.startsWith('적이 더') || t.startsWith('많이 잃')) ? 'sad' : t.includes('앞서요') ? 'happy' : t.endsWith('가는 중이에요') ? 'go' : 'talk'); } }
   }
-  // 달리 할 말이 없을 때: 하고 있는 일과 형세. 형세는 부대 가까이(14칸) 보이는 적과 견준 값 × 남은 체력이다
+  // 달리 할 말이 없을 때: 하고 있는 일과 형세. 형세는 부대 가까이(14칸) 보이는 적과 견준 값 × 남은 체력, 그리고 요 10초에 잃고 쓰러뜨린 값이다
   function state(b, v, m, men, foes) {
     const held = men.filter((u) => mine(b, u.id)).length; if (held) return `${held}명은 직접 지휘 중이에요. <i>나머지 ${men.length - held}명</i>은 제가 맡을게요`; if (m.home) return '<i>캠프에서 고치는</i> 중이에요'; if (m.heap) return '<i>눈더미 곁에서 쉬는</i> 중이에요';
     const c = men.reduce((q, u) => ({ x: q.x + u.x / men.length, y: q.y + u.y / men.length }), { x: 0, y: 0 }), near = foes.filter((e) => gap(e, c) < 14), worth = (l) => l.reduce((n, u) => n + u.price * u.hp / u.maxHp, 0);
-    if (near.length && men.some((u) => u.target >= 0)) { const k = worth(men) / worth(near); return k > 1.3 ? '이 싸움은 <i>우리가 앞서요</i>' : k < 0.77 ? '적이 더 세요. <i>도와주시면</i> 좋겠어요' : '<i>팽팽해요</i>. 스킬 때를 보고 있어요'; }
+    if (near.length && men.some((u) => u.target >= 0)) { const f = UI.flow(), lean = f.lost + f.won < 200 ? 1 : (f.won + 100) / (f.lost + 100), k = worth(men) / worth(near); /* 지금 남은 값이 커도 요 10초에 많이 잃고 있으면 앞선다고 하지 않는다 */ if (lean < 0.6) return '많이 잃고 있어요. <i>도와주시면</i> 좋겠어요'; return k > 1.3 && lean >= 0.9 ? '이 싸움은 <i>우리가 앞서요</i>' : k < 0.77 ? '적이 더 세요. <i>도와주시면</i> 좋겠어요' : '<i>팽팽해요</i>. 스킬 때를 보고 있어요'; }
     return way ? `<i>${way}</i> 가는 중이에요` : '<i>적을 찾는</i> 중이에요';
   }
   const mine = (b, id) => b.now - (hand.get(id) ?? -HAND) < HAND || (!!I.advance && I.advance.ids.includes(id));
