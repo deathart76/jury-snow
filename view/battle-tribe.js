@@ -6,11 +6,11 @@
   'use strict';
   const V = G.V, W = G.W, crowd = W.crowd, PI = Math.PI, DEG = 180 / PI, SPS = 30, clamp = G.clamp;
   const FIRE = '#ffe27a', CORE = '#fffbe6', LEAF = '#5fb84a', YOUNG = '#8fd66a', ROOT = '#8a6344', PETAL = '#ffffff', HEART = '#ffd84d', ICE = '#6fc3fa';
-  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map(), kindles = [], fed = new Map(), cold = new Map(), steams = [], winds = new Map(), pops = []; // winds: 바람길이 부는 쪽, pops: 죽순이 솟은 자리, cold: 뿌리가 언 때, steams: 눈덩이가 녹은 자리의 김, kindles: 쓰러진 자리에서 날아가는 불, fed: 기운을 얻은 때
+  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map(), kindles = [], fed = new Map(), cold = new Map(), steams = [], winds = new Map(), pops = [], pullSaid = -99; // winds: 바람길이 부는 쪽, pops: 죽순이 솟은 자리, cold: 뿌리가 언 때, steams: 눈덩이가 녹은 자리의 김, kindles: 쓰러진 자리에서 날아가는 불, fed: 기운을 얻은 때
   const seen = (x, y) => G.noFog || b.seesPoint(me, x, y), loud = (x, y) => clamp(1.25 - Math.hypot(x - W.x, y - W.y) / Math.max(22, W.w / W.px * 0.7), 0, 1);
   const hash = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
   const R = G.Tribe = {
-    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); cold = new Map(); steams = []; winds = new Map(); pops = []; on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
+    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); cold = new Map(); steams = []; winds = new Map(); pops = []; pullSaid = -99; on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
   };
 
   // 불꽃 하나: 노란 겉불과 흰 속불. h 는 높이(칸)
@@ -59,6 +59,8 @@
     if (e.k === 'ember' && e.what === 'spread') { if (hops.length < 40) hops.push({ a: e.from, b: e.to, t: b.now / SPS }); return; }
     // 눈사람이 붙어서 때려 뿌리가 얼었다: 녹을 때까지 뿌리가 얼음빛이고 회복이 멈춘다
     if (e.k === 'root' && e.what === 'cold') { const s = V.units.get(e.id), u = b.units[e.id]; if (!s || !s.seen) return; cold.set(e.id, b.now / SPS); V.puff(s.rx, s.ry, 0.15, 6, u.r + 0.3, 0.13, ICE, 0.35); G.sound('ice', loud(s.rx, s.ry) * 0.4); return; }
+    // 걸으려고 뿌리를 뽑는다: 흙이 튀고 뿌리가 줄어든다. 내 병사면 글로도 알린다(명령이 안 들은 것으로 보이지 않게). 글은 1.5초에 한 번
+    if (e.k === 'root' && e.what === 'off' && e.why === 'move') { cold.delete(e.id); const s = V.units.get(e.id), u = b.units[e.id]; if (!s || !s.seen) return; V.puff(s.rx, s.ry, 0.15, 8, u.r + 0.5, 0.17, ROOT, 0.5); if (u.owner === V.player && u.order.type === 'move' && b.now - pullSaid > 45) { pullSaid = b.now; V.say(s.rx, s.ry - 1, '뿌리 뽑는 중', '#ffffff', 17, u.def.root.uproot / SPS); } return; }
     if (e.k === 'root') { cold.delete(e.id); return; }
     // 멀리서 던진 눈덩이가 센 불길에 녹았다
     if (e.k === 'melt') { const s = V.units.get(e.id); if (s && s.seen && steams.length < 24) steams.push({ id: e.id, t: b.now / SPS }); return; }
@@ -91,7 +93,7 @@
       const s = V.units.get(u.id); if (!s || !s.seen || u.guide || (u.stealth && u.stealth.on && u.team !== me)) continue; const x = s.rx, y = s.ry, top = (G.M.UNITS[u.type] || {}).top || 1.3;
       if (u.gk === 'flame') { const g = fed.has(u.id) ? clamp(1 - Math.abs(t - fed.get(u.id) - 0.15) / 0.3, 0, 1) : 0; flame(x, top - 0.06, y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max + 0.55 * g, t, s.seed); if (g > 0) floor.lay(x, y, u.r + 0.35 * g, FIRE, 0.5 * g, 0.0126); }
       else if (u.gk === 'grow') sprout(x, top - 0.04, y, u.grow / b.R.tribe.grow.max, t, s.seed, G.M.TEAMS[G.hue(b, V.player, u.owner)].color);
-      if (u.rooted || u.uprootT > 0) { const o = roots.get(u.id) || roots.set(u.id, { t }).get(u.id), k = u.rooted ? clamp((t - o.t) / 0.4, 0, 1) : 0.45; const c = cold.has(u.id), ck = c ? clamp((t - cold.get(u.id)) / 0.12, 0, 1) : 0; floor.lay(x, y, u.r + 0.5 * k, c ? '#7cc4f2' : '#a98565', c ? 0.6 : 0.42, 0.011); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + s.seed * 6, l = (0.55 + 0.2 * (i % 2)) * k, d = u.r * 0.8 + l / 2; crowd.fx('ball', x + Math.cos(a) * d, 0.06, y + Math.sin(a) * d, [l * 0.6, 0.075, 0.09], c ? ICE : ROOT, [0, -a * DEG, 0]); if (c && i % 2) crowd.fx('shard', x + Math.cos(a) * (u.r + 0.32), 0.16, y + Math.sin(a) * (u.r + 0.32), 0.42 * ck, ICE, [Math.sin(a) * 24, 0, -Math.cos(a) * 24]); } } else if (roots.size) roots.delete(u.id);
+      if (u.rooted || u.uprootT > 0) { const o = roots.get(u.id) || roots.set(u.id, { t }).get(u.id), k = u.rooted ? clamp((t - o.t) / 0.4, 0, 1) : u.uprootT / u.def.root.uproot, pull = u.rooted ? 0 : 1; const c = cold.has(u.id), ck = c ? clamp((t - cold.get(u.id)) / 0.12, 0, 1) : 0; floor.lay(x, y, u.r + 0.5 * k, c ? '#7cc4f2' : '#a98565', c ? 0.6 : 0.42, 0.011); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + s.seed * 6 + pull * 0.16 * Math.sin(t * 34 + i * 2), l = (0.55 + 0.2 * (i % 2)) * k, d = u.r * 0.8 + l / 2; crowd.fx('ball', x + Math.cos(a) * d, 0.06 + pull * 0.22 * (1 - k), y + Math.sin(a) * d, [l * 0.6, 0.075, 0.09], c ? ICE : ROOT, [0, -a * DEG, 0]); if (c && i % 2) crowd.fx('shard', x + Math.cos(a) * (u.r + 0.32), 0.16, y + Math.sin(a) * (u.r + 0.32), 0.42 * ck, ICE, [Math.sin(a) * 24, 0, -Math.cos(a) * 24]); } } else if (roots.size) roots.delete(u.id);
       if (u.wetT >= b.now) { const k = clamp((u.wetT - b.now) / 30, 0.35, 1); for (let i = 0; i < 4; i++) { const q = (t * 1.3 + i * 0.25 + s.seed) % 1, g = i * PI / 2 + s.seed * 6; crowd.fx('ball', x + Math.cos(g) * (u.r + 0.06), top * (1 - q) + 0.05, y + Math.sin(g) * (u.r + 0.06), [0.09 * k, 0.16 * k, 0.09 * k], '#4fb0ec'); } } // 비에 젖었다: 물방울이 흘러내리는 동안 불씨가 안 붙는다
       if (u.ember > 0) { floor.lay(x, y, u.r + 0.22, FIRE, 0.4, 0.0125); for (let i = 0; i < u.ember; i++) { const a = i / u.ember * PI * 2 + t * 1.6 + s.seed * 6; flame(x + Math.cos(a) * (u.r + 0.12), 0.25 + 0.12 * Math.sin(t * 5 + i), y + Math.sin(a) * (u.r + 0.12), 0.34, t, i + s.seed); } } // 불꽃의 수가 곧 겹이다
     }

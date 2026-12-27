@@ -1877,10 +1877,11 @@
     }
 
     // ───────── 시야(5절) ─────────
+    fogOpen() { return this.now >= this.R.fog.revealAllStep || this.finale >= 0; }   // 안개가 모두에게 걷혔나: 7분부터, 또는 마지막 결전부터
     visible(team, u) {
       if (u.team === team) return true;
       if (u.reveal > 0 || this.starT[team] > this.now) return true;
-      if (this.opt.fog && this.now >= this.R.fog.revealAllStep) return true;
+      if (this.opt.fog && this.fogOpen()) return true;
       if (this.opt.fog && this.opt.lastStand && !u.guide && this.standing[u.team] <= this.R.fog.lastStandUnits) return true;
       return this.seen[team][u.id] === 1;
     }
@@ -1941,7 +1942,7 @@
     // 한 지점이 그 편의 시야 안인가(눈벽, 포탄이 떨어질 자리처럼 유닛이 아닌 것)
     seesPoint(team, x, y) {
       const R = this.R;
-      if (!this.opt.fog || this.now >= R.fog.revealAllStep || this.starT[team] > this.now) return true;
+      if (!this.opt.fog || this.fogOpen() || this.starT[team] > this.now) return true;
       for (const f of this.flares) if (f.team === team && len(f.x - x, f.y - y) <= f.r) return true;
       const hill = this.hillAt(x, y);
       for (const o of this.live) {

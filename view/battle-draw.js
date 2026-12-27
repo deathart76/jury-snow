@@ -28,7 +28,7 @@
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
     const eyes = []; for (const u of b.live) if (u.team === me) eyes.push({ x: u.x, y: u.y, r: u.body.sight, hill: u.hill }); for (const f of b.flares) if (f.team === me) eyes.push({ x: f.x, y: f.y, r: f.r, hill: -1, sky: true });
-    W.fog.see(eyes, b.now >= b.R.fog.revealAllStep || G.Items.bright()); if (snap) W.fog.frame(0, true);
+    W.fog.see(eyes, b.fogOpen() || G.Items.bright()); if (snap) W.fog.frame(0, true);
   };
   const seenAt = (x, y) => W.fog.at(x, y), mine = (id) => b.units[id].team === me, shown = (u) => G.noFog || b.visible(me, u);
   const say = (x, y, text, color = '#ffffff', size = 15, life = 0.9) => { if (V.texts.length < 24) V.texts.push({ x, y, text, color, size, life, t: wall }); };
@@ -127,7 +127,7 @@
     const q = blew; G.UI.news(`${q.rock ? '째깍 바위가' : '눈덩이가'} 터졌어요${q.n > 1 ? ` ×${q.n}` : ''}${q.known ? ` · ${q.foes ? `적 ${q.foes}명 맞음` : '맞은 적 없음'}${q.pals ? `, 우리 ${q.pals}명도 맞음` : ''}` : ''}`, 'burst');
   }
   function event(e) {
-    if (e.k === 'finale') { G.UI.toast('마지막 결전! 이제 모든 공격이 두 배로 아파요', true, 4200); G.sound('alarm'); return; }
+    if (e.k === 'finale') { G.UI.toast('마지막 결전! 안개가 걷히고 모든 공격이 두 배로 아파요', true, 4200); G.sound('alarm'); return; }
     if (e.k === 'no') { if (e.player === V.player && NO[e.why]) { G.UI.toast(NO[e.why](e.skill, e.id === undefined ? null : b.units[e.id])); G.sound('no'); } return; } // 엔진이 받지 않은 스킬의 까닭
     const u = e.id !== undefined && e.k !== 'heap' && e.k !== 'wall' && e.k !== 'wallHit' && e.k !== 'plant' && e.k !== 'tick' && e.k !== 'defuse' && e.k !== 'pit' && e.k !== 'rollEnd' ? b.units[e.id] : null, s = u ? V.units.get(u.id) : null, see = u ? shown(u) || (s.seen && e.k === 'die') : false, x = u ? u.x : e.x, y = u ? u.y : e.y, vol = loud(x || 0, y || 0);
     switch (e.k) {

@@ -423,7 +423,7 @@
   const CLASH = {
     snow: { sprout: '새싹은 멈춰 서면 뿌리내려 나아요. 붙어서 때리면 뿌리가 얼어요. 삽꾼에 썰매개 기수 여덟쯤을 섞어 보세요.', fire: '불길이 센 적에게 던진 눈덩이는 녹아요. 방패지기로 막으며 버티면 불길이 식어요. 그때 몰아치세요.' },
     sprout: { snow: '눈사람이 붙어서 때리면 뿌리가 얼어 못 나아요. 그루터기지기를 앞에 세우고 완두콩 사수를 떨어뜨려 놓으세요.', sprout: '봄비와 꽃밭 위에서는 나으면서 싸울 수 있어요. 자리를 먼저 잡고 기다려 보세요.', fire: '불씨가 쌓이면 봄비를 내려요. 젖으면 잠깐 안 붙어요. 뭉쳐 있으면 옮겨붙으니 벌려 서 보세요.' },
-    fire: { snow: '찬 공격을 맞으면 불길이 식어요. 불길이 셀 때 달려들고, 식으면 물러나 모닥불에서 다시 채우세요.', sprout: '새싹은 오래 두면 자라서 세져요. 뿌리내리기 전에 빨리 달라붙어 불씨를 붙여 보세요.', fire: '불길이 셀수록 빠르고 세요. 모닥불 곁에서 불길을 채우고 함께 달려들어 보세요.' }
+    fire: { snow: '찬 공격을 맞으면 불길이 식어요. 불길이 셀 때 달려들고, 식으면 물러나 모닥불에서 다시 채우세요.', sprout: '새싹은 오래 두면 자라서 세져요. 빨리 달라붙고 물뿌리개꾼부터 잡으세요. 비가 그치면 불씨가 다시 쌓여요.', fire: '불길이 셀수록 빠르고 세요. 모닥불 곁에서 불길을 채우고 함께 달려들어 보세요.' }
   };
   function advice(foe, mine, met) { /* met: 병종 이름을 앞에서 이미 말했다 */ const clash = (CLASH[kin(mine.find((id) => !D.byId[id].hero) || mine[0])] || {})[kin(foe)]; if (clash) return met ? clash : `${name(foe)}에게 졌어요. ${clash}`; const base = COUNTER[foe] || COUNTER[D.byId[foe].body.size], home = kin(mine.find((id) => !D.byId[id].hero) || mine[0]), can = base.take.filter((id) => kin(id) === home); if (!can.length) return PLAIN[foe] || `${base.why || (met ? '' : `${name(foe)}에게 졌어요.`)} ${base.way}`.trim(); const c = { why: base.why, take: can, way: base.way }, has = (w) => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0, l = c.take.map(name); const own = c.take.some((id) => mine.includes(id)), f = name(foe); return `${!own && !met && !COUNTER[foe] ? `${f}${has(f) ? '을' : '를'} 막으려면` : c.why} ${own ? c.way : `${l.map((w, i) => (i < l.length - 1 ? w + (has(w) ? '이나 ' : '나 ') : w + (has(w) ? '을' : '를'))).join('')} 데려가 보세요.`}`.trim(); }
   // 순위: 이긴 편, 끝까지 남은 사람(남은 부대가 큰 차례), 늦게 쓰러진 차례
