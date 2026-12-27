@@ -33,7 +33,7 @@
   // 집은 순간의 한 줄. 상대나 같은 편이 집었을 때도 같은 말로 무엇이 좋아졌는지 알린다
   const GAIN = {
     cocoa: `${ALL ? '모두' : '둘레가'} 체력을 되찾아요`, clock: K.clock.ready ? '스킬이 모두 준비됐어요' : '스킬이 빨리 돌아와요', star: `${sec(K.star.dur)} 동안 눈밭을 다 봐요`, skates: `${ALL ? '모두' : '둘레가'} ${sec(K.skates.dur)} 동안 빨라요`,
-    snowman: `${K.snowman.join ? '앞에 서서' : '적의 눈길을 끌고'} 대신 맞아 줘요`, letter: `예비대가 ${sec(K.letter.early)} 일찍 와요`, blizzard: K.blizzard.hold ? '적이 가까우면 던져요' : '둘레의 적이 느려져요'
+    snowman: `${K.snowman.join ? '앞에 서서' : '적의 눈길을 끌고'} 대신 맞아 줘요`, letter: `예비대가 ${sec(K.letter.early)} 일찍 와요`, blizzard: K.blizzard.hold ? '적이 가까우면 저절로 던져요' : '둘레의 적이 느려져요'
   };
   const USE = {
     cocoa: ALL ? `우리 편 모두가 체력의 ${K.cocoa.permille / 10}%를 ${sec(K.cocoa.ticks * K.cocoa.every)}에 걸쳐 되찾아요` : `둘레 아군이 잃은 체력의 ${K.cocoa.permille / 10}%를 되찾아요`, clock: `${K.clock.ready ? '내 스킬이 모두 바로 준비되고, ' : ''}${sec(K.clock.dur)} 동안 ${K.clock.ready ? '' : '내 스킬이 '}${Math.round(100 / (K.clock.every + 1))}% 빨리 돌아와요`, star: `${sec(K.star.dur)} 동안 눈밭이 다 보여요`,

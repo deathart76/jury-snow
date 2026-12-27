@@ -14,11 +14,11 @@
     ARMIES: [
       { id: 'peaBasic', tribe: 'sprout', name: '콩밭 정석', say: '그루터기가 막고 콩알을 퍼부어요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 28], ['waterer', 4, undefined, ['springRain']]] },
       { id: 'meadow', tribe: 'sprout', name: '꽃밭 깔기', say: '꽃밭을 깔고 봄비로 고치며 싸워요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sporer', 3, undefined, ['bigSpore']], ['stump', 11], ['pea', 22], ['waterer', 7, undefined, ['springRain']]] },
-      { id: 'grove', tribe: 'sprout', name: '어미 나무 숲', say: '어미 나무 곁에 모여 나으면서 버텨요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4, undefined, ['springRain']], ['sporer', 3, undefined, ['bigSpore']]] },
+      { id: 'grove', tribe: 'sprout', name: '어미 나무 숲', say: '어미 나무 곁에서 나으며 버텨요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4, undefined, ['springRain']], ['sporer', 3, undefined, ['bigSpore']]] },
       { id: 'frogs', tribe: 'sprout', name: '개구리 뜀뛰기', say: '뒷줄로 뛰어들어 사수부터 잡아요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['frogRider', 14], ['pea', 24], ['waterer', 6, undefined, ['springRain']]] },
       { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙여요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 14], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['foxRider', 8], ['lanterner', 6, undefined, ['bigLantern']]] },
-      { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 잔뜩 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
-      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '불여우가 둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] }
+      { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
+      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] }
     ],
     // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다
     STAND: { stump: 'shield', pea: 'thrower', waterer: 'healer', sporer: 'cannon', frogRider: 'wolfRider', elderTree: 'captain', emberKid: 'bomber', matcher: 'thrower', logger: 'healer', lanterner: 'catapult', foxRider: 'wolfRider', fireGoblin: 'captain' },
@@ -132,7 +132,7 @@
       sparkDash: '넘어간 끝에서 적 한가운데에 혼자 남아요',
       beeSwarm: '벌 떼 밖으로 나가면 다시 나아요. 불이 닿으면 사라져요',
       bambooLine: '솟기 전에 예고가 보여서 빠른 적은 비켜요. 우리 편 길도 막아요',
-      ashCloud: '위에서 떨어지는 것(대포)과 붙어서 때리는 것은 못 막아요. 구름 밖으로 나가면 풀려요',
+      ashCloud: '위에서 떨어지는 것(대포)과 붙어서 때리는 것은 못 막아요. 한 번에 하나만 떠요',
       fanWind: '바람길 밖의 친구는 못 받아요. 불씨가 없는 적에게는 번질 것이 없어요'
     },
     AUTO_SAY: {
