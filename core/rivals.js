@@ -57,7 +57,7 @@
       [['stump', 12], ['pea', 26], ['beeKeeper', 3], ['waterer', 4]]
     ],
     fire: [
-      [['emberKid', 14], ['matcher', 18], ['logger', 4], ['foxRider', 8], ['lanterner', 6]],
+      [['emberKid', 24], ['matcher', 14], ['logger', 4], ['fireGoblin', 2], ['lanterner', 4]],
       [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
       [['foxRider', 18], ['matcher', 14], ['emberKid', 12], ['logger', 4]],
       [['matcher', 30], ['coalGuard', 6], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]]
