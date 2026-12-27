@@ -92,7 +92,7 @@
       if (on === this.on || (on && (!G.playing || G.watching || G.battle.over))) return;
       this.on = on; hand.clear(); mind = null; last = new Map(); was = {}; idle = way = ''; weight = 3; spoke = G.battle.now; G.sound('pick'); UI.dirty = true;
       if (on) lent = byHand(G.battle); auto(lent, on); if (!on) lent = [];
-      if (on) { I.cancel(); I.advance = null; show('제가 맡을게요! <i>직접 명령한 병사</i>는 잠시 그대로 둘게요', 'hello'); } else { show('<i>지휘를 돌려드려요</i>'); bye = setTimeout(hide, 1600); }
+      if (on) { I.cancel(); I.advance = null; I.ride(); show('제가 맡을게요! <i>직접 명령한 병사</i>는 잠시 그대로 둘게요', 'hello'); } else { show('<i>지휘를 돌려드려요</i>'); bye = setTimeout(hide, 1600); }
     },
     step(b) {
       if (!this.on) return; if (b.over || G.watching) { this.reset(); return; }

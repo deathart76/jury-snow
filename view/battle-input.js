@@ -195,7 +195,8 @@
   };
   // 전진하던 부대가 화면 밖에 있나. 이때 전진 단추는 그 부대를 보여 준다
   const sent = () => I.advance || (G.pilot.on ? { ids: army().filter((u) => !u.guide).map((u) => u.id), goal: 0 } : null); // 전진시켰거나 부관이 데리고 나간 병사
-  I.lost = () => { const A = sent(); if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
+  // 부관이 모두를 데리고 있으면 늘 부대 보기다. 화면에 들어왔다고 전진으로 바뀌면, 한 번 더 누른 사람이 뜻하지 않게 지휘를 돌려받는다
+  I.lost = () => { if (G.pilot.on && !I.part() && army().some((u) => !u.guide)) return true; const A = sent(); if (!A || A.goal === null) return false; const l = A.ids.filter(alive).map(unit), p = picked(); return l.length > 0 && (!p.length || p.every((id) => A.ids.includes(id) || unit(id).guide)) && !l.some((u) => W.onScreen(W.toScreen(u.x, u.y, 0.5))); };
   function march(first) {
     const A = I.advance; if (!A) return; if (!first && B().now % 10 !== 0) return; const us = A.ids.filter(alive).map((id) => B().units[id]); A.ids = us.map((u) => u.id); if (!us.length) { I.advance = null; wiped = true; G.UI.dirty = true; return; }
     const main = us.filter((u) => !u.def.stealth), c = middle((main.length ? main : us).map((u) => u.id)), raw = likely(c), goal = Object.assign(raw, safe(raw)), moved = !A.goal || gapTo(goal, A.goal) > 4, war = us.filter(fighting).length * 3 > us.length;
@@ -328,14 +329,18 @@
   I.follow = null; I.lookAt = (x, y) => { I.follow = null; W.jump(...rein(x, y)); };
   let heading = null, headAt = 0; // 따라가는 무리의 한복판
   function chase(dt) {
-    const l = I.follow(); if (!l.length || B().over) { I.follow = null; return; } const t = performance.now(); if (!heading || t - headAt > 250) { headAt = t; heading = flock(l); } const [x, y] = rein(heading.x, heading.y - 0.5), k = 1 - Math.exp(-dt * 3); if (Math.hypot(x - W.x, y - W.y) > 0.05) W.jump(W.x + (x - W.x) * k, W.y + (y - W.y) * k);
+    const l = I.follow(); if (!l.length || B().over) { I.follow = null; return; } const t = performance.now(); if (!heading || t - headAt > 250) { headAt = t; heading = spot(flock(l)); } const [x, y] = rein(...heading), k = 1 - Math.exp(-dt * 3); if (Math.hypot(x - W.x, y - W.y) > 0.05) W.jump(W.x + (x - W.x) * k, W.y + (y - W.y) * k);
   }
   // 부대로 가기(번호 두 번, 스페이스). 싸우는 중이면 둘레 12칸의 우리와 보이는 적을 모두 담아 가운데에 두고, 한 화면에 다 안 들면 우리 앞줄과 적만 담는다. 그래야 맞붙은 적이 아래 판에 깔리지 않는다
-  I.visit = (c) => {
-    const me = B().players[V.player].team, near = (r) => (e) => Math.hypot(e.x - c.x, e.y - c.y) < r, foes = B().live.filter((e) => e.team !== me && !e.guide && B().visible(me, e)).filter(near(12)), own = army().filter(near(12)); if (!foes.length || !own.length) { I.lookAt(c.x, c.y); return; }
+  // 따라갈 때(chase)도 같은 자리를 쓴다. 내 부대만 가운데에 두면 맞붙은 적이 판 밑으로 들어간다
+  function spot(c) {
+    const me = B().players[V.player].team, near = (r) => (e) => Math.hypot(e.x - c.x, e.y - c.y) < r, foes = B().live.filter((e) => e.team !== me && !e.guide && B().visible(me, e)).filter(near(12)), own = army().filter(near(12)); if (!foes.length || !own.length) return [c.x, c.y - 0.5];
     const gap = (q) => Math.min(...foes.map((e) => Math.hypot(e.x - q.x, e.y - q.y))), front = own.map((q) => [gap(q), q]).sort((p, q) => p[0] - q[0]).slice(0, Math.max(3, Math.ceil(own.length / 2))).map((q) => q[1]), span = (l, k) => { const v = l.map((q) => q[k]); return [Math.min(...v), Math.max(...v)]; }, all = own.concat(foes), wide = (l, k) => { const [a, z] = span(l, k); return z - a; }, fits = (wide(all, 'x') + 2) * W.px < W.w && (wide(all, 'y') + 2) * W.px * 0.82 < W.h - W.inset.t - W.inset.b, l = fits ? all : front.concat(foes), mid = (k) => { const [a, z] = span(l, k); return (a + z) / 2; };
-    I.lookAt(mid('x'), mid('y') - 0.5); // 자리는 발이라, 머리까지 셈해 반 칸 위를 본다
-  };
+    return [mid('x'), mid('y') - 0.5]; // 자리는 발이라, 머리까지 셈해 반 칸 위를 본다
+  }
+  I.visit = (c) => I.lookAt(...spot(c));
+  // 부관에게 맡긴 동안에는 화면이 부대를 따라간다. 화면을 직접 움직이면 그친다
+  I.ride = () => { const l = () => army().filter((u) => !u.guide); if (!l().length) return; heading = null; I.follow = l; };
   // 화면 끝에 마우스를 대고 있으면 그쪽으로. 눈밭 위에 있을 때만(단추 위에서는 cursor.over 가 거짓이다). 스쳐 지나가는 것은 세지 않는다
   let rimAt = 0; I.rim = null; const SPEED = { slow: 21, normal: 34, fast: 52 }; I.SPEED = SPEED;
   function edgePush() {
@@ -385,7 +390,7 @@
       // 한 줄로 나가는 것은 그 적 쪽으로 쏘았을 때 바위에 막히기 전까지 줄에 걸리는 적을 센다
       const inLine = (u, c, d) => { const ux = (c.x - u.x) / d, uy = (c.y - u.y) / d, l = far + u.r, stop = G.Rocks.block(B(), u, { x: u.x + ux * l, y: u.y + uy * l }), end = stop ? gapTo(stop, u) : l; return (e) => { const g = (e.x - u.x) * ux + (e.y - u.y) * uy; return g > 0 && g - e.r <= end && Math.abs((e.x - u.x) * uy - (e.y - u.y) * ux) <= e.r + P.width / 2; }; };
       for (const u of army()) { if (u.slot !== slot || !ready(u, sk)) continue;
-        for (const c of far ? seen : [u]) { const d = gapTo(u, c); if (far && (d > far || d < (P.minRange || 0.1))) continue; const hits = foes.filter(beam ? inLine(u, c, d) : (e) => gapTo(e, c) - e.r <= r).length, hero = G.D.byId[slots[slot].unit].hero ? 1 : 0; if (hits >= 3 && (!best || hits + hero > best.hits + best.hero)) best = { slot, sk, n, hits, hero, r, x: c.x, y: c.y, point: far > 0 }; } }
+        for (const c of far ? seen : [u]) { const d = gapTo(u, c); if (far && (d > far || d < (P.minRange || 0.1))) continue; const list = foes.filter(beam ? inLine(u, c, d) : (e) => gapTo(e, c) - e.r <= r), hits = list.length, hero = G.D.byId[slots[slot].unit].hero ? 1 : 0; if (hits >= 3 && (!best || hits + hero > best.hits + best.hero)) best = { slot, sk, n, hits, list, hero, r, x: c.x, y: c.y, point: far > 0 }; } }
     });
     return best;
   };
@@ -393,8 +398,11 @@
   I.seize = (c) => { if (!live()) return; const ids = slotIds(c.slot); if (!ids.length) return; if (!picked().length) I.all(); else if (!ids.some((id) => G.sel.has(id))) pick(ids); tabbed = true; front = c.slot; I.shift = false; I.spot = { sk: c.sk.id, x: c.x, y: c.y, r: c.r, at: performance.now() }; G.UI.dirty = true; cast(c.n); };
 
   // ───────── 겨누는 동안 보여 줄 것: 닿는 거리, 범위, 맞을 적(고칠 친구) ─────────
+  // I.tip: 떠 있는 알림(지금 N명 [쓰기]). 그 N명이 누구인지 발밑에 표시해 누르기 전에 보고 정하게 한다
+  I.tip = null;
   I.preview = (floor, crowd, reach) => {
-    I.reached = null; const a = I.aim; if (!a) { const hot = glow && performance.now() - glow.t < 1000 ? glow : null, n = I.peek >= 0 ? I.peek : hot ? hot.n : -1; if (n < 0) return; const k = I.front(), sk = live() && k !== null ? skillsOf(k)[n] : null; if (sk && I.did(sk.id)) return; /* 치는 동안은 치는 그 북의 원을, 친 뒤에는 결과를 */ const q = I.reach(n, hot && hot.n === n && hot.who && hot.who.alive && (hot.who.act === 'windup' || performance.now() - hot.t < 300) ? hot.who : undefined); if (!q) return; const s = V.units.get(q.who.id); I.reached = q; floor.lay(s.rx, s.ry, q.r, q.off ? '#1d3f8f' : q.foe ? '#6a35d9' : q.hold ? '#2a6fe0' : '#ffc94a', q.foe || q.hold ? 0.2 : 0.3, 0.0112); floor.lay(s.rx, s.ry, q.who.r + 0.5, '#58c7ff', 0.75, 0.013); for (const u of q.hit) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, q.foe ? '#ff3d1f' : q.hold ? '#2a6fe0' : '#ffab1a', 0.62, 0.018); } return; } let p = I.cursor.over ? inside(W.toField(I.cursor.x, I.cursor.y)) : null;
+    I.reached = null; const a = I.aim; if (!a && I.tip) for (const u of I.tip.list) if (unit(u.id).alive) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, '#ffc93c', 0.5 + 0.15 * Math.sin(performance.now() / 160), 0.018); }
+    if (!a) { const hot = glow && performance.now() - glow.t < 1000 ? glow : null, n = I.peek >= 0 ? I.peek : hot ? hot.n : -1; if (n < 0) return; const k = I.front(), sk = live() && k !== null ? skillsOf(k)[n] : null; if (sk && I.did(sk.id)) return; /* 치는 동안은 치는 그 북의 원을, 친 뒤에는 결과를 */ const q = I.reach(n, hot && hot.n === n && hot.who && hot.who.alive && (hot.who.act === 'windup' || performance.now() - hot.t < 300) ? hot.who : undefined); if (!q) return; const s = V.units.get(q.who.id); I.reached = q; floor.lay(s.rx, s.ry, q.r, q.off ? '#1d3f8f' : q.foe ? '#6a35d9' : q.hold ? '#2a6fe0' : '#ffc94a', q.foe || q.hold ? 0.2 : 0.3, 0.0112); floor.lay(s.rx, s.ry, q.who.r + 0.5, '#58c7ff', 0.75, 0.013); for (const u of q.hit) { const o = V.units.get(u.id); floor.lay(o.rx, o.ry, u.r + 0.32, q.foe ? '#ff3d1f' : q.hold ? '#2a6fe0' : '#ffab1a', 0.62, 0.018); } return; } let p = I.cursor.over ? inside(W.toField(I.cursor.x, I.cursor.y)) : null;
     if (a.kind !== 'skill') { if (p && (G.hover === undefined || a.kind !== 'amove')) floor.lay(p.x, p.y, 0.55, a.kind === 'amove' ? '#ff3d1f' : '#1fc46e', 0.4); return; }
     const sk = a.sk, all = casters(a.slot), on = all.filter((u) => ready(u, sk)), next = on.length ? on : all.filter((u) => after(u, sk)), list = next.length || !I.shift ? next : all, P = sk.p; aimedAt = performance.now(); if (!list.length) { cancel(); return; } const who = p ? closest(p, list) : list[0], s = V.units.get(who.id), team = who.team, foes = bodies().filter((u) => u.team !== team && spied(team, u));
     if (sk.range > 2) for (const u of list) { const q = V.units.get(u.id); reach.lay(q.rx, q.ry, sk.range + (sk.cast === 'target' ? u.r : 0), '#1f6fe0', 0.13, 0.008); } // 닿는 데까지는 옅은 판 하나로. 여럿이 겹쳐도 진해지지 않는다

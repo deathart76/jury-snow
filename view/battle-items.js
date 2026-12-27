@@ -44,7 +44,7 @@
   const GIFT = { name: '선물', hex: '#a45bff', art: p('M3 9h18v12H3z', '#a45bff') + p('M10 9h4v12h-4z', '#ffe14a', 1.2) + p('M2 6.500h20V11H2z', '#b980ff') + p('M10 6.500h4V11h-4z', '#ffe14a', 1.2) + p('M12 6.500C8 6.500 6 4.500 7.500 2.700S11 3 12 6.500C13 3 15 1 16.500 2.700S16 6.500 12 6.500z', '#ffe14a', 1.4) };
   const of = (kind) => KINDS[kind] || GIFT, svg = (k) => `<svg viewBox="-1 -1 26 26" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${k.art}</svg>`, pics = new Map();
   const pic = (kind) => { const k = of(kind); if (!pics.has(k)) { const i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(svg(k).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '))}`; pics.set(k, i); } return pics.get(k); };
-  const wa = (t, a, c) => t + ((t.charCodeAt(t.length - 1) - 0xac00) % 28 > 0 ? a : c); // 받침이 있으면 앞의 것
+  const wa = (t, a, c) => t + (/[013678]$/.test(t) || (t.charCodeAt(t.length - 1) - 0xac00) % 28 > 0 ? a : c); // 받침이 있으면 앞의 것. 숫자는 읽는 소리로(봇1이, 봇2가)
 
   // ───────── 물건의 모양. 늘 카메라를 보고 선다: 오른쪽 x, 위 y, 앞 z ─────────
   const M = new T.Matrix4(), TILT = new T.Matrix4(), S3 = new T.Vector3(), FACE = [0, -90, 49], UP = [0, 0, 90];
