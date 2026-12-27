@@ -99,6 +99,7 @@
 // ■ 체력: 전장의 최대 체력 = body.hp × RULES.num.unitHpPermille ÷ 1000(지금 2.5배). u.maxHp 를 읽으면 이미 곱해져 있다(10배 정수)
 // ■ 예비대(rules.md 15.5절): 엔진이 저절로 나누고 부른다. 부대는 count 만 적으면 된다. 시작 때 칸마다 30%(반올림, 적어도 1명)가 나오고, 나머지는 칸 차례로 48초, 138초, 228초에 캠프에 나타난다
 //   전장에 병사가 없으면 다음 무리 하나가 바로 온다(그다음 무리는 거기서 90초 뒤). 영웅은 나누지 않는다. slots 에 reserve 를 직접 적으면 그 수를 남긴다(시험용)
+//   명령 { type: 'reserve', player, slot } → 다음 무리에 그 칸의 병사를 먼저 부른다(leadWave. 무리의 값과 때는 그대로). 고른 칸은 b.players[사람].lead, 없으면 -1. 사건 { k: 'lead', player, slot }(제 것만 보일 것)
 //   b.reserves(사람) → 앞으로 올 무리 [{ wave(몇째 무리), slot, unit, count, wait(나타날 때까지 남은 스텝) }], 가까운 차례부터. 없으면 []. 상대 것은 숨은 정보이니 화면에 내지 않는다. 관측에도 reserves 로 들어 있다(자기 것만)
 //   온 무리: 본대가 캠프에서 12칸보다 먼 곳에 있거나 그리로 가는 중이면 그곳으로 어택땅, 아니면 캠프에서 기다린다. 캠프가 눈폭풍 원 밖이면 원 안으로 간다. 이 이동은 b.log 에 남지 않는다
 //   사건 { k: 'reserve', player, n(온 수), list: [{ slot, unit, count }], slot, unit(list 의 첫 줄), ids: [온 유닛 번호], join: 합류하러 갔나, at: 본대의 뒤에서 나왔으면 { x, y, rear: true }, 캠프에 적이 많아 옆에서 나왔으면 { x, y }, 캠프면 null }. 아직 안 온 유닛도 b.units 에 있다(alive: false, inReserve: true)
@@ -1133,7 +1134,7 @@
         if (tribe !== 'snow' && !MODULES[tribe]) throw new Error('종족 모듈이 읽히지 않았습니다(core/tribes.js): ' + tribe);   // 기기마다 다르게 읽혀 결정론이 깨지는 일을 막는다
         const bigRune = p.faction && p.faction.big ? R.faction.big.find(function (r) { return r.id === p.faction.big; }) : null, big = bigRune ? { id: bigRune.id, p: bigRune.p } : { id: '', p: {} };
         const V = big.id === 'vanguard' ? Object.assign({}, R.reserve, big.p) : R.reserve;   // 이 사람의 예비대 수치
-        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, tribe: tribe, big: big, waves: V, again: 0, late: false, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [], hand: !!p.hand });
+        self.players.push({ id: i, team: team, camp: { x: camp[0], y: camp[1] }, buff: buff, slots: slots, faction: p.faction || null, tribe: tribe, big: big, waves: V, again: 0, late: false, lead: -1, reserveCall: [], nextCall: V.earliestStep, early: 0, clock: 0, guide: -1, auto: [], autoOff: [], hand: !!p.hand });
         self.callHooks('player', self.players[i], p);
         self.stats.push({}); self.runeStats.push(slots.map(function () { return {}; })); self.castStats.push(slots.map(function () { return {}; }));
         slots.forEach(function (s, si) {
@@ -1356,7 +1357,7 @@
         case 'spread': case 'gather': this.cmdSpacing(c, list); return;
         case 'skill': this.cmdSkill(c, list); return;
         case 'autoSkill': this.cmdAuto(c, list); return;
-        case 'reserve': this.callReserve(c.player, c.slot, false); return;
+        case 'reserve': if (this.opt.autoReserve) this.leadWave(c.player, c.slot); else this.callReserve(c.player, c.slot, false); return;
         default: throw new Error('없는 명령입니다: ' + c.type);
       }
     }
@@ -4806,8 +4807,28 @@
       const list = this.reserveLeft(owner, slot).filter(function (u) { return wave === undefined || u.wave === wave; });
       if (!list.length) return false;
       for (const u of list) u.coming = true;
+      p.lead = -1;
       p.reserveCall.push({ at: this.now + (forced ? 0 : V.arriveDelay), list: list, early: !!forced && this.now < p.nextCall });
       p.nextCall = this.now + V.callCooldown + p.early; p.early = 0;   // 썰매 편지로 당긴 만큼은 다음 무리에 되돌린다(한 무리만 일찍 온다)
+      return true;
+    }
+    // 다음 무리에 이 칸의 병사를 먼저 부른다. 무리마다의 값과 오는 때는 그대로이고 누가 오는지만 바뀐다. 이미 부른 무리, 영웅, 다시 뭉친 병사는 그대로 둔다
+    leadWave(owner, slot) {
+      const p = this.players[owner];
+      if (!this.opt.reserve || !p || !p.slots[slot]) return false;
+      const left = this.reserveLeft(owner).filter(function (u) { return !u.hero && !u.again; }), waves = Array.from(new Set(left.map(function (u) { return u.wave; }))).sort(function (a, b) { return a - b; });
+      if (waves.length < 2 || !left.some(function (u) { return u.slot === slot; })) return false;
+      const goal = waves.map(function (k) { return left.reduce(function (n, u) { return n + (u.wave === k ? u.price : 0); }, 0); });
+      let rest = left.slice().sort(function (a, b) { return (a.slot === slot ? 0 : 1) - (b.slot === slot ? 0 : 1) || a.wave - b.wave || a.id - b.id; });
+      const moved = [];
+      let want = 0, sum = 0;   // 여기까지 나올 값과 지금까지 넣은 값
+      waves.forEach(function (k, i) {
+        want += goal[i];
+        rest = rest.filter(function (u) { if (i < waves.length - 1 && sum + u.price / 2 > want) return true; moved.push([u, k]); sum += u.price; return false; });
+      });
+      for (const [u, k] of moved) u.wave = k;
+      p.lead = slot;   // 화면이 읽는다. 무리를 부르면 지운다
+      this.ev({ k: 'lead', player: owner, slot: slot });
       return true;
     }
     runReserve() {
@@ -5064,6 +5085,7 @@
       const f = new Float64Array(1), b = new Int32Array(f.buffer);
       const add = function (v) { f[0] = v; h = Math.imul(h ^ b[0], 16777619); h = Math.imul(h ^ b[1], 16777619); };
       add(this.now);
+      for (const p of this.players) add(p.lead);
       for (const u of this.units) { add(u.alive ? 1 : 0); add(u.x); add(u.y); add(u.vx); add(u.vy); add(u.hp); add(u.cd); for (const cd of u.cds) add(cd); add(u.stun); add(u.target); }
       for (const g of this.gauge) add(g);
       add(this.shots.length); add(this.shells.length);

@@ -23,7 +23,7 @@
     // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다
     STAND: { stump: 'shield', pea: 'thrower', waterer: 'healer', sporer: 'cannon', frogRider: 'wolfRider', elderTree: 'captain', emberKid: 'bomber', matcher: 'thrower', logger: 'healer', lanterner: 'catapult', foxRider: 'wolfRider', fireGoblin: 'captain' },
     // 카드 차례: 앞줄, 뒷줄, 돕는 병종
-    RANK: ['elderTree', 'stump', 'frogRider', 'pea', 'sporer', 'waterer', 'fireGoblin', 'emberKid', 'foxRider', 'matcher', 'lanterner', 'logger'],
+    RANK: ['elderTree', 'stump', 'frogRider', 'pea', 'beeKeeper', 'sporer', 'bambooPlanter', 'waterer', 'fireGoblin', 'coalGuard', 'emberKid', 'foxRider', 'matcher', 'lanterner', 'fanner', 'logger'],
     SAY: {
       stump: '멈춰 서면 뿌리내려요. 안 밀리고 조금씩 나아요',
       pea: '작은 콩알을 쉬지 않고 쏴요',
@@ -36,7 +36,11 @@
       logger: '다친 친구를 고치고 불길을 다시 올려 줘요',
       lanterner: '풍등을 아주 멀리 띄워요. 내린 자리가 불밭이 돼요',
       foxRider: '아주 빨라요. 달린 자리에 불 자국이 남아요',
-      fireGoblin: '크고 아주 세요. 적을 쓰러뜨리면 다시 활활 타올라요'
+      fireGoblin: '크고 아주 세요. 적을 쓰러뜨리면 다시 활활 타올라요',
+      beeKeeper: '벌 떼가 벽과 친구 머리 위를 넘어가 쏴요. 쏘인 적은 잠깐 치유를 못 받아요',
+      bambooPlanter: '땅에서 죽순이 솟아 적을 멈춰 세워요. 대나무 벽으로 적의 줄을 갈라요',
+      coalGuard: '든든한 앞줄이에요. 불길이 천천히 줄고, 재 구름으로 날아오는 것을 가려요',
+      fanner: '부채 바람으로 적의 불씨를 옆으로 옮겨 붙여요. 바람길로 친구를 빠르게 해요'
     },
     UNIT_WEAK: {
       stump: '눈사람이 붙어서 때리면 뿌리가 얼어 뿌리로는 못 나아요. 멀리서 쏘는 적은 못 쫓아가요',
@@ -50,7 +54,11 @@
       logger: '혼자서는 거의 못 싸워요',
       lanterner: '풍등이 느려서 움직이는 적은 못 맞혀요. 붙으면 못 쏴요',
       foxRider: '느려지면 불 자국이 안 남아요. 멈춰서 싸우면 약해요',
-      fireGoblin: '오래 끌면 불길이 줄어요. 눈에 닿으면 더 빨리 식어요'
+      fireGoblin: '오래 끌면 불길이 줄어요. 눈에 닿으면 더 빨리 식어요',
+      beeKeeper: '한 방은 약해요. 벌 떼는 불이 닿으면 흩어져요',
+      bambooPlanter: '붙으면 못 써요. 죽순 벽은 우리 편 길도 막고 불에 타요',
+      coalGuard: '대포처럼 위에서 떨어지는 것과 붙어서 때리는 것은 못 가려요',
+      fanner: '혼자서는 불씨를 못 붙여요. 몸이 약해요'
     },
     SKILL_SAY: {
       rootSpread: '뿌리를 뻗어 둘레의 적을 느리게 해요',
@@ -71,7 +79,11 @@
       fireLine: '고른 쪽으로 불 자국을 한 줄 그어요. 밟은 적은 불씨가 붙어요',
       quake: '고른 쪽으로 땅을 울려요. 한 줄로 선 적이 모두 멈춰 서고 불씨가 붙어요',
       peaLance: '고른 쪽으로 콩알을 한 줄로 쏘아 꿰뚫어요. 맞은 적은 조금 느려져요',
-      sparkDash: '고른 쪽으로 적 사이를 튀어 넘으며 지나친 적 모두에게 불씨를 붙여요'
+      sparkDash: '고른 쪽으로 적 사이를 튀어 넘으며 지나친 적 모두에게 불씨를 붙여요',
+      beeSwarm: '누른 자리에 벌 떼를 풀어요. {dur} 동안 그 둘레의 적은 치유를 못 받고 조금씩 쏘여요',
+      bambooLine: '고른 쪽에 죽순이 줄지어 솟아 적을 옆으로 밀쳐요. 대나무 벽이 {dur} 남아 적의 줄을 갈라요',
+      ashCloud: '누른 자리에 {dur} 재 구름을 일으켜요. 그 안의 친구는 멀리서 날아오는 것을 덜 맞아요',
+      fanWind: '고른 쪽으로 {dur} 바람길을 내요. 그 안의 친구는 빨라지고, 적의 불씨는 옆으로 번져요'
     },
     WHY: {
       rootSpread: '근접 떼가 달라붙을 때',
@@ -92,7 +104,11 @@
       fireLine: '길을 막거나 달아나는 길을 끊을 때',
       quake: '뭉쳐 오는 줄에',
       peaLance: '한 줄로 오는 적에게',
-      sparkDash: '뭉친 줄을 가로지를 때'
+      sparkDash: '뭉친 줄을 가로지를 때',
+      beeSwarm: '눈붙이가 모인 곳, 몰아칠 자리에',
+      bambooLine: '뭉쳐 오는 적을 가를 때, 길목을 막을 때',
+      ashCloud: '사수 떼에게 다가갈 때',
+      fanWind: '달려드는 순간, 불씨가 쌓인 줄에'
     },
     WEAK: {
       rootSpread: '바로 둘레에만 닿고, 거의 안 아파요',
@@ -113,13 +129,19 @@
       fireLine: '바로 아프지는 않아요. 돌아가면 안 밟아요',
       quake: '곧게만 나가서 옆으로 비키면 안 맞아요',
       peaLance: '한 번에 한 명만 쏴요. 한 발은 약해요',
-      sparkDash: '넘어간 끝에서 적 한가운데에 혼자 남아요'
+      sparkDash: '넘어간 끝에서 적 한가운데에 혼자 남아요',
+      beeSwarm: '벌 떼 밖으로 나가면 다시 나아요. 불이 닿으면 사라져요',
+      bambooLine: '솟기 전에 예고가 보여서 빠른 적은 비켜요. 우리 편 길도 막아요',
+      ashCloud: '위에서 떨어지는 것(대포)과 붙어서 때리는 것은 못 막아요. 구름 밖으로 나가면 풀려요',
+      fanWind: '바람길 밖의 친구는 못 받아요. 불씨가 없는 적에게는 번질 것이 없어요'
     },
     AUTO_SAY: {
       springRain: '친구 여럿이 다치면',
       bigSpore: '적 여럿이 모이면',
       bonfire: '친구 여럿이 다치면',
-      bigLantern: '적 여럿이 모이면'
+      bigLantern: '적 여럿이 모이면',
+      beeSwarm: '적 여럿이 모이면',
+      ashCloud: '친구 여럿이 다치면'
     }
   };
   T.of = (slots) => (slots && slots.length && root.SnowUnits.tribeOf(slots[0].unit || slots[0][0])) || 'snow'; // 부대의 진영은 병종이 말해 준다. 따로 저장하지 않는다

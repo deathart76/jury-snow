@@ -211,6 +211,7 @@
     const l = N.on && b.now < 60 ? [N.shown(b, me, true, true), N.shown(b, me, false, true)] : [], up = $('flagsUp'); up.hidden = !l.some(Boolean); if (up.hidden) return; up.innerHTML = `<i>우리</i>${l[0] || '깃발 없음'}<i>상대</i>${l[1] || '깃발 없음'}`; flagT = setTimeout(() => { up.hidden = true; }, 4000);
   }
   U.battle = () => {
+    leadOpen = null; leadKey = ''; $('wave').onclick = () => { if ($('wave').classList.contains('pick')) leadOpen = $('lead').hidden; }; $('wave').tip = '<div><strong>오는 중인 예비대</strong><p>누르면 다음에 누구를 먼저 부를지 골라요</p></div>';
     banners(); G.Flag.raise(G.battle, V.player); hush(); warned = 0; fallen = []; leaned = ''; for (const k in saidAt) delete saidAt[k]; calm(); waveKey = ''; $('waveKing').replaceChildren(); killKey = ''; spellKey = ''; fewSaid = false; told.clear(); shown = null; $('hint').hidden = true; $('setup').hidden = $('result').hidden = $('picker').hidden = true; $('hud').hidden = false; $('hud').classList.remove('watch'); $('watch').hidden = true; cards = []; const box = $('squads'); box.replaceChildren(); const P = G.battle.players[V.player];
     const add = (slot, img, key, title) => { const s = el('div', 'squad'), c = quick('card', `${key ? `<span class="key">${key}</span>` : ''}${img}<svg class="guard" viewBox="0 0 24 24">${ICON.hold}</svg><span class="do"></span><span class="n num"></span><span class="more num"></span><span class="hp"><b></b></span>`, title, (e) => I.squad(slot, e.shiftKey ? 'flip' : undefined)); s.append(c); const o = { slot, s, c, n: c.querySelector('.n'), more: c.querySelector('.more'), do: c.querySelector('.do'), hp: c.querySelector('.hp b'), last: 0, hurt: -9999, began: -9999 }; cards.push(o); box.append(s); return o; };
     const dots = (o, slot) => { o.dots = I.skillsOf(slot).map((sk) => ({ sk, e: el('i') })); const d = el('span', 'lights'); d.append(...o.dots.map((q) => q.e)); o.c.append(d); }; // 스킬마다 점 하나. 켜지면 준비됐다
@@ -237,6 +238,15 @@
   const DO = { idle: '대기', move: '이동', drive: '이동', amove: '진격', patrol: '순찰', attack: '공격', hold: '지킴', follow: '따름', cast: '스킬', return: '복귀', wall: '공격' };
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const soon = (w) => (w > 99 * SPS ? mmss(Math.ceil(w / SPS)) : `${Math.ceil(w / SPS)}초`);
+  // 다음 예비대에 누구를 먼저 부를까. '오는 중' 줄을 누르면 열리고, 몇 명 안 남아 물러났을 때는 저절로 열린다. 고른 뒤에도 다시 바꿀 수 있다
+  let leadOpen = null, leadKey = ''; // leadOpen: 직접 여닫았으면 참/거짓
+  function leadRow(b, first) {
+    const p = b.players[V.player], left = b.units.filter((u) => u.owner === V.player && u.inReserve && !u.coming && !u.hero && !u.again), can = !b.over && new Set(left.map((u) => u.wave)).size > 1 && first > 4 * SPS, came = b.units.filter((u) => u.owner === V.player && !u.guide && !u.hero && !u.inReserve), few = came.filter((u) => u.alive).length <= came.length * 0.35;
+    $('wave').classList.toggle('pick', can); const open = can && (leadOpen === null ? few && first > 8 * SPS : leadOpen); $('lead').hidden = !open; if (!can) leadOpen = null; if (!open) return;
+    const kinds = p.slots.map((s, k) => ({ k, unit: s.unit, n: left.filter((u) => u.slot === k).length })).filter((q) => q.n), key = `${p.lead}/${kinds.map((q) => q.k + ':' + q.n)}`; if (key === leadKey && $('lead').firstChild) return; leadKey = key;
+    $('lead').replaceChildren(el('span', '', '먼저 부르기'), ...kinds.map((q) => { const e = el('button', '', `${face(q.unit)}${name(q.unit)}`); e.setAttribute('aria-pressed', q.k === p.lead); e.tip = `<div><strong>${name(q.unit)} 먼저</strong><p>다음 예비대에 ${name(q.unit)}부터 와요. 오는 때는 그대로예요</p><p class="how">남은 예비대 ${q.n}명</p></div>`; e.onclick = () => { leadOpen = null; G.command({ player: V.player, type: 'reserve', slot: q.k }); }; return e; }));
+  }
+  U.lead = (e) => { const b = G.battle; if (e.player !== V.player) return; const u = b.players[V.player].slots[e.slot].unit, q = b.reserves(V.player).find((r) => r.slot === e.slot && r.wave === b.players[V.player].reserveCall.length); U.toast(`다음 예비대에 ${name(u)} ${q ? q.count : 0}명이 와요`); };
   let warned = 0, tags = null, waveKey = '', killKey = '', fewSaid = false;
   // 직접 지정한 부대의 번호표. 카드에 적힌 번호 그대로인 것은 카드가 대신한다. 누르면 그 부대를 부른다
   function groupTags(b) {
@@ -312,7 +322,7 @@
     const s = b.storm(), t = b.now / SPS; txt($('time'), mmss(t)); let say = ''; if (s.next) { const until = s.next.from / SPS - t; say = until > 0 ? `눈폭풍 ${Math.ceil(until)}초 뒤 좁아짐` : '눈폭풍이 좁아지는 중'; } else if (s.permille) { const n = R.storm.stages.find((q) => q.notice > b.now); say = n ? `다음 눈폭풍 ${mmss(n.from / SPS - t)}` : ''; } else say = `눈폭풍까지 ${mmss(R.storm.stages[0].from / SPS - t)}`; if (b.finale >= 0) say = '마지막 결전 · 피해 2배'; $('clock').classList.toggle('last', b.finale >= 0); { const n = V.outside || 0; if (n && !b.over) say = `눈폭풍 속에 ${n}명! 하얀 원 안으로`; $('clock').classList.toggle('hurt', n > 0 && !b.over); } txt($('storm'), say); if (!b.over && s.next && s.next.from !== warned && I.core() && Math.hypot(I.core().x - s.x, I.core().y - s.y) > s.next.r - 2) { warned = s.next.from; U.toast('눈폭풍이 와요! 화살표 쪽으로 옮기세요'); G.sound('alarm'); } $('clock').classList.toggle('soon', !!s.next);
     { // 영웅은 왕관과 제 남은 초를 따로 달아, 다음 무리가 아니어도 언제 오는지 보인다
       const troop = waves.filter((q) => !D.byId[q.unit].hero), first = troop.length ? Math.min(...troop.map((q) => q.wait)) : 0, l = troop.filter((q) => q.wait <= first + 30); $('wave').hidden = b.over || !waves.length; $('wave').classList.toggle('lone', !l.length); const k = $('waveKing'); k.hidden = !king; if (king) { if (!k.firstChild) k.innerHTML = `${CROWN}${face(king.unit)}<b></b>`; txt(k.lastChild, soon(king.wait)); } const left = b.bodies.filter((u) => u.owner === V.player && !u.hero && !u.guide).length, few = left > 0 && left <= 3 && first > 5 * SPS, key = `${few}/${l.map((q) => q.unit + q.count).join()}`; if (key !== waveKey) { waveKey = key; $('waveWho').innerHTML = l.slice(0, 5).map((q) => `${face(q.unit)}${q.count}`).join(' '); $('waveWho').previousElementSibling.innerHTML = few ? `${COMING}다 쓰러지면 바로 와요` : `${COMING}오는 중`; // 눈밭이 비면 엔진이 다음 무리를 곧바로 부른다
-      } txt($('waveAt'), mmss(Math.ceil((first + G.Items.early()) / SPS))); }
+      } txt($('waveAt'), mmss(Math.ceil((first + G.Items.early()) / SPS))); leadRow(b, first); }
     if ((hero || king) && !fewSaid && !b.over && !waves.some((q) => !D.byId[q.unit].hero)) { const troops = b.standing[team];  if (troops > 0 && troops <= 3) { fewSaid = true; U.toast(`영웅만 남으면 져요! 병사가 ${troops}명 남았어요`, true); G.sound('alarm'); } }
     if (b.over) hush(); // 끝난 뒤에는 할 일을 알리는 띠를 남기지 않는다
     tide(b, waves);

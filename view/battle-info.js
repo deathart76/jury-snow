@@ -147,7 +147,7 @@ window.SnowGame = window.SnowGame || {};
   Object.assign(G, { D, M, SAY, SKILL_SAY, cardOrder, HIT, AIR, PRESETS: PRESETS.filter((p) => valid(p.slots)), LEVELS: window.SnowRivals.LEVELS, FOG_COLORS, COLOR, hue, conf, save, usable, costOf, countOf, buffTier, valid, mostOf, fit,
     strong: (id) => EDGE.filter((q) => q[0] === id).map((q) => q[1]), weak: (id) => EDGE.filter((q) => q[1] === id).map((q) => q[0]),
     say: (id) => SAY[id] || (M.UNITS[id] && M.UNITS[id].job) || '', skillWeak: (sk) => WEAK[sk.id] || '', autoSay: (sk) => `${AUTO_SAY[sk.autoWhen || sk.id] || ''} 저절로`.trim(), skillWhy: (sk, runes) => WHY[sk.id] || (sk.use ? sk.use.split('. ').pop() : G.skillSay(sk, runes)),
-    skillSay: (sk, runes) => (SKILL_SAY[sk.id] || sk.use || sk.name).replace('{dur}', () => { const v = skillNum(sk, 'dur', runes); return v ? `${Math.round(v / 3) / 10}초 동안` : '잠깐 동안'; }).replace('{twice}', () => (skillNum(sk, 'cooldownPermille', runes) <= 500 ? '두 배로 ' : '')),
+    skillSay: (sk, runes) => (SKILL_SAY[sk.id] || sk.use || sk.name).replace('{dur}', () => { const v = skillNum(sk, 'dur', runes) || (sk.p && sk.p.wall && sk.p.wall.life); return v ? `${Math.round(v / 3) / 10}초 동안` : '잠깐 동안'; }).replace('{twice}', () => (skillNum(sk, 'cooldownPermille', runes) <= 500 ? '두 배로 ' : '')),
     beatsHero: (sk) => !!(sk.p && ((sk.p.heroPermille && !sk.p.permille) || sk.p.takePermille)), // 영웅을 잡는 스킬: 영웅에게 더 아프거나, 하나만 크게 약하게 한다
     heroSay: (sk) => (G.beatsHero(sk) ? `${G.UI.crown}${sk.p.heroMult === 2 ? '영웅에게는 두 배로 들어요' : '영웅에게는 훨씬 더 세게 들어요'}` : ''), // 이 말은 스킬 설명(SKILL_SAY)에 되풀이하지 않는다
      skillsOf, kitsOf, skillsTaken,
