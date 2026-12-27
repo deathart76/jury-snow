@@ -47,7 +47,10 @@
   function emptier(seats) { return onSide(seats, 1) < onSide(seats, 0) ? 1 : 0; }
   // 한 편에 셋이 모이면 시작할 수 없다. 모자란 자리는 컴퓨터가 채운다
   function sidesFit(R) { return !paired(R) || (onSide(R.seats, 0) <= 2 && onSide(R.seats, 1) <= 2); }
-  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); for (const s of R.seats) s.team = s.team === 1 ? 1 : 0; return R; }   // 받은 방 정보
+  const KIN = ['any', 'snow', 'sprout', 'fire'];   // 컴퓨터의 종족. any 는 랜덤
+  // 컴퓨터마다 나올 수 있는 종족들. 랜덤은 넷이 싸울 때 아직 아무도 안 고른 종족부터 나온다. taken: 사람들과 정해진 컴퓨터의 종족
+  function kinPool(kin, taken, size) { if (kin !== 'any') return [kin]; const all = KIN.slice(1), free = all.filter(function (t) { return taken.indexOf(t) < 0; }); return size === 4 && free.length ? free : all; }
+  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); R.kin = [0, 1, 2].map(function (i) { const v = Array.isArray(R.kin) && R.kin[i]; return KIN.indexOf(v) >= 0 ? v : 'any'; }); for (const s of R.seats) s.team = s.team === 1 ? 1 : 0; return R; }   // 받은 방 정보
   // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
   function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
   function mapFits(id, size, pair) { return mapsFor(size, pair).some(function (m) { return m.id === id; }); }
@@ -117,5 +120,5 @@
     return 'both';
   }
 
-  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, botSides: botSides, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
+  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, KIN: KIN, kinPool: kinPool, botSides: botSides, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
 })(window.SnowNet = window.SnowNet || {});

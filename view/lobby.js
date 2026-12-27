@@ -151,7 +151,7 @@
         if (!live()) { node.close(); return; }
         if (num('lag', 0) || num('jitter', 0)) N.transports.lag(node, num('lag', 0), num('jitter', 0));
         S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, level: lastLevel(), rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
-          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level) { return root.SnowRivals.army(level, n, TRIBES.ids()); } } });
+          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level, kin) { return root.SnowRivals.army(level, n, TRIBES.open ? kin : TRIBES.ids()); } } });
         } catch (e) { if (!again || i > 9 || !live() || (e.kind !== 'taken' && e.kind !== 'missing')) throw e; node.close(); await new Promise(function (ok) { setTimeout(ok, 1200); }); if (!live()) return; } }
         if (!live()) { S.leave(); return; }
         L.session = S; const now = S.room;
@@ -206,7 +206,11 @@
         s.value = at; s.setAttribute('aria-label', label + ' 솜씨'); s.setAttribute('aria-valuetext', LEVELS[at][1]);
         const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
         if (off) off.setAttribute('aria-label', label + ' 빼기');
-        return el('div', { className: 'seat bot' }, [off, art(kind, '', true), el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s, name])]);
+        // 종족은 방장이 자리마다 고른다. 나머지는 보기만 한다
+        const race = TRIBES.open ? el('select', { className: 'race', disabled: !host, onchange: function () { S.set({ kin: [i, race.value] }); } }, [{ id: 'any', name: '랜덤' }].concat(TRIBES.LIST).map(function (t) { return el('option', { value: t.id, textContent: t.name }); })) : null;
+        if (race) { race.value = R.kin[i]; race.setAttribute('aria-label', label + ' 종족'); }
+        const breed = TRIBES.LIST.find(function (t) { return t.id === R.kin[i]; });
+        return el('div', { className: 'seat bot' + (breed ? '' : ' any') }, [off, art(kind, '', breed ? breed.face : 'thrower'), race, el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s, name])]);
       });
       if (!pair) {
         seats.push.apply(seats, bots);

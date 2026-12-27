@@ -7,7 +7,7 @@
     open: true,
     LIST: [
       { id: 'snow', name: '눈사람', face: 'thrower', say: '고르게 튼튼해요. 몸이 차가워 불씨가 약하게 타고, 붙어서 때리면 새싹의 뿌리가 얼어요', edge: '불꽃에 강하고 새싹에 약해요' },
-      { id: 'sprout', name: '새싹', face: 'stump', say: '오래 싸울수록 자라서 세져요. 멈춰 서면 뿌리내려 나아요', edge: '눈사람에 강하고 불꽃에 약해요' },
+      { id: 'sprout', name: '새싹', face: 'pea', say: '오래 싸울수록 자라서 세져요. 멈춰 서면 뿌리내려 나아요', edge: '눈사람에 강하고 불꽃에 약해요' },
       { id: 'fire', name: '불꽃', face: 'matcher', say: '빠르고 세요. 곁에서 적이 쓰러지면 활활 타올라요. 불길이 세면 던진 눈덩이가 녹아요', edge: '새싹에 강하고 눈사람에 약해요' }
     ],
     // 추천 부대. 모양은 armies.js 와 같다

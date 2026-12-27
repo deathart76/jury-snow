@@ -4935,7 +4935,11 @@
         this.finish(up[0], hero ? 'heroOnly' : 'wipe'); return;
       }
       // 셋 이상이 싸울 때 병사를 다 잃은 편은 영웅도 함께 물러난다
-      if (up.length > 1) for (const u of this.bodies.slice()) if (u.hero && up.indexOf(u.team) < 0) this.fall(u, null);
+      if (up.length > 1) {
+        const out = this.bodies.filter(function (u) { return u.hero && u.alive && up.indexOf(u.team) < 0; });
+        for (const u of out) this.fall(u, null);
+        if (out.length) this.refreshLive();   // 안 그러면 다음 스텝에 또 쓰러진다
+      }
       if (up.length === 0) { this.finish(this.compare(), 'both'); return; }
       if (this.opt.flag) for (let t = 0; t < this.teams; t++) if (this.gauge[t] >= this.R.flag.need) { this.finish(t, 'flag'); return; }
       if (this.now + 1 >= this.opt.matchSteps) { this.finish(this.compare(), 'time'); return; }

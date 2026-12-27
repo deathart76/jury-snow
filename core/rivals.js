@@ -66,7 +66,7 @@
   function level(id) { return LEVELS.find(function (l) { return l.id === id; }) || LEVELS[2]; }
   // tribes: 나올 수 있는 진영들. 안 주면 늘 눈사람이고, 그때는 예전과 같은 부대가 나온다
   function army(id, seed, tribes) {
-    const L = level(id), r = B.mulberry32((seed * 7 + 13) >>> 0), tribe = tribes && tribes.length > 1 ? tribes[Math.floor(r() * tribes.length)] : 'snow', R = D.RULES.buff;
+    const L = level(id), r = B.mulberry32((seed * 7 + 13) >>> 0), tribe = !tribes || !tribes.length ? 'snow' : tribes.length > 1 ? tribes[Math.floor(r() * tribes.length)] : tribes[0], R = D.RULES.buff;
     const list = TRIBES[tribe] || ARMIES[L.id] || ARMIES.normal, few = TRIBES[tribe] && L.id === 'easy' ? 0.75 : 1, pick = list[Math.floor(r() * list.length)];
     const slots = pick.map(function (q) {
       const u = unit(q[0]), k = q[2] === -1 ? null : u.packs[q[2] || 0];

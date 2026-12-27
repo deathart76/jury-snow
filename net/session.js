@@ -3,8 +3,8 @@
 //   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
 //          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
 //          army() → 내 부대. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
-//   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
-// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team }], build }
+//   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
+// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team }], build }
 (function (N) {
   'use strict';
   const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
@@ -42,7 +42,7 @@
         try { await this.node.claim(c); code = c; } catch (e) { if (e.kind !== 'taken') throw e; }
       }
       if (!code) throw new Error('방을 만들지 못했어요. 다시 눌러 주세요.');
-      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
+      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), kin: Array(3).fill('any'), pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
       this.hooks.room(this.room);
     }
     seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, team: this.room ? N.emptier(this.room.seats) : 0 }; }
@@ -134,6 +134,7 @@
       if (!this.host || this.room.phase !== 'lobby' || this.asking) return;
       if (Number.isInteger(v.size)) this.room.size = Math.max(2, this.room.seats.length, Math.min(N.MAX, v.size));
       if (Array.isArray(v.bot) && this.room.bots[v.bot[0]] && N.LEVELS.indexOf(v.bot[1]) >= 0) this.room.bots[v.bot[0]] = v.bot[1];
+      if (Array.isArray(v.kin) && this.room.kin[v.kin[0]] && N.KIN.indexOf(v.kin[1]) >= 0) this.room.kin[v.kin[0]] = v.kin[1];
       if (typeof v.items === 'boolean') this.room.items = v.items;
       if (typeof v.pair === 'boolean') { this.room.pair = v.pair; if (!N.sidesFit(this.room)) this.room.seats.forEach((s, i) => { s.team = i % 2; }); }
       if (typeof v.map === 'string' && N.mapFits(v.map, this.room.size, N.paired(this.room))) this.room.map = v.map;
@@ -179,7 +180,8 @@
       if (bad) { this.tell(); return; }
       const rand = function (n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; };
       const pair = N.paired(this.room), players = this.room.seats.map((s) => Object.assign({ id: s.id, name: s.name, army: armies.get(s.id) }, pair ? { team: s.team } : null));
-      for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, level: this.room.bots[k - 1], name: '봇' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6), this.room.bots[k - 1])) }, pair ? { team: N.emptier(players) } : null));
+      const kin = this.room.kin.slice(0, this.room.size - players.length), taken = players.map((p) => p.army.tribe).concat(kin.filter((t) => t !== 'any'));
+      for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, level: this.room.bots[k - 1], name: '봇' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6), this.room.bots[k - 1], N.kinPool(kin[k - 1], taken, this.room.size))) }, pair ? { team: N.emptier(players) } : null)), taken.push(players[i].army.tribe);
       players.forEach((p, i) => { p.seat = i; });   // 대기실에서 선 차례. 싸움터의 색을 대기실과 같게 하는 데만 쓴다
       for (let i = players.length - 1; i > 0; i--) { const j = rand(i + 1), t = players[i]; players[i] = players[j]; players[j] = t; }   // 캠프 자리는 판마다 섞는다
       if (pair) { const left = rand(2); players.sort((a, b) => (a.team === left ? 0 : 1) - (b.team === left ? 0 : 1)); }   // 같은 편끼리 나란히(맵의 teams 가 [[0, 1], [2, 3]] 이다). 어느 편이 앞인지도 섞는다
