@@ -23,7 +23,7 @@
     // 불 자국(불여우 기수): 적에게 불씨 한 겹
     trail: { every: 15, cap: 7, capPer: 'unit', burn: false, clear: true, burnsZones: true, burnWalls: 50, foes: { ember: 1 } },
     // 재 구름(연탄 병정): 안의 아군은 멀리서 곧게 날아온 것을 600‰ 만 맞는다. 불을 붙이지 않고 다른 장판을 태우지도 않는다. 삽이 치운다. 병사 하나에 하나
-    ash: { every: 10, cap: 1, capPer: 'unit', burn: false, clear: true, allies: { cover: 15, coverPermille: 600 } },
+    ash: { every: 10, cap: 1, burn: false, clear: true, wash: true, allies: { cover: 15, coverPermille: 450 } },   // wash: 새싹의 봄비에 씻겨 사라진다
     // 바람길(부채꾼): 안의 아군은 1.3배로 빨라지고 불길이 오른다. 안의 적에게 붙은 불씨는 1초마다 곁의 한 명에게 번진다. 병사 하나에 넷(한 줄)
     wind: { every: 10, cap: 4, capPer: 'unit', burn: false, clear: false, allies: { haste: 15, hastePermille: 1300, flame: 1500 }, foes: { fan: 1, fanEvery: 3 } }
   });
@@ -70,15 +70,16 @@
         b.ev({ k: 'line', kind: 'fireLine', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: p.gap * p.count + p.radius, w: p.radius, ids: [] });   // w 는 반너비
       }
     },
-    // 재 날리기: 고른 자리에 재 구름 장판(모닥불과 같은 틀)
+    // 재 두르기: 쓴 병사를 따라다니는 재 구름 장판(쓴 병사가 쓰러지면 구름도 걷힌다)
     ashCloud: {
-      warn: true,
       fire(b, u, job, p) {
-        b.addZone(p.zone, u.owner, job.x, job.y, { r: p.radius, dur: p.dur, by: u.id });
+        b.addZone(p.zone, u.owner, u.x, u.y, { r: p.radius, dur: p.dur, by: u.id, follow: u.id });
+        // 한 사람의 재 구름은 하나다(장판의 cap). 한 명이 쓰면 전장에 있는 같은 사람의 다른 병사도 share 스텝 동안 못 쓴다: 여럿을 사도 구름이 늘 떠 있지는 않다
+        b.shareSkill(u, 'ashCloud', p.share);
         b.expose(u);
       }
     },
-    // 부채질(손): 고른 쪽으로 바람길 장판을 한 줄 깔고, 그 줄 위의 적에게 붙은 불씨를 바로 한 번 번지게 한다
+    // 부채질(손): 고른 쪽으로 바람길 장판을 한 줄 깔고, 그 줄 위의 적을 부는 쪽으로 밀치며(짧은 멈칫) 붙은 불씨를 바로 한 번 번지게 한다. 사건 line 의 ids 는 바람을 맞은 적
     fanWind: {
       warn: true,
       fire(b, u, job, p) {
@@ -86,10 +87,12 @@
         const ids = [], reach = p.gap * p.count + p.radius;
         for (let i = 1; i <= p.count; i++) { const at = b.clampSpot(u.x + u.fx * p.gap * i, u.y + u.fy * p.gap * i, p.radius); b.addZone(p.zone, u.owner, at.x, at.y, { r: p.radius, dur: p.dur, by: u.id }); }
         for (const e of b.live) {
-          if (e.team === u.team || !(e.ember > 0)) continue;
+          if (e.team === u.team || e.air) continue;
           const x = e.x - u.x, y = e.y - u.y, along = x * u.fx + y * u.fy, off = x * u.fy - y * u.fx;
           if (along < 0 || along > reach + e.r || Math.abs(off) > p.radius + e.r) continue;
-          if (b.fanEmber(e, p.spread) > 0) ids.push(e.id);
+          if (p.knock > 0) b.addEffects(e, { knock: p.knock, stun: p.stun }, u.fx, u.fy, u);   // 바람에 밀린다(부는 쪽으로). 엔진의 밀침은 멈칫이 함께 들어가야 듣는다
+          if (e.ember > 0) b.fanEmber(e, p.spread);
+          ids.push(e.id);
         }
         b.expose(u);
         b.ev({ k: 'line', kind: 'fanWind', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: reach, w: p.radius, ids: ids });   // w 는 반너비

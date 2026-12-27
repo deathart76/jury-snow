@@ -58,15 +58,15 @@
     add(b.leaps.length);
     for (const f of b.leaps) add(f.id);
   }
-  // 죽순 줄이 솟았다: 줄 위의 적을 줄 밖(가까운 옆)으로 밀치고 멈칫시킨 뒤, 대나무 벽 토막을 세운다. 심은 병사가 쓰러졌어도 솟는다
-  // 벽은 엔진의 눈벽(b.walls)과 같은 틀이다. 대나무라는 표시는 skin: 'bamboo'(엔진의 look 은 가짜 눈사람이 쓰는 이름이라 쓰지 않는다. look 이 있으면 한 대만 맞아도 사라진다), 불에 탄다는 표시는 burns
+  // 죽순 줄이 솟았다: 줄 위의 적을 줄 밖(가까운 쪽: 줄의 앞이나 뒤)으로 밀치고 멈칫시킨 뒤, 대나무 벽 토막을 세운다. 심은 병사가 쓰러졌어도 솟는다
+  // 벽은 엔진의 눈벽(b.walls)과 같은 틀이다. 대나무라는 표시는 skin: 'bamboo'(엔진의 look 은 가짜 눈사람이 쓰는 이름이라 쓰지 않는다. look 이 있으면 한 대만 맞아도 사라진다), 불에 탄다는 표시는 burns, 몸은 막고 탄은 지나간다는 표시는 open(엔진의 rockBetween, moveShots, wallBetween 이 읽는다)
   function sproutLine(b, f) {
     const p = f.p, W = p.wall, src = b.units[f.id], ids = [];
     b.from = 'bambooLine';
     for (const e of b.live) {
       if (e.team === f.team) continue;
       const x = e.x - f.x, y = e.y - f.y, along = x * f.dx + y * f.dy, off = x * f.dy - y * f.dx;   // 줄을 따라간 거리, 옆으로 벗어난 거리(부호가 쪽이다)
-      if (along < -e.r || along > p.range + e.r || Math.abs(off) > p.width / 2 + e.r) continue;
+      if (along < -e.r || along > p.length + e.r || Math.abs(off) > p.width / 2 + e.r) continue;
       if (p.damage) b.addDamage(e, b.harm(src, e, p.damage, p.dtype, b.dmgBuff(src), false, 1, 1), src, 'skill', p.damage);
       const side = off >= 0 ? 1 : -1;
       b.addEffects(e, { knock: p.knock, stun: p.stun }, f.dy * side, -f.dx * side, src);
@@ -78,13 +78,13 @@
     for (let i = 0; i < W.count; i++) {
       const at = i * (W.length + W.gap) + W.length / 2, x = f.x + f.dx * at, y = f.y + f.dy * at, spot = b.clampSpot(x, y, W.length / 2);
       if (len(spot.x - x, spot.y - y) > 0.01) continue;   // 전장 밖으로 나가는 토막은 세우지 않는다
-      const w = { id: b.nextWall++, kind: 'wall', skin: 'bamboo', burns: true, x: x, y: y, ux: f.dx, uy: f.dy, hl: W.length / 2, ht: W.thick / 2,
+      const w = { id: b.nextWall++, kind: 'wall', skin: 'bamboo', burns: true, open: true, x: x, y: y, ux: f.dx, uy: f.dy, hl: W.length / 2, ht: W.thick / 2,
         hp: W.hp * 10, maxHp: W.hp * 10, owner: f.owner, team: f.team, src: f.id, until: b.now + W.life };
       b.walls.push(w);
       b.ev({ k: 'wall', id: w.id, x: w.x, y: w.y, on: true, skin: 'bamboo' });
     }
     b.obstaclesChanged();
-    b.ev({ k: 'line', kind: 'bambooLine', id: f.id, team: f.team, x: f.x, y: f.y, dx: f.dx, dy: f.dy, r: p.range, w: p.width / 2, ids: ids });   // w 는 반너비
+    b.ev({ k: 'line', kind: 'bambooLine', id: f.id, team: f.team, x: f.x, y: f.y, dx: f.dx, dy: f.dy, r: p.length, w: p.width / 2, ids: ids });   // w 는 반너비
   }
 
   SB.extend({
@@ -126,18 +126,21 @@
           b.shells.push({ id: b.nextShot++, kind: 'beeSwarm', x: job.x, y: job.y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rIn, rOut: p.rOut,
             owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
             hit: { chill: p.chill }, lock: SB.LOCK.bigBall, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1, leave: p.leave });
+          b.shareSkill(u, 'beeSwarm', p.share);   // 한 사람의 벌 떼는 하나다(장판의 cap). 한 명이 풀면 다른 꿀벌지기도 share 스텝 동안 못 푼다
           b.expose(u);
         }
       },
-      // 죽순 줄(손): 고른 쪽의 줄에 p.delay 스텝 뒤 죽순이 솟는다. 솟을 때의 일은 sproutLine 이 한다. 예고는 사건 line(kind 'bambooWarn', t 는 솟기까지의 스텝)
+      // 죽순 줄(손): 고른 자리를 가운데로, 쓴 병사가 보는 쪽에 가로로 놓인 줄에 p.delay 스텝 뒤 죽순이 솟는다. 솟을 때의 일은 sproutLine 이 한다. 예고는 사건 line(kind 'bambooWarn', x·y 는 줄의 한쪽 끝, dx·dy 는 줄의 방향, r 은 길이, t 는 솟기까지의 스텝)
       bambooLine: {
         warn: true,
+        canStart(b, u, job, p) { return len(job.x - u.x, job.y - u.y) >= p.minRange; },
         fire(b, u, job, p) {
           b.face(u, job.x, job.y);
-          const f = { id: u.id, owner: u.owner, team: u.team, x: u.x + u.fx * p.near, y: u.y + u.fy * p.near, dx: u.fx, dy: u.fy, at: b.now + p.delay, p: p };
+          const dx = -u.fy, dy = u.fx;   // 줄의 방향: 쓴 병사가 보는 쪽에 가로(수직)
+          const f = { id: u.id, owner: u.owner, team: u.team, x: job.x - dx * p.length / 2, y: job.y - dy * p.length / 2, dx: dx, dy: dy, at: b.now + p.delay, p: p };   // x, y 는 줄이 시작하는 끝
           (b.shoots || (b.shoots = [])).push(f);
           b.expose(u);
-          b.ev({ k: 'line', kind: 'bambooWarn', id: u.id, team: u.team, x: f.x, y: f.y, dx: f.dx, dy: f.dy, r: p.range, w: p.width / 2, ids: [], t: p.delay });
+          b.ev({ k: 'line', kind: 'bambooWarn', id: u.id, team: u.team, x: f.x, y: f.y, dx: f.dx, dy: f.dy, r: p.length, w: p.width / 2, ids: [], t: p.delay });
         }
       },
       // 폴짝: 눈벽과 몸을 넘어 dist 칸 뛴다(뛰어넘기와 같은 틀). 내려앉은 둘레를 밀친다

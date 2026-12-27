@@ -2304,7 +2304,7 @@
       if (atk.kind === 'lob') return false;
       if (atk.kind === 'direct' && this.smoked(u, t)) return true;
       for (const o of this.rocks) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return true;
-      if (atk.kind === 'direct') for (const w of this.walls) if (w.team === u.team && boxDist(w, u.x, u.y) - u.r > this.R.wall.leanGap && segBox(w, u.x, u.y, t.x, t.y, 0) >= 0) return true;
+      if (atk.kind === 'direct') for (const w of this.walls) if (w.team === u.team && !w.open && boxDist(w, u.x, u.y) - u.r > this.R.wall.leanGap && segBox(w, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       return false;
     }
 
@@ -3331,7 +3331,7 @@
 
     // 아군에게 막혀 제 빠르기를 못 내고 있으면 몸을 작게 보고, 풀리면 돌려놓는다. walk 는 내려는 속도(안 걸으면 0), gone 은 지난 스텝에 나아간 거리
     squeeze(u, walk, gone) {
-      const M = this.R.move, on = walk > 0 && u.act === '' && u.target < 0 && !u.plow && u.rp === '';
+      const M = this.R.move, cast = !!u.job && u.job.hand && u.job.walk === true, on = walk > 0 && u.act === '' && (u.target < 0 || cast) && !u.plow && u.rp === '';   // 손으로 쓴 스킬을 쓰러 가는 병사는 노리던 적이 있어도 비집고 간다
       u.mvx = u.x; u.mvy = u.y;
       if (!on) { u.cramp = 0; u.free = len(u.vx, u.vy); if (u.sq > 0) u.sq = Math.max(0, u.sq - M.squeezeOut); if (u.sq === 0) u.sqN = 0; return; }
       const held = u.palT >= this.now - 1 && gone * SPS < u.free * M.slackPermille / 1000;
@@ -4040,7 +4040,7 @@
     wallBetween(u, x, y) {
       const lean = this.leanWalls(u);
       let best = null, bt = 2;
-      for (const w of this.walls) { if (lean.indexOf(w.id) >= 0) continue; const k = segBox(w, u.x, u.y, x, y, 0); if (k >= 0 && k < bt) { bt = k; best = w; } }
+      for (const w of this.walls) { if (w.open || lean.indexOf(w.id) >= 0) continue; const k = segBox(w, u.x, u.y, x, y, 0); if (k >= 0 && k < bt) { bt = k; best = w; } }
       return best;
     }
 
@@ -4218,7 +4218,7 @@
         for (const w of this.decoys) if (w.team !== s.team && segBox(w, s.x, s.y, nx, ny, s.width / 2) >= 0) { this.damageWall(w, 1, s.src); if (!s.pierce) return false; }
       }
       for (const w of this.walls) {
-        if (s.lean && s.lean.indexOf(w.id) >= 0) continue;
+        if (w.open || (s.lean && s.lean.indexOf(w.id) >= 0)) continue;   // open: 몸은 막고 탄은 지나가는 벽(죽순 벽)
         if (segBox(w, s.x, s.y, nx, ny, 0) >= 0) { this.damageWall(w, s.base * 10 * s.wallMult); return false; }
       }
       if (hit && hit.look) { this.damageWall(hit, 1, s.src); return false; }

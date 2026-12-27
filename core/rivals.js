@@ -53,12 +53,14 @@
       [['stump', 12], ['pea', 28], ['waterer', 4]],
       [['sporer', 3], ['stump', 11], ['pea', 22], ['waterer', 7]],
       [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]],
-      [['frogRider', 14], ['pea', 24], ['waterer', 6]]
+      [['frogRider', 14], ['pea', 24], ['waterer', 6]],
+      [['stump', 12], ['pea', 26], ['beeKeeper', 3], ['waterer', 4]]
     ],
     fire: [
       [['emberKid', 14], ['matcher', 18], ['logger', 4], ['foxRider', 8], ['lanterner', 6]],
       [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
-      [['foxRider', 18], ['matcher', 14], ['emberKid', 12], ['logger', 4]]
+      [['foxRider', 18], ['matcher', 14], ['emberKid', 12], ['logger', 4]],
+      [['matcher', 30], ['coalGuard', 6], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]]
     ]
   };
   const unit = function (id) { return D.byId[id] || D.unit(id); };

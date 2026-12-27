@@ -16,9 +16,11 @@
       { id: 'meadow', tribe: 'sprout', name: '꽃밭 깔기', say: '꽃밭을 깔고 봄비로 고치며 싸워요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sporer', 3, undefined, ['bigSpore']], ['stump', 11], ['pea', 22], ['waterer', 7, undefined, ['springRain']]] },
       { id: 'grove', tribe: 'sprout', name: '어미 나무 숲', say: '어미 나무 곁에서 나으며 버텨요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4, undefined, ['springRain']], ['sporer', 3, undefined, ['bigSpore']]] },
       { id: 'frogs', tribe: 'sprout', name: '개구리 뜀뛰기', say: '뒷줄로 뛰어들어 사수부터 잡아요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['frogRider', 14], ['pea', 24], ['waterer', 6, undefined, ['springRain']]] },
+      { id: 'beeField', tribe: 'sprout', name: '벌 떼 콩밭', say: '벌 떼로 치유를 끊고 콩을 쏴요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 26], ['beeKeeper', 3, undefined, ['beeSwarm']], ['waterer', 4, undefined, ['springRain']]] },
       { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙여요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 14], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['foxRider', 8], ['lanterner', 6, undefined, ['bigLantern']]] },
       { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
-      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] }
+      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] },
+      { id: 'coalShield', tribe: 'fire', name: '연탄 방패', say: '재 구름으로 가리고 성냥을 퍼부어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['coalGuard', 6, undefined, ['ashCloud']], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] }
     ],
     // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다
     STAND: { stump: 'shield', pea: 'thrower', waterer: 'healer', sporer: 'cannon', frogRider: 'wolfRider', elderTree: 'captain', emberKid: 'bomber', matcher: 'thrower', logger: 'healer', lanterner: 'catapult', foxRider: 'wolfRider', fireGoblin: 'captain' },
@@ -37,7 +39,7 @@
       lanterner: '풍등을 아주 멀리 띄워요. 내린 자리가 불밭이 돼요',
       foxRider: '아주 빨라요. 달린 자리에 불 자국이 남아요',
       fireGoblin: '크고 아주 세요. 적을 쓰러뜨리면 다시 활활 타올라요',
-      beeKeeper: '벌 떼가 벽과 친구 머리 위를 넘어가 쏴요. 쏘인 적은 잠깐 치유를 못 받아요',
+      beeKeeper: '벌이 벽과 친구 머리 위를 넘어가 쏴요. 벌 떼를 풀면 그 자리의 적은 치유를 못 받아요',
       bambooPlanter: '땅에서 죽순이 솟아 적을 멈춰 세워요. 대나무 벽으로 적의 줄을 갈라요',
       coalGuard: '든든한 앞줄이에요. 불길이 천천히 줄고, 재 구름으로 날아오는 것을 가려요',
       fanner: '부채 바람으로 적의 불씨를 옆으로 옮겨 붙여요. 바람길로 친구를 빠르게 해요'
@@ -63,7 +65,7 @@
     SKILL_SAY: {
       rootSpread: '뿌리를 뻗어 둘레의 적을 느리게 해요',
       podBurst: '앞의 적에게 콩알을 흩뿌려 느리게 해요',
-      springRain: '누른 자리에 {dur} 봄비를 내려요. 친구는 낫고 빨리 자라고 불씨가 꺼져요. 적의 눈벽은 녹아요',
+      springRain: '누른 자리에 {dur} 봄비를 내려요. 친구는 낫고 빨리 자라고 불씨가 꺼져요. 내릴 때 젖은 친구는 잠깐 불씨가 안 붙어요. 적의 눈벽은 녹고 재 구름은 씻겨요',
       bigSpore: '누른 자리에 큰 홀씨를 떨어뜨려 넓은 꽃밭을 깔아요',
       leap: '눈벽과 병사를 뛰어넘어 내려앉으며 둘레를 밀쳐요',
       branchSlam: '가지를 내려쳐 둘레의 적을 멈춰 세워요',
@@ -81,9 +83,9 @@
       peaLance: '고른 쪽으로 콩알을 한 줄로 쏘아 꿰뚫어요. 맞은 적은 조금 느려져요',
       sparkDash: '고른 쪽으로 적 사이를 튀어 넘으며 지나친 적 모두에게 불씨를 붙여요',
       beeSwarm: '누른 자리에 벌 떼를 풀어요. {dur} 동안 그 둘레의 적은 치유를 못 받고 조금씩 쏘여요',
-      bambooLine: '고른 쪽에 죽순이 줄지어 솟아 적을 옆으로 밀쳐요. 대나무 벽이 {dur} 남아 적의 줄을 갈라요',
-      ashCloud: '누른 자리에 {dur} 재 구름을 일으켜요. 그 안의 친구는 멀리서 날아오는 것을 덜 맞아요',
-      fanWind: '고른 쪽으로 {dur} 바람길을 내요. 그 안의 친구는 빨라지고, 적의 불씨는 옆으로 번져요'
+      bambooLine: '누른 자리에 가로로 죽순이 솟아 적을 밀치고, 대나무 벽이 {dur} 길을 막아요. 눈덩이는 지나가요',
+      ashCloud: '제 둘레에 {dur} 재 구름을 둘러요. 곁의 친구는 멀리서 날아오는 것을 덜 맞아요',
+      fanWind: '고른 쪽으로 센 바람을 일으켜 적을 날려 보내요. {dur} 친구는 그 길에서 빨라지고 적의 불씨는 번져요'
     },
     WHY: {
       rootSpread: '근접 떼가 달라붙을 때',
@@ -106,9 +108,9 @@
       peaLance: '한 줄로 오는 적에게',
       sparkDash: '뭉친 줄을 가로지를 때',
       beeSwarm: '눈붙이가 모인 곳, 몰아칠 자리에',
-      bambooLine: '뭉쳐 오는 적을 가를 때, 길목을 막을 때',
+      bambooLine: '달려오는 적의 앞에, 적의 줄 한가운데에',
       ashCloud: '사수 떼에게 다가갈 때',
-      fanWind: '달려드는 순간, 불씨가 쌓인 줄에'
+      fanWind: '달려드는 순간, 달라붙은 줄을 떼어 낼 때'
     },
     WEAK: {
       rootSpread: '바로 둘레에만 닿고, 거의 안 아파요',
@@ -130,10 +132,10 @@
       quake: '곧게만 나가서 옆으로 비키면 안 맞아요',
       peaLance: '한 번에 한 명만 쏴요. 한 발은 약해요',
       sparkDash: '넘어간 끝에서 적 한가운데에 혼자 남아요',
-      beeSwarm: '벌 떼 밖으로 나가면 다시 나아요. 불이 닿으면 사라져요',
+      beeSwarm: '벌 떼 밖으로 나가면 다시 나아요. 불이 닿으면 사라지고, 한 번에 하나만 풀어요',
       bambooLine: '솟기 전에 예고가 보여서 빠른 적은 비켜요. 우리 편 길도 막아요',
-      ashCloud: '위에서 떨어지는 것(대포)과 붙어서 때리는 것은 못 막아요. 한 번에 하나만 떠요',
-      fanWind: '바람길 밖의 친구는 못 받아요. 불씨가 없는 적에게는 번질 것이 없어요'
+      ashCloud: '위에서 떨어지는 것(대포)과 붙어서 때리는 것은 못 막아요. 한 번에 하나만 떠요. 두른 병사가 쓰러지면 걷히고 봄비에 씻겨요',
+      fanWind: '거의 안 아파요. 무거운 적은 조금만 밀려요'
     },
     AUTO_SAY: {
       springRain: '친구 여럿이 다치면',
