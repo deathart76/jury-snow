@@ -115,6 +115,38 @@
         { id: 'quake', name: '방망이 내려치기', use: '고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다. 뭉쳐 오는 줄에', cast: 'dir', who: 'one', windup: 14, cooldown: 420, bot: { line: { reach: 6, half: 0.7, least: 110 } },
           p: { dtype: 'impact', damage: 14.1, range: 6, width: 1.4, knock: 0.8, stun: 18, ember: 2, backswing: 12 } }
       ]
+    },
+    // 앞줄: 불길이 천천히 주는 든든한 몸. 재 구름으로 멀리서 곧게 날아오는 것을 가린다
+    {
+      id: 'coalGuard', no: 207, name: '연탄 병정', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'M', radius: 0.52, weight: 6, hp: 150, armor: 1, speed: 3.4, accel: 10, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 6.5, range: 0.5, cooldown: 28, windup: 5, backswing: 6,
+        acquire: 5, prefer: 'near', onHit: { ember: 1 } },
+      gauge: { decayPermille: 500 },   // 불길이 남의 절반 빠르기로 준다
+      skillSlots: 1, equipped: ['ashCloud'],
+      runes: [],
+      packs: [{ name: '재 날리기', skills: ['ashCloud'], runes: [null] }],
+      skills: [
+        // 모닥불과 같은 틀(저절로 쓰는 조건도 같다: 다친 아군이 모였을 때). 재 구름 안의 아군은 멀리서 곧게 날아온 것(직사 평타)을 coverPermille‰ 만 맞는다. 곡사는 못 막는다
+        { id: 'ashCloud', name: '재 날리기', use: '고른 자리에 재 구름을 일으켜 그 안의 아군이 멀리서 날아오는 것을 덜 맞게 한다. 사수 떼에게 다가갈 때', cast: 'point', who: 'one', range: 4, windup: 10, cooldown: 540, auto: true,
+          p: { zone: 'ash', radius: 2.8, dur: 150, autoCount: 3, autoMissing: 20 } }
+      ]
+    },
+    // 지원: 부채 바람으로 적의 불씨를 곁으로 옮겨 붙인다. 손 스킬로 바람길을 내어 아군을 빠르게 한다
+    {
+      id: 'fanner', no: 208, name: '부채꾼', tier: 1, price: 60, hand: 2, tribe: 'fire', group: 'help', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 52, armor: 0, speed: 3.6, accel: 18, sight: 8, line: 2, slides: false },
+      // fan: 맞은 적에게 붙어 있던 불씨를 곁의 같은 편 한 명에게 한 겹 옮긴다(core/tribes.js 의 fanEmber). 제 손으로는 불씨를 붙이지 않는다
+      attack: { kind: 'direct', dtype: 'impact', damage: 2.2, range: 4.5, cooldown: 30, windup: 4, backswing: 5,
+        projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { knock: 0.25, fan: 1 }, kite: 3 },
+      skillSlots: 1, equipped: ['fanWind'],
+      runes: [],
+      packs: [{ name: '부채질', skills: ['fanWind'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽으로 바람길 장판을 count 개 깐다(불 긋기와 같은 틀): 안의 아군은 빨라지고 불길이 오르며, 안의 적에게 붙은 불씨는 곁으로 번진다
+        { id: 'fanWind', name: '부채질', use: '고른 쪽으로 바람길을 내어 아군을 빠르게 하고 적의 불씨를 번지게 한다. 달려들 때', cast: 'dir', who: 'one', windup: 10, cooldown: 600, bot: { every: 450, line: { reach: 7, half: 1.2, least: 100 } },
+          p: { count: 4, gap: 1.7, zone: 'wind', radius: 1.5, dur: 105, spread: 1, backswing: 8 } }
+      ]
     }
   ];
 

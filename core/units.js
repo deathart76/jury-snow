@@ -300,7 +300,7 @@
       // 공용 틀(core/tribes.js)
       // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 9 면 한 번에 0.9, every 15 라 겹 하나가 초당 1.8). 맞는 몸의 진영에 따라 지속(bodyPermille)과 피해(hurtPermille)가 다르다(‰, 없으면 1000).
       // 냉기: 눈사람의 찬 몸에서는 불씨가 빨리 꺼지고 약하게 탄다(겹마다 9 → 7.65). 불꽃의 피해 수치를 내리지 않고 눈사람과 만났을 때만 듣게 한 것이다
-      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1300, snow: 750 }, hurtPermille: { snow: 850 } },
+      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1300, snow: 750 }, hurtPermille: { snow: 850 }, fanR: 1.8 },   // fanR: 부채 바람이 불씨를 옮기는 거리(칸)
       // 언 뿌리: 그 진영의 붙어서 때리는 병종(평타가 근접)이 몸으로 친 뿌리는 이 스텝 동안 뿌리로 낫지 못한다(진영: 스텝). 던진 눈에는 그대로 낫는다.
       // 삽꾼의 평타가 24스텝마다라 12 면 한 명이 붙었을 때 뿌리 회복의 반, 둘이 붙으면 거의 다 막는다
       rootCold: { snow: 12 },

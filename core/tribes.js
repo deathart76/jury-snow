@@ -48,6 +48,8 @@
         if (b.now - v.meltT >= T.contactEvery) { v.meltT = b.now; b.ev({ k: 'melt', id: v.id, by: src.id }); }   // 화면용: 눈덩이가 녹았다(유닛마다 contactEvery 스텝에 한 번)
       }
     }
+    // 재 구름: 그 안에 선 병사는 멀리서 곧게 날아온 것(평타가 직사인 병종이 던져서 맞힌 것)을 coverP‰ 만 맞는다. 곡사와 붙어서 때린 것은 그대로다
+    if (v.coverT >= b.now && how === 'atk' && !near && !!src.atk && src.atk.kind === 'direct') dmg = Math.floor(dmg * v.coverP / 1000);
     // 언 뿌리: 그 진영의 붙어서 때리는 병종이 친 뿌리는 rootCold 스텝 동안 뿌리로 낫지 못한다(rootCold: { 진영: 스텝 })
     const cold = T.rootCold ? T.rootCold[src.tribe] : 0;
     if (cold > 0 && near && v.rooted) {
@@ -79,6 +81,7 @@
     u.tribe = player.tribe; u.gk = ''; u.flame = 0; u.grow = 0; u.fought = NEVER; u.contactT = NEVER;
     u.ember = 0; u.emberT = 0; u.emberBy = -1; u.emberSpreadT = NEVER; u.rose = false;
     u.rooted = false; u.rootN = 0; u.uprootT = 0; u.rootW = 0; u.rootZone = -1; u.rootAge = 0; u.trailN = 0; u.rootCold = 0; u.meltT = NEVER;
+    u.coverT = NEVER; u.coverP = 1000; u.hasteT = NEVER; u.hasteP = 1000;   // 재 구름 안(멀리서 날아온 것을 덜 맞음)과 바람길 안(빨라짐)이 끝나는 스텝과 ‰
     if (def.root) b.rootOn = true;
     if (def.trail) b.trailOn = true;
     if ((def.skills || []).some(function (k) { return k.p && k.p.autoLob; })) b.lobOn = true;
@@ -103,6 +106,7 @@
   function onHit(b, v, dmg, src, how) { return b.tribeOn && src.team !== v.team ? tribeHit(b, v, dmg, src, how) : dmg; }
   function onSpeed(b, u, v) {
     if (u.uprootT > 0) return 0;   // 뿌리가 뽑히는 동안은 걸음이 0
+    if (u.hasteT >= b.now) v = v * u.hasteP / 1000;   // 바람길
     if (u.gk !== 'flame' || !b.R.tribe.enabled) return v;
     const F = b.R.tribe.flame;
     return v * mult(F.speedLow, F.speedHigh, u.flame, F.max) / 1000;
@@ -146,11 +150,13 @@
     if (b.rootOn) for (const u of b.units) { add(u.rooted ? 1 : 0); add(u.rootN); add(u.uprootT); add(u.rootAge); add(u.rootZone); add(u.rootCold); }
     if (b.trailOn) for (const u of b.units) add(u.trailN);
     if (b.emberOn) for (const u of b.units) { add(u.ember); add(u.emberT); add(u.emberBy); add(u.emberSpreadT); }
+    if (b.auraOn) for (const u of b.units) { add(u.coverT); add(u.coverP); add(u.hasteT); add(u.hasteP); }
   }
   // 엔진이 제 뒷일 낱말(밀림, 멈칫, 느려짐 ...)을 처리한 뒤: 새 낱말 ember
   function onEffects(b, v, h, by) {
-    if (!(h.ember > 0) || !by || by.team === v.team) return;   // 같은 편에게는 안 붙는다
-    b.addEmber(v, by, h.ember);
+    if (!by || by.team === v.team) return;   // 같은 편에게는 안 붙는다
+    if (h.ember > 0) b.addEmber(v, by, h.ember);
+    if (h.fan > 0) fanEmber(b, v, h.fan);   // 부채 바람: 붙어 있던 불씨를 곁으로 옮긴다(방금 붙인 것 포함)
   }
   // 곡사 포탄이 떨어졌다: s.leave = { zone, radius, dur } 이면 그 자리에 쏜 사람의 장판을 남긴다
   function onLand(b, s) {
@@ -250,7 +256,7 @@
   function clearZonesAt(x, y, r) { return removeAt(this, 'clear', 'clear', x, y, r); }
 
   // ───────── 자료로 정하는 장판 종류 ─────────
-  // K = { every, cap, capPer, burn, clear, burnsZones, allies: { healPermille, grow, flame, clearEmber, rest }, foes: { ember, emberEvery, slow, slowDur }, walls }
+  // K = { every, cap, capPer, burn, clear, burnsZones, allies: { healPermille, grow, flame, clearEmber, rest, cover, coverPermille, haste, hastePermille }, foes: { ember, emberEvery, slow, slowDur, chill, hurt, fan, fanEvery }, walls, burnWalls }
   // every 스텝마다 원 안의 유닛(길잡이 제외)에게 한 번씩 적용한다. 같은 편은 장판 주인과 같은 team
   function dataTick(K) {
     return function (b, z, inside) {
@@ -261,7 +267,11 @@
         if (!F) continue;
         if (F.ember > 0 && (!(F.emberEvery > 0) || n % F.emberEvery === 0)) b.addEmber(u, who, F.ember);
         if (F.slow > 0) b.addEffects(u, { slow: F.slow, slowDur: F.slowDur }, 0, 0, null);
+        if (F.chill > 0) b.addEffects(u, { chill: F.chill }, 0, 0, null);   // 치유 막힘(찬바람과 같은 낱말)
+        if (F.hurt > 0 && !u.guide) { if (who) b.addDamage(u, F.hurt, who, 'zone'); else { u.pd += F.hurt; u.pBy = -1; } }   // 작은 피해(내부 정수, 방어를 따지지 않는다)
+        if (F.fan > 0 && (!(F.fanEvery > 0) || n % F.fanEvery === 0)) fanEmber(b, u, F.fan);
       }
+      if (K.burnWalls > 0) for (const w of b.walls.slice()) if (w.team !== z.team && w.burns && boxDist(w, z.x, z.y) <= z.r) b.damageWall(w, K.burnWalls);   // 타는 벽(죽순 벽)만 태운다. 눈벽은 못 녹인다
       if (K.walls > 0) for (const w of b.walls.slice()) if (w.team !== z.team && !w.doll && boxDist(w, z.x, z.y) <= z.r) b.damageWall(w, K.walls);
     };
   }
@@ -269,6 +279,8 @@
     if (A.clearEmber && u.ember > 0) b.clearEmber(u);
     if (A.grow && u.gk === 'grow') addGrow(b, u, A.grow);
     if (A.flame && u.gk === 'flame') addFlame(b, u, A.flame);
+    if (A.cover > 0) { u.coverT = b.now + A.cover; u.coverP = A.coverPermille; b.auraOn = true; }
+    if (A.haste > 0) { u.hasteT = b.now + A.haste; u.hasteP = A.hastePermille; b.auraOn = true; }
     if (!(A.healPermille > 0) || u.chill > 0 || u.hp >= u.maxHp) return;
     if (A.rest && b.now - Math.max(u.lastHurt, u.lastAct, u.fought) <= (A.rest > 1 ? A.rest : K.every)) return;   // rest 스텝 동안 맞지도 움직이지도 싸우지도 않은 유닛만
     b.addHeal(u, Math.floor(u.maxHp * A.healPermille / 1000), null);
@@ -390,6 +402,22 @@
     this.emberOn = true;
   }
   function clearEmber(u) { u.ember = 0; u.emberT = 0; u.emberBy = -1; }
+  // 부채질: v 에 붙은 불씨를 곁(ember.fanR 칸)의 같은 편 n 명에게 한 겹씩 옮겨 붙인다. 겹이 다 차지 않은 가까운 순(같으면 번호가 작은 쪽).
+  // 옮긴 불씨는 시간을 다시 채우지 않는다(옮겨붙기와 같다). 옮겨 붙은 수를 돌려준다
+  function fanEmber(b, v, n) {
+    const E = b.R.tribe.ember;
+    if (!(v.ember > 0) || !(E.fanR > 0)) return 0;
+    const near = [];
+    for (const o of b.bodies) { if (o === v || o.team !== v.team || o.ember >= E.max) continue; const d = len(o.x - v.x, o.y - v.y); if (d <= E.fanR) near.push({ o: o, d: d }); }
+    near.sort(function (x, y) { return x.d - y.d || x.o.id - y.o.id; });
+    let k = 0;
+    for (const q of near.slice(0, n)) {
+      const was = q.o.ember;
+      b.addEmber(q.o, v.emberBy >= 0 ? b.units[v.emberBy] : null, 1, v.emberT);
+      if (q.o.ember > was) { k++; b.ev({ k: 'ember', what: 'spread', from: v.id, to: q.o.id }); }
+    }
+    return k;
+  }
   function tickEmber(b) {
     const E = b.R.tribe.ember, spread = [];
     for (const u of b.live) {
@@ -474,7 +502,7 @@
       inFight: function (u) { return this.now - u.fought <= this.R.tribe.combatWindow; },
       strikeLine: strikeLine,
       addZone: addZone, removeZone: removeZone, zoneInside: zoneInside, burnZonesAt: burnZonesAt, clearZonesAt: clearZonesAt,
-      addEmber: addEmber, clearEmber: clearEmber, plantSeed: plantSeed
+      addEmber: addEmber, clearEmber: clearEmber, plantSeed: plantSeed, fanEmber: function (v, n) { return fanEmber(this, v, n); }
     }
   });
 

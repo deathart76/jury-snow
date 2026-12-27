@@ -16,7 +16,9 @@
     // 꽃밭: 홀씨포가 남긴다. 아군 회복 6‰ · 자람 +1500, 적은 느려진다. 불이 닿으면, 치우면 사라진다. 병사 하나에 셋
     meadow: { every: 30, cap: 3, capPer: 'unit', burn: true, clear: true, allies: { healPermille: 6, grow: 1500 }, foes: { slow: 25, slowDur: 35 } },
     // 나무 그늘: 어미 나무가 뿌리내리면 따라붙는 장판. 안의 아군이 싸우는 중에도 초마다 4‰ 낫고 자람 +1500(찬바람을 맞으면 안 낫는다). 뿌리 장판이라 cap 을 두지 않는다
-    grove: { every: 30, allies: { healPermille: 4, grow: 1500 } }
+    grove: { every: 30, allies: { healPermille: 4, grow: 1500 } },
+    // 벌 떼: 꿀벌지기의 벌 떼 풀기가 남긴다. 안의 적은 치유를 못 받고(찬바람) 조금씩 쏘인다(hurt 는 내부 정수, 보이는 값 0.8). 불이 닿으면 사라진다. 병사 하나에 하나
+    bees: { every: 15, cap: 1, capPer: 'unit', burn: true, clear: false, foes: { chill: 20, hurt: 20 } }
   };
   BASE.TRIBE_ZONES = BASE.TRIBE_ZONES || {};
   BASE.TRIBE_ZONES.sprout = ZONES;
@@ -128,6 +130,39 @@
         // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽 부채꼴의 적을 멀리 밀어낸다. side 는 부채꼴 반각의 코사인(0.5 = 60도)
         { id: 'branchSweep', name: '가지 휩쓸기', use: '고른 쪽의 적을 멀리 밀어낸다. 달라붙은 떼를 떼어 낼 때', cast: 'dir', who: 'one', windup: 16, cooldown: 420, bot: { line: { reach: 3.4, half: 1.6, least: 80 } },
           p: { range: 3.4, side: 0.5, dtype: 'impact', damage: 16.2, knock: 2.2, stun: 8, backswing: 12 } }
+      ]
+    },
+    // 사수: 벌 떼가 눈벽과 아군 머리 위를 넘어가 쏜다(작고 빠른 곡사). 쏘인 적은 잠깐 치유를 못 받는다(찬바람). 뒷줄부터 노린다
+    {
+      id: 'beeKeeper', no: 107, name: '꿀벌지기', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'shot', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 62, armor: 0, speed: 2.8, accel: 20, sight: 8, line: 1, slides: false },
+      attack: { kind: 'lob', dtype: 'snow', damage: 4.2, range: 6.5, minRange: 1.5, cooldown: 40, windup: 8, backswing: 6,
+        flight: 24, rIn: 0.5, rOut: 0.9, acquire: 7, prefer: 'back', onHit: { chill: 60 }, kite: 4 },
+      skillSlots: 1, equipped: ['beeSwarm'],
+      runes: [],
+      packs: [{ name: '벌 떼 풀기', skills: ['beeSwarm'], runes: [null] }],
+      skills: [
+        // 큰 곡사(큰 홀씨와 같은 틀). 떨어진 자리에 벌 떼 장판이 남아 그 안의 적은 치유를 못 받는다. 아군은 안 쏜다
+        { id: 'beeSwarm', name: '벌 떼 풀기', use: '고른 자리에 벌 떼를 풀어 그 둘레의 적이 치유를 못 받게 한다. 눈붙이가 모인 곳이나 몰아칠 자리에', cast: 'point', who: 'one', range: 7, windup: 20, cooldown: 660, auto: true,
+          p: { autoLob: true, autoCount: 3, minRange: 2, dtype: 'snow', damage: 6, flight: 36, rIn: 1.2, rOut: 2.6, chill: 60, friendlyNum: 0, friendlyDen: 1,
+            leave: { zone: 'bees', radius: 2.8, dur: 150 } } }
+      ]
+    },
+    // 포격: 땅에서 죽순이 솟아 적을 멈칫시킨다(느린 곡사와 같은 틀. 곡사는 한가운데 맞은 적을 밀지 못해 밀침은 손 스킬에만 둔다). 손 스킬로 줄을 갈라 잠깐 대나무 벽을 세운다
+    {
+      id: 'bambooPlanter', no: 108, name: '죽순 심기꾼', tier: 1, price: 90, hand: 3, tribe: 'sprout', group: 'siege', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'M', radius: 0.48, weight: 4, hp: 88, armor: 0, speed: 2.3, accel: 8, sight: 8, line: 2, slides: false },
+      attack: { kind: 'lob', dtype: 'impact', damage: 9.5, range: 8, minRange: 2.5, cooldown: 90, windup: 24, backswing: 10,
+        flight: 36, rIn: 0.7, rOut: 1.3, acquire: 8, prefer: 'cluster', reveal: 30, onHit: { stun: 10 }, kite: 4 },
+      skillSlots: 1, equipped: ['bambooLine'],
+      runes: [],
+      packs: [{ name: '줄 가르기', skills: ['bambooLine'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽 near 칸 앞에서부터 range 칸의 줄에 delay 스텝 뒤 죽순이 솟는다: 줄 위의 적을 옆으로 밀치고 멈칫시키며,
+        // 대나무 벽 count 토막(토막 length 칸, 사이 gap 칸)이 life 스텝 남는다. 벽은 눈벽과 같은 틀이고(엔진의 b.walls) 불 장판에 탄다. 한 사람에 cap 토막까지
+        { id: 'bambooLine', name: '죽순 줄', use: '고른 쪽에 죽순을 줄지어 솟게 해 적을 밀치고, 잠깐 대나무 벽으로 적의 줄을 가른다. 뭉쳐 오는 적에게', cast: 'dir', who: 'one', windup: 20, cooldown: 660, bot: { every: 600, line: { reach: 7, half: 0.7, least: 110 } },
+          p: { near: 1.0, range: 6.4, width: 1.4, delay: 45, dtype: 'impact', damage: 12, knock: 1.1, stun: 12, backswing: 10,
+            wall: { count: 3, length: 1.8, gap: 0.5, thick: 0.5, hp: 70, life: 180, cap: 6 } } }
       ]
     }
   ];

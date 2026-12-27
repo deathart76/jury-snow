@@ -5,8 +5,9 @@
   'use strict';
   const SPS = 30, H = {};
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
-  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60 }, NORMAL = 40;
-  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern']);
+  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60 }, NORMAL = 40;
+  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle', 'hop']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern']);
+  const BURN = { fireLine: 1, foxLap: 1 }; // 불 장판으로만 때리는 기술. 새로 불씨가 붙은 적을 센다
   const SOOTHE = { springRain: 'on', bonfire: 'on', snowHeap: 'on' }; // 손으로 놓은 자리에서 나은 친구를 센다
   let b = null, me = 0, tally = null, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
   H.start = (battle, player) => { b = battle; me = player; casts = []; by = new Map(); left = []; H.best = null; tally = H.tally = { n: 0, hit: 0, down: 0, mend: 0 }; };
@@ -15,7 +16,7 @@
     if (e.k === 'hand') {
       const u = b.units[e.id]; if (u.owner !== me || (G.pilot && G.pilot.cast(e.id))) return; // 부관이 시킨 것은 내 솜씨가 아니다
       let c = casts.find((q) => q.skill === e.skill && q.slot === u.slot && b.now - q.t < SPS); // 1초 안에 잇따라 나간 같은 기술은 한 번 누른 것이다
-      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '', well: new Set(), spot: null }; casts.push(c); tally.n++; }
+      if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '', well: new Set(), spot: null, hot: BURN[e.skill] ? new Set(b.units.filter((v) => v.ember > 0).map((v) => v.id)) : null, shown: 0 }; casts.push(c); tally.n++; }
       c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
     if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
@@ -25,7 +26,7 @@
     if (e.k === 'heal') { const v = b.units[e.id]; if (v.team === b.players[me].team) for (const c of casts) if (c.spot && b.now <= c.till && !c.well.has(e.id) && Math.hypot(v.x - c.spot.x, v.y - c.spot.y) <= c.spot.r + v.r) { c.well.add(e.id); tally.mend++; c.fresh = true; } return; }
     if (e.k !== 'hit' && e.k !== 'die') return;
     const v = b.units[e.id], c = by.get(e.by); if (!c || b.now > c.till || v.team === b.players[me].team || v.guide) return;
-    if (e.k === 'die') { if (!c.ids.has(e.id) || c.down.has(e.id)) return; c.down.add(e.id); tally.down++; } else { if (!mine(e) || !(G.noFog || b.visible(b.players[me].team, v))) return; if (!c.ids.has(e.id)) { c.ids.add(e.id); tally.hit++; } }
+    if (e.k === 'die') { if (!c.ids.has(e.id) || c.down.has(e.id)) return; c.down.add(e.id); tally.down++; } else { if (!(mine(e) || (c.hot && e.how === 'ember' && !c.hot.has(e.id))) || !(G.noFog || b.visible(b.players[me].team, v))) return; if (!c.ids.has(e.id)) { c.ids.add(e.id); tally.hit++; } }
     c.fresh = true;
   };
   // 이 판에서 손으로 쓴 기술의 몫. best: 가장 많이 맞힌 한 번(쓰러뜨린 수를 앞세운다). 결과 화면이 읽는다
@@ -35,9 +36,11 @@
     for (const c of casts) if (c.fresh) {
       c.fresh = false;
       if (c.spot && c.well.size > 1) { if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text); G.V.say(c.spot.x, c.spot.y - 0.8, `${c.well.size}명 나아요!`, '#8dffb0', Math.min(36, 21 + c.well.size * 1.2), 1.5); c.text = G.V.texts[G.V.texts.length - 1]; continue; }
-      const n = c.ids.size, down = c.down.size; if (n < 2 && !down && !c.hero) continue; // 한 명 맞힌 것은 맞는 모습으로 충분하다
+      const n = c.ids.size, down = c.down.size; if (!n) continue;
       const l = [...c.ids].map((id) => b.units[id]), x = l.reduce((s, u) => s + u.x, 0) / n, y = l.reduce((s, u) => s + u.y, 0) / n;
-      const text = `${n}명 맞음!${down ? ` ${down}명 쓰러짐` : ''}${c.cut >= SPS ? ` · ${Math.round(c.cut / SPS)}초 빨리 다시` : ''}`, size = Math.min(40, 22 + n * 1.6 + down * 2);
+      const text = `${n}명 ${c.hot ? '불붙음' : '맞음'}!${down ? ` ${down}명 쓰러짐` : ''}${c.cut >= SPS ? ` · ${Math.round(c.cut / SPS)}초 빨리 다시` : ''}`, size = n < 2 && !down && !c.hero ? 19 : Math.min(44, 24 + n * 2 + down * 2);
+      if (n >= 2) for (const u of l.slice(c.shown, 12)) G.V.ring(u.x, u.y, u.r + 0.7, '#ffd23c', 0.45);   // 누가 맞았는지 금빛 고리로
+      if (n >= 3 && c.shown < 3 && G.W.onScreen(G.W.toScreen(x, y))) G.W.shake(Math.min(1, 0.35 + n * 0.05)); c.shown = n;
       if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text);
       G.V.say(x, y - 0.8, text, down ? '#ffd23c' : '#ffffff', size, 1.5); c.text = G.V.texts[G.V.texts.length - 1];
     }

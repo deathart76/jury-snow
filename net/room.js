@@ -82,6 +82,7 @@
   // 문제가 있으면 설명하는 글, 없으면 ''
   function armyTrouble(a) {
     if (!a || !a.slots.length) return '부대를 받지 못했어요';
+    if (a.slots.some(function (s) { const u = window.SnowUnits.all().find(function (q) { return q.id === s.unit; }); return u && u.draft; })) return '아직 나오지 않은 병종이 있어요';
     try { const why = window.SnowBattle.checkArmy(a); if (!why) window.SnowBattle.create({ players: [a, a], events: false }); return why; } catch (e) { return '부대를 읽지 못했어요'; }
   }
 

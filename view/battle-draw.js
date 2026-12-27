@@ -74,7 +74,7 @@
     V.outside = 0; const s = b.storm(); if (!s.permille || b.over || G.watching) return;
     for (const u of b.live) { if (u.owner !== V.player || u.guide || Math.hypot(u.x - s.x, u.y - s.y) <= s.r) continue; V.outside++; const q = V.units.get(u.id); floor.lay(q.rx, q.ry, u.r + 0.5, '#ff3d1f', 0.4 + 0.3 * Math.sin(t * 9), 0.0135); }
   }
-  V.now = () => now; V.say = say; V.focus = null; V.puff = (x, y, h, n, spread, r, hex = '#ffffff', life = 0.42) => { if (V.fx.length < 260) V.fx.push({ k: 'puff', x, y, h, n, spread, r, hex, life, t: now, s: Math.random() * 9 }); };
+  V.now = () => now; V.say = say; V.focus = null; V.ring = (x, y, r, hex, life) => { if (V.fx.length < 260) V.fx.push({ k: 'ring', x, y, r, hex, life, t: now }); }; V.puff = (x, y, h, n, spread, r, hex = '#ffffff', life = 0.42) => { if (V.fx.length < 260) V.fx.push({ k: 'puff', x, y, h, n, spread, r, hex, life, t: now, s: Math.random() * 9 }); };
 
   // ───────── 한 스텝이 끝난 뒤: 자리 적기와 사건 읽기 ─────────
   // 상대 영웅을 처음 본 때 한 번만 알린다. 안개 속에 있는 동안은 알리지 않는다
@@ -437,9 +437,9 @@
     if (!G.noFog) for (const g of b.ghosts[me].values()) { const p = W.toScreen(g.x, g.y, 1.5); text('?', p.x, p.y, 17, '#ffd7cf', 0.9); }
     for (const [id] of targets) { const u = G.Ruse.find(id), s = V.units.get(id); if (!u || !u.alive || !s.seen) continue; const p = W.toScreen(s.rx, s.ry, (G.M.UNITS[u.guide ? 'scout' : u.type].top || 1.3) + 0.45), y = p.y - (G.hover === id ? 26 : 8) - Math.abs(Math.sin(wall * 5)) * 6; o2.fillStyle = '#ff3d1f'; o2.strokeStyle = '#ffffff'; o2.lineWidth = 3; o2.lineJoin = 'round'; o2.beginPath(); o2.moveTo(p.x - 9, y - 11); o2.lineTo(p.x + 9, y - 11); o2.lineTo(p.x, y); o2.closePath(); o2.stroke(); o2.fill(); } // 노리는 적 위의 화살
     G.Items.paint(o2, text);
+    if (G.friends.net() && !b.over) names();
     V.texts = V.texts.filter((m) => wall - m.t < m.life); for (const m of V.texts) { const k = (wall - m.t) / m.life, p = W.toScreen(m.x, m.y, 1.5 + k * 0.7); if (p.y > -40 && p.y < 128 && Math.abs(p.x - W.w / 2) < 270) p.y = 128; /* 위의 시계와 예비대 줄에 가리지 않게 */ text(m.text, p.x, p.y, m.size * (k < 0.15 ? 0.7 + k * 2 : 1), m.color, 1 - k * k); }
     for (const q of b.balls) { const p = W.toScreen(q.x, q.y, 1.25), left = Math.ceil(q.t / SPS); if (W.onScreen(p)) text(String(left), p.x, p.y, left < 2 ? 24 : 19, q.team === me ? '#ffe08a' : '#ffb3a3'); }
-    if (G.friends.net() && !b.over) names();
     G.Input.overlay(o2, text); G.Sneak.draw(o2); if (G.Input.mouseTip) mouse(G.Input.mouseTip);
     if (V.flare && !W.onScreen(W.toScreen(V.flare.x, V.flare.y), 20)) { const p = edge(V.flare, '#ffc93c', 7, 0.95); text('조명 폭죽', clamp(p.x, 50, W.w - 50), p.y + (p.y > W.h / 2 ? -26 : 34), 13, '#ffffff'); }
     // 부대가 다음 원 밖에 있으면 안전한 쪽을 가리킨다

@@ -121,7 +121,10 @@ window.SnowGame = window.SnowGame || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(conf)); } catch (e) { /* 저장 못 해도 계속한다 */ } };
 
   // 엔진과 모형이 모두 준비된 병종만
+  // draft: 만드는 중이라 아직 고를 수 없는 병종. 내 컴퓨터에서 ?draft=1 로만 본다. 방에서는 net/room.js 의 armyTrouble 이 따로 막는다
+  const drafts = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /[?&]draft=1/.test(location.search);
   const usable = D.all().filter((u) => {
+    if (u.draft && !drafts) return false;
     if (!T.ids().includes(u.tribe || 'snow')) return false;
     if (!M.UNITS[u.id]) return false;
     const slots = [{ unit: u.id, count: 1 }]; if (u.hero) slots.push({ unit: 'thrower', count: 1 }); // 영웅만으로는 시작할 수 없다
