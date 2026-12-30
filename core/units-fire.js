@@ -171,7 +171,7 @@
     // ───────── 셋째 묶음 ─────────
     // 사수: 맞은 적 뒤로 한 줄을 꿰뚫는다(뒤의 적 max 명까지 피해의 permille‰ 와 불씨). 손 스킬로 길게 꿰뚫는 큰 불꽃을 쏘고 반동으로 물러난다
     {
-      id: 'rocketeer', no: 209, name: '불꽃 쏘기꾼', tier: 1, price: 75, hand: 2, tribe: 'fire', group: 'shot', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      id: 'rocketeer', no: 209, name: '불꽃 쏘기꾼', tier: 1, price: 75, hand: 2, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.40, weight: 2, hp: 52, armor: 0, speed: 3.3, accel: 16, sight: 8, line: 1, slides: false },
       attack: { kind: 'direct', dtype: 'impact', damage: 8.5, range: 5.5, cooldown: 60, windup: 10, backswing: 8,
         projSpeed: 16, acquire: 6.5, prefer: 'near', onHit: { ember: 1, pierce: { reach: 2.6, half: 0.45, permille: 600, ember: 1, max: 3 } }, kite: 4 },
@@ -186,7 +186,7 @@
     },
     // 기동: 불 깡통을 돌리며 둘레를 계속 친다. 쉬지 않고 칠수록 빨라지고(whirl: 회전 단), 멈칫하거나 떠밀리면 처음부터다. 손 스킬로 그동안의 단만큼 큰 불 고리를 터뜨린다
     {
-      id: 'whirler', no: 210, name: '쥐불꾼', tier: 1, price: 80, hand: 2, tribe: 'fire', group: 'move', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      id: 'whirler', no: 210, name: '쥐불꾼', tier: 1, price: 80, hand: 2, tribe: 'fire', group: 'move',
       body: { size: 'M', radius: 0.46, weight: 4, hp: 105, armor: 0, speed: 4.0, accel: 14, sight: 7, line: 0, slides: false },
       attack: { kind: 'sweep', dtype: 'impact', damage: 4.0, range: 0.5, cooldown: 36, windup: 6, backswing: 6,
         radius: 1.2, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
@@ -219,10 +219,10 @@
     },
     // 사수: 맞은 적이 고구마를 들고 곁의 적에게 떠넘긴다(onHit.pass). 뭉친 적일수록 끝까지 넘어간다
     {
-      id: 'potatoSeller', no: 212, name: '군고구마 장수', tier: 1, price: 55, hand: 2, tribe: 'fire', group: 'shot', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      id: 'potatoSeller', no: 212, name: '군고구마 장수', tier: 1, price: 55, hand: 2, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 62, armor: 0, speed: 3.2, accel: 20, sight: 8, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'impact', damage: 5.0, range: 5, cooldown: 45, windup: 5, backswing: 6,
-        projSpeed: 13, acquire: 6, prefer: 'cluster', kite: 3, onHit: { ember: 1, pass: { n: 3, r: 1.8, steps: 20, permille: 700, body: { snow: 1 } } } },
+        projSpeed: 13, acquire: 6, prefer: 'cluster', kite: 3, onHit: { ember: 1, pass: { n: 3, r: 1.3, steps: 20, permille: 700, body: { snow: 1 } } } },
       skillSlots: 1, equipped: ['bigPotato'],
       runes: [],
       packs: [{ name: '왕고구마', skills: ['bigPotato'], runes: [null] }],

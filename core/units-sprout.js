@@ -193,8 +193,8 @@
     // 앞줄: 가시 덤불 몸. 붙어서 때린 적이 때릴 때마다 찔린다(thorn). 불씨가 붙어 있는 동안은 가시가 타서 안 찔린다. 손 스킬로 가시밭을 깐다
     {
       id: 'bramble', no: 109, name: '찔레지기', tier: 1, price: 70, hand: 2, tribe: 'sprout', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
-      body: { size: 'M', radius: 0.50, weight: 6, hp: 165, armor: 0, speed: 2.5, accel: 10, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 6, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
+      body: { size: 'M', radius: 0.50, weight: 6, hp: 195, armor: 0, speed: 2.5, accel: 10, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 7.5, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
         acquire: 5, prefer: 'near', onHit: { slow: 25, slowDur: 30 } },
       thorn: { damage: 2.4, dtype: 'impact' },
       skillSlots: 1, equipped: ['thornPatch'],
@@ -209,8 +209,8 @@
     // 기동: 작고 빠른 떼. 혼자서는 약하다. 스킬 영차로 곁의 개미들이 함께 적 하나를 들어 우리 캠프 쪽으로 옮긴다(손을 보탠 개미가 많을수록 멀리)
     {
       id: 'ant', no: 110, name: '개미 일꾼', tier: 1, price: 30, hand: 2, tribe: 'sprout', group: 'move', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
-      body: { size: 'S', radius: 0.30, weight: 1, hp: 44, armor: 0, speed: 5.0, accel: 24, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 3.4, range: 0.4, cooldown: 18, windup: 3, backswing: 4,
+      body: { size: 'S', radius: 0.30, weight: 1, hp: 56, armor: 0, speed: 5.0, accel: 24, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 4.4, range: 0.4, cooldown: 18, windup: 3, backswing: 4,
         acquire: 5.5, prefer: 'near' },
       skillSlots: 1, equipped: ['heave'],
       runes: [],
@@ -241,9 +241,9 @@
     },
     // 지원: 꽃가루를 뿜어 재채기시킨다. 평타에 맞은 적은 드러난다
     {
-      id: 'pollener', no: 112, name: '꽃가루꾼', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'help', draft: true,   // 아직 공개 전
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 80, armor: 0, speed: 2.8, accel: 16, sight: 8, line: 2, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 2, range: 4.5, cooldown: 36, windup: 4, backswing: 6,
+      id: 'pollener', no: 112, name: '꽃가루꾼', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'help',
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 96, armor: 0, speed: 2.8, accel: 16, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.2, range: 4.5, cooldown: 36, windup: 4, backswing: 6,
         projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { reveal: 90 }, kite: 3.5 },
       skillSlots: 1, equipped: ['pollenCloud'],
       runes: [],
