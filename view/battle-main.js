@@ -21,7 +21,7 @@
   const front = (k) => { const c = G.battle.players[V.player].camp, [x, y] = W.field.flag, d = Math.hypot(x - c.x, y - c.y) || 1; return [c.x + (x - c.x) / d * k, c.y + (y - c.y) / d * k]; };
   G.watching = false;
   // G.tale: 이 판의 이야기. out[사람]: 다 쓰러진 스텝, by[누가][누구를]: 쓰러뜨린 수, storm[누구]: 눈폭풍에 쓰러진 수. 맞추느라 전투를 다시 만들어도(net 의 rebuilt) 이어 간다
-  function enter(o) { const same = o.net && o === G.match; G.watching = false; const b = o.battle || make(o); G.match = o; G.battle = b; W.build(b, o.me); if (!same) W.setZoom(conf.zoom || 1); V.start(b, o.me); I.reset(); G.sel.clear(); G.hover = undefined; W.jump(...front(3)); bank = 0; if (!same) { trend = []; G.tale = { out: [], by: b.players.map(() => b.players.map(() => 0)), storm: b.players.map(() => 0) }; } endAt = 0; said = false; V.after = 0; }
+  function enter(o) { const same = o.net && o === G.match; G.watching = false; if (G.lifted) { G.lifted = G.noFog = false; W.fog.on = true; } /* 구경하느라 걷은 안개를 되돌린다 */ const b = o.battle || make(o); G.match = o; G.battle = b; W.build(b, o.me); if (!same) W.setZoom(conf.zoom || 1); V.start(b, o.me); I.reset(); G.sel.clear(); G.hover = undefined; W.jump(...front(3)); bank = 0; if (!same) { trend = []; G.tale = { out: [], by: b.players.map(() => b.players.map(() => 0)), storm: b.players.map(() => 0) }; } endAt = 0; said = false; V.after = 0; }
   G.start = (o) => {
     G.pilot.reset(); G.seed = o.seed; enter(o); G.setLevel(conf.level); if (!o.bots.length) { G.speed = 1; if (o.alone) o.net.held = false; G.noFog = false; W.fog.on = true; }
     G.playing = true; G.paused = false; G.Ease.start(); document.getElementById('paused').hidden = true; I.all(); UI.battle(); I.lookAt(...front(4)); { const map = window.SnowMapPick.of(W.field), [x, y] = front(11), at = front(4)[1]; if (map) V.say(x, Math.max(at - 2.5, y), map.name, '#ffffff', 32, 2.6); }
@@ -56,7 +56,7 @@
     if (G.watching && G.match.net.fast && rushed !== b && !b.over) { rushed = b; UI.watch('봇끼리 남았어요. 끝까지 네 배로 빨리 보여 줘요'); }
     if (G.watching || !G.match.net || b.over || b.players.length < 3 || !G.friends.down(b, b.players[V.player])) return; const pal = b.teams < 3 && b.players.find((p) => p.id !== V.player && p.team === mine(b));
     if (pal) { G.watching = true; I.cancel(); G.sel.clear(); UI.watch(`내 병사는 다 쓰러졌어요. ${G.friends.sir(pal.id, true)}이 아직 싸우고 있어요`); G.friends.follow(b, pal.id); return; }
-    G.watching = G.noFog = true; W.fog.on = false; I.cancel(); G.sel.clear(); W.zoom = W.far(); W.jump(...W.field.flag); UI.watch('다 쓰러졌어요. 왼쪽 위의 이름을 누르면 그 부대를 볼 수 있어요'); }
+    G.lifted = !G.noFog; G.watching = G.noFog = true; W.fog.on = false; I.cancel(); G.sel.clear(); W.zoom = W.far(); W.jump(...W.field.flag); UI.watch('다 쓰러졌어요. 왼쪽 위의 이름을 누르면 그 부대를 볼 수 있어요'); }
   function frame(at) {
     requestAnimationFrame(frame); const t0 = performance.now(); const real = Math.min(0.1, Math.max(0, (at - last) / 1000)); last = at; if (G.playing && G.match.net) G.match.net.pump(); const b = G.battle; if (!b) return; W.time += real;
     let dt = 0; if (G.playing && G.match.net) { dt = b.over ? 0 : real; bank = G.match.net.alpha() * STEP; spectate(b); } else if (G.playing && !G.paused && !b.over) { dt = real * G.speed; bank += dt; let n = 0; while (bank >= STEP && !b.over && n < 12) { step(); bank -= STEP; n++; } if (n === 12) bank = 0; } // 뒤처지면 따라잡지 않고 버린다. 멈칫한 뒤 갑자기 빨라지지 않게

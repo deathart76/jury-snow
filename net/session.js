@@ -25,7 +25,8 @@
     constructor(o) {
       this.o = o; this.node = o.node; this.hooks = o.hooks; this.host = !o.code;
       this.id = N.newId(); this.build = N.build();
-      this.links = new Map();       // 방장: id → { link, seen }
+      this.links = new Map();       // 방장: id → { link, seen, machine }
+      this.kicked = new Set();      // 방장: 내보낸 사람의 브라우저 표. 방장이 바뀌면 잊는다
       this.up = null; this.upSeen = 0;
       this.room = null; this.match = null; this.closed = false; this.moving = false;
       this.beat = 0;
@@ -59,7 +60,7 @@
           if (!m.room || m.room.build !== this.build) { link.send({ k: 'bye' }); link.close(); return fail('방장과 게임 판본이 달라요.', 'build', m.room && m.room.build); }
           clearTimeout(t); this.follow(link); this.room = N.readSides(m.room); this.hooks.room(this.room); ok();
         };
-        link.send({ k: 'hi', id: this.id, name: this.o.name, device: this.o.device, build: this.build, addr: this.node.addr });
+        link.send({ k: 'hi', id: this.id, name: this.o.name, device: this.o.device, build: this.build, addr: this.node.addr, machine: N.machine() });
       });
     }
     follow(link) {
@@ -81,7 +82,7 @@
         if (no && no.kind === 'build' && this.hooks.stale) this.hooks.stale({ name: N.cleanName(m.name) || '친구', who: N.older(m.build) });
         if (no) { link.send(Object.assign({ k: 'no' }, no)); setTimeout(() => link.close(), 500); return; }
         id = m.id;
-        this.links.set(id, { link: link, seen: performance.now() });
+        this.links.set(id, { link: link, seen: performance.now(), machine: typeof m.machine === 'string' ? m.machine : '' });
         this.room.seats.push(this.seat(id, this.freeName(N.cleanName(m.name) || '친구'), String(m.addr)));
         this.room.size = Math.max(this.room.size, this.room.seats.length); this.fitMap();
         link.send({ k: 'in', room: this.room });
@@ -93,6 +94,7 @@
       if (!this.host || !R) return { kind: 'missing', msg: '여기는 방장이 아니에요. 코드를 다시 확인해 주세요.' };
       if (m.device !== R.device) return { kind: 'device', msg: N.refuse(R.device) };
       if (m.build !== this.build) return { kind: 'build', build: this.build, msg: '친구와 게임 판본이 달라요. ' + (N.older(m.build) === 'them' ? '새로고침한 뒤 다시 들어와 주세요. 1분 뒤에도 같으면 Shift 를 누른 채 새로고침해 주세요.' : '방장과 함께 새로고침한 뒤 다시 들어와 주세요.') };   // 도장이 없던 옛 판은 이 글을 그대로 띄운다
+      if (this.kicked.has(m.machine)) return { kind: 'kicked', msg: '방장이 내보낸 방이라 다시 들어갈 수 없어요.' };
       if (R.phase !== 'lobby' || this.asking) return { kind: 'busy', msg: '지금 싸우는 중이에요. 이 판이 끝나면 들어올 수 있어요.' };
       if (R.seats.length >= N.MAX) return { kind: 'full', msg: '방이 꽉 찼어요. 한 방에 ' + N.MAX + '명까지예요.' };
       if (typeof m.id !== 'string' || !m.id || R.seats.some((s) => s.id === m.id)) return { kind: 'twice', msg: '이미 들어와 있어요.' };
@@ -127,6 +129,15 @@
       if (this.match && !this.match.battle.over) this.lose(id, seat ? seat.name : '친구');
       this.tell();
       this.tryGo();
+    }
+    // 방장이 대기실에서 내보낸다. 까닭을 받을 틈을 주고 연결을 닫는다
+    kick(id) {
+      const l = this.links.get(id);
+      if (!this.host || !l || this.room.phase !== 'lobby' || this.asking) return;
+      if (l.machine) this.kicked.add(l.machine);
+      l.link.send({ k: 'kick' }); this.links.delete(id); setTimeout(() => l.link.close(), 500);
+      this.room.seats = this.room.seats.filter((s) => s.id !== id);
+      this.tell();
     }
     lose(id, name) { this.match.left(id); this.all({ k: 'gone', id: id }); this.notice(name + N.tail(name) + '이 나갔어요. 봇이 이어서 싸워요'); }
     notice(msg) { this.all({ k: 'note', msg: msg }); this.hooks.note(msg); }
@@ -232,6 +243,7 @@
         case 'go': if (M) M.go(); return;
         case 'gone': if (M) M.left(m.id); return;
         case 'close': this.hostLost(); return;
+        case 'kick': this.end('방장이 방에서 내보냈어요.', true); return;
         default: if (M) M.fromHost(m);
       }
     }
@@ -330,7 +342,7 @@
     // ── 나가기 ──
     leave() { if (this.closed) return; if (this.host) this.all({ k: 'close' }); else if (this.up) this.up.send({ k: 'bye' }); this.shut(); }
     quit(msg) { if (this.up) this.up.send({ k: 'bye' }); this.end(msg); }
-    end(msg) { if (this.closed) return; this.shut(); this.hooks.over(msg); }
+    end(msg, out) { if (this.closed) return; this.shut(); this.hooks.over(msg, out === true); }
     shut() { this.closed = true; this.stopClock(); if (this.match) this.match.close(); setTimeout(() => this.node.close(), 200); }
   }
 

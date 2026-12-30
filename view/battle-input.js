@@ -252,7 +252,7 @@
   let clickAt = 0, clickId = -1, clickX = 0, clickY = 0, pan = null; const which = (e) => (e.button === 2 && e.ctrlKey ? 0 : e.button); // 맥에서 Ctrl+누르기를 오른쪽으로 바꾸는 브라우저가 있다
   document.addEventListener('contextmenu', (e) => { if (G.playing || e.target === view) e.preventDefault(); });
   view.addEventListener('mousedown', (e) => {
-    e.preventDefault(); if (!live()) return; hover(e); I.shift = e.shiftKey; const key = which(e), p = W.toField(e.clientX, e.clientY);
+    e.preventDefault(); if (document.activeElement && document.activeElement.type === 'range') document.activeElement.blur(); if (!live()) return; hover(e); I.shift = e.shiftKey; const key = which(e), p = W.toField(e.clientX, e.clientY);
     if (key === 1) { pan = { x: e.clientX, y: e.clientY }; return; }
     if (key === 2) { if (G.conf.mouseTip < 9) { G.conf.mouseTip = 9; G.save(); } I.mouseTip = null; if (I.aim) { cancel(); return; } const foe = aimed(e.clientX, e.clientY); const pal = foe || G.Items.hover(I.cursor) ? null : palAt(e.clientX, e.clientY); if (pal) follow(pal.id, p); else order(p, foe ? foe.id : undefined, 'move'); return; }
     if (key === 0 && !I.aim && onHome(e.clientX, e.clientY)) { I.lookAt(core.x, core.y); learn('scroll'); return; } // 화면 밖 '내 부대' 화살표
@@ -311,7 +311,7 @@
   }
   const KEY = { KeyA: () => I.aimAt('amove'), KeyM: () => I.aimAt('move'), KeyP: () => I.aimAt('patrol'), KeyS: act.stop, KeyH: act.hold, Space: lastEvent, Escape: () => { if (I.aim) cancel(); else G.UI.escape(); }, F10: () => G.UI.pause(), F1: () => G.UI.help() };
   addEventListener('keydown', (e) => {
-    I.shift = e.shiftKey; if (e.metaKey) keys.clear(); if (!G.playing || e.target.tagName === 'INPUT') return; if (e.code === 'Tab') { if (e.altKey || e.ctrlKey) return; e.preventDefault(); nextFront(e.shiftKey ? -1 : 1); return; } // 다음 병종을 앞에. 초점이 단추로 옮겨 가 글쇠를 빼앗기는 것도 막는다
+    I.shift = e.shiftKey; if (e.metaKey) keys.clear(); if (!G.playing || (e.target.tagName === 'INPUT' && (e.target.type !== 'range' || /^Arrow/.test(e.code)))) return; /* 보기 설정의 막대를 만진 뒤에도 단축키는 듣는다 */ if (e.code === 'Tab') { if (e.altKey || e.ctrlKey) return; e.preventDefault(); nextFront(e.shiftKey ? -1 : 1); return; } // 다음 병종을 앞에. 초점이 단추로 옮겨 가 글쇠를 빼앗기는 것도 막는다
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (digit && !e.metaKey) { e.preventDefault(); if (e.repeat) return; const n = Number(digit[1]); if (e.altKey || e.ctrlKey) assign(n, 'new'); /* Alt: 윈도우 브라우저가 Ctrl+숫자를 가져갈 때 쓴다 */ else if (e.shiftKey) assign(n, 'add'); else recall(n); return; }
     if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) squad('all'); return; } // 전체 고르기. 스타크래프트1 에는 없지만 한 부대가 50명이라 사용자가 넣기로 했다
     if (/^F[2-4]$/.test(e.code) && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) seat(e.code, e.shiftKey); return; }

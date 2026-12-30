@@ -89,3 +89,4 @@ body{margin:0}body:has(#lobby:not([hidden])) #setup{visibility:hidden}
 #lobby .veil{grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-self:start;font-size:14px;font-weight:700;color:var(--dim);cursor:pointer}#lobby .veil input{width:17px;height:17px;min-height:0;margin:0;accent-color:#d94f7c;cursor:pointer}
 /* 랜덤이 나온 뒤 부대를 고르는 화면 */
 #lobby .count{margin-left:auto;font-size:30px;font-weight:900;color:#c23a68;font-variant-numeric:tabular-nums}#lobby .rest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 16px;font-size:14px;color:var(--dim)}#lobby .rest span{padding:4px 11px;border-radius:99px;background:#e8f1fd;color:var(--dark);font-weight:700}
+#lobby button.out{right:auto;left:4px;color:var(--dim)}#lobby button.out.sure{background:#fff1e6;color:#a02713;border-color:#e3a58f}

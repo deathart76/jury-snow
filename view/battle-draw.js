@@ -23,7 +23,7 @@
 
   V.doom = doom; V.hatch = (...a) => strip.lay(...a); // 상대 것이 떨어질 자리와 상대의 빗금 바닥. 다른 파일도 쓴다
 
-  V.start = (battle, player) => { b = battle; G.M.warm(b.units.map((u) => u.type).concat('scout')); /* 싸우다 처음 나온 병종 때문에 멈칫하지 않게 */ me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); if (G.Tribe) G.Tribe.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
+  V.start = (battle, player) => { b = battle; V.stormSaid = null; G.M.warm(b.units.map((u) => u.type).concat('scout')); /* 싸우다 처음 나온 병종 때문에 멈칫하지 않게 */ me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); if (G.Tribe) G.Tribe.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
 
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
@@ -512,7 +512,9 @@
       if (box.isConnected) been = true; else if (been) { c.dispose(); gl.dispose(); gl.forceContextLoss(); return; }
       requestAnimationFrame(loop); if (now - last < 30 || !box.offsetParent) return; t += Math.min(0.1, (now - last) / 1000); last = now; draw();
     };
-    draw(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(loop); return box;
+    draw(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { requestAnimationFrame(loop); return box; }
+    // 움직임을 줄인 컴퓨터: 한 장만 남기고 바로 치운다. 안 치우면 대기실을 열 때마다 쌓여 싸움터 그림이 사라진다
+    const still = document.createElement('canvas'); still.width = w; still.height = h; still.getContext('2d').drawImage(box, 0, 0, w, h); c.dispose(); gl.dispose(); gl.forceContextLoss(); return still;
   };
   V.wall = () => wall;
   G.V = V;

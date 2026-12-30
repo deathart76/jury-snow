@@ -17,9 +17,10 @@
     return matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'phone' : 'pc';
   }
   // 보낼 주소: 발행한 곳의 맨 앞(짧고, 미리 보기 그림이 붙는다). 맨 앞이 없는 file:// 에서는 지금 화면의 주소다
-  function homeUrl(room, local) {
+  // hide: 코드를 가린 방. 받은 사람의 첫 화면에서도 가린다
+  function homeUrl(room, local, hide) {
     const u = new URL(location.href); if (/^http/.test(u.protocol)) u.pathname = u.pathname.replace(/view\/battle\.html$/, '');
-    u.search = u.hash = ''; if (room) u.searchParams.set('room', room); if (local) u.searchParams.set('net', 'local'); return u.href;
+    u.search = u.hash = ''; if (room) u.searchParams.set('room', room); if (room && hide) u.searchParams.set('hide', '1'); if (local) u.searchParams.set('net', 'local'); return u.href;
   }
   // 글을 복사한다. 새 방식이 막힌 브라우저에서는 옛 방식으로 → Promise<됐나>
   function copy(text) {
@@ -63,6 +64,8 @@
   // 컴퓨터가 앉을 편. 시작할 때(session.js)와 대기실의 그림이 같은 차례로 정한다
   function botSides(R) { const l = R.seats.map(function (s) { return { team: s.team }; }), out = []; while (l.length < R.size) { const t = emptier(l); out.push(t); l.push({ team: t }); } return out; }
   function mapTrouble(cfg) { return mapFits(cfg.map, cfg.players.length, cfg.pair === true) ? '' : '사람 수에 맞지 않는 맵이에요'; }
+  // 이 브라우저의 표. 내보낸 사람이 같은 방에 다시 들어오는 것을 막는 데만 쓴다. 뜻 없는 난수라 사람을 알 수 없다
+  function machine() { try { let v = localStorage.getItem('jury-snow-machine'); if (!v) localStorage.setItem('jury-snow-machine', v = newId()); return v; } catch (e) { return ''; } }
   function newId() { return Array.from(crypto.getRandomValues(new Uint32Array(3)), function (n) { return n.toString(36); }).join(''); }
 
   // 받은 부대에서 아는 칸만 옮겨 담는다. 시험용 항목(reserve, positions 등)은 버린다
@@ -122,5 +125,5 @@
     return 'both';
   }
 
-  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, KIN: KIN, kinPool: kinPool, botSides: botSides, device: device, homeUrl: homeUrl, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
+  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, KIN: KIN, kinPool: kinPool, botSides: botSides, device: device, homeUrl: homeUrl, machine: machine, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
 })(window.SnowNet = window.SnowNet || {});

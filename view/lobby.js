@@ -43,7 +43,7 @@
     const L = { solo: false, clash: null, session: null, match: null, screen: '' };
     const HIDE = 'jury-snow-hide'; let hideNext = null; // 접속 코드 가리기
     let tribe = 'snow'; // 고른 진영. 'any' 면 랜덤
-    let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0;
+    let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0, sureT = 0;
     const el = function (tag, props, kids) { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids || []) if (k) e.append(k); return e; };
     const btn = function (text, on, cls) { return el('button', { type: 'button', textContent: text, onclick: on, className: cls || '' }); };
     // 그림 표시. 선 모양은 Jury Run 의 game/ui.js 와 같다
@@ -51,12 +51,19 @@
     const act = function (id, text, on, cls) { const b = btn('', on, cls); b.append(icon(id), text); return b; };
     const title = function (id, text, tag) { return el('div', { className: 'title' }, [icon(id), el(tag || 'h2', { textContent: text })]); };
     // 어느 화면이든 맨 위에는 같은 줄이 있다: 이름표와 게임 방법
+    // 같은 화면을 다시 그릴 때는 떠 있는 알림과 창을 건드리지 않고, 보던 자리와 초점을 되살린다
+    const FOCUS = 'button,select,input', called = function (e) { return e.id || e.getAttribute('aria-label') || e.textContent; };
+    function spot() { const e = document.activeElement; if (!e || !e.matches(FOCUS) || !box.contains(e) || e.closest('dialog')) return null; const k = called(e); return { k: k, n: like(k).indexOf(e) }; }
+    function like(k) { return Array.from(box.querySelectorAll(FOCUS)).filter(function (e) { return called(e) === k; }); }
     function show(id, kids, small) {
+      const same = L.screen === id, was = same ? spot() : null, at = same ? box.scrollTop : 0;
       L.screen = id; const s = el('main', { className: (id === 'home' ? 'home' : 'sheet') + (small ? ' small' : '') }, kids); s.dataset.screen = id;
       const brand = el('div', { className: 'brand', innerHTML: BADGE + '<span>Jury Snow<i>!</i></span>' });
-      box.replaceChildren(el('header', { className: 'bar-top' }, [el('div', {}, [brand, act('book', '게임 방법', how, 'text')])]), s);
+      for (const e of Array.from(box.children)) if (!e.matches('.toast,dialog')) e.remove();
+      box.prepend(el('header', { className: 'bar-top' }, [el('div', {}, [brand, act('book', '게임 방법', how, 'text')])]), s);
       // 긴 이름은 자르지 않고 글자를 줄여 다 보인다
       for (const e of s.querySelectorAll('.nick')) for (let px = 14; e.scrollWidth > e.clientWidth && px >= 9; px--) e.style.fontSize = px + 'px';
+      box.scrollTop = at; const e = was && like(was.k)[was.n]; if (e) e.focus({ preventScroll: true });
     }
     // 게임 방법: 처음 온 사람이 첫 판에 쓸 것만. 나머지는 전투 중 F1 에 있다
     function how() {
@@ -144,7 +151,7 @@
       if (stopWait) return;
       L.solo = solo === true;
       if (root.SnowVersion && root.SnowVersion.mixed) return home('새 판이 올라오는 중이라 게임 파일이 섞였어요. 1분쯤 뒤에 새로고침해 주세요.');
-      const my = ++turn, live = function () { return my === turn; }, only = function (f) { return function (v) { if (live()) f(v); }; }; // 그만둔 뒤에 온 소식은 버린다
+      const my = ++turn, live = function () { return my === turn; }, only = function (f) { return function (v, w) { if (live()) f(v, w); }; }; // 그만둔 뒤에 온 소식은 버린다
       let node = null;
       const more = el('p', { textContent: TIP, hidden: true }), slow = setTimeout(function () { more.hidden = false; }, 8000);
       stopWait = function () { clearTimeout(slow); stopWait = null; };
@@ -158,7 +165,7 @@
         if (!live()) { node.close(); return; }
         if (num('lag', 0) || num('jitter', 0)) N.transports.lag(node, num('lag', 0), num('jitter', 0));
         S = await N.open({ node: node, code: made ? '' : code, want: made ? code : '', name: name || NICK, device: dev, speed: num('speed', 1), items: dev === 'pc' && MAP.ITEMS, level: lastLevel(), rules: num('steps', 0) ? { matchSteps: num('steps', 0) } : undefined,
-          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg) { shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level, kin) { return root.SnowRivals.army(level, n, TRIBES.open ? kin : TRIBES.ids()); } } });
+          hooks: { room: only(room), match: only(battle), note: only(toast), stale: only(function (v) { L.clash = v; if (L.session) room(L.session.room); }), over: only(function (msg, out) { if (out) forget(); shut(); stop(); L.session = null; home(msg); }), army: army, botArmy: function (n, level, kin) { return root.SnowRivals.army(level, n, TRIBES.open ? kin : TRIBES.ids()); } } });
         } catch (e) { if (!again || i > 9 || !live() || (e.kind !== 'taken' && e.kind !== 'missing')) throw e; node.close(); await new Promise(function (ok) { setTimeout(ok, 1200); }); if (!live()) return; } }
         if (!live()) { S.leave(); return; }
         L.session = S; const now = S.room;
@@ -222,13 +229,14 @@
     // ── 방 ──
     function room(R) {
       const S = L.session;
+      if (L.held) { L.late = true; return; }   // 솜씨 막대를 끄는 중이다. 놓은 뒤에 그린다
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
       if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
       const busy = R.picking.length > 0;
       if (L.pick && !busy) L.pick = null;   // 다 골랐거나 방장이 바뀌어 없던 일이 됐다
       if (L.pick) { draw(); return; }
       if (S.mine.kin !== tribe && !S.asking) { S.setKin(tribe); if (S.host) return; }   // 고른 종족을 방에 알린다. 방장은 알리는 순간 이 화면이 다시 그려진다
-      const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby' && !busy, left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
+      const mine = S.mine, host = S.host, rule = host && !busy && !S.asking, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby' && !busy, left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
       // 색은 이 판의 전투에서 내가 볼 색이다(battle-info.js 의 hue 와 같은 차례): 나, 같은 편, 상대 1·2·3
       let foes = 0; const kindOf = function (team, me) { if (me) return 'me'; if (pair) return team === mine.team ? 'pal' : foes++ % 2 ? 'foe3' : 'foe1'; return 'foe' + (++foes); };
       const art = function (kind, name, bot) { return opt.portrait ? el('img', { className: 'art', src: opt.portrait(kind, name, bot), alt: '' }) : null; };
@@ -239,6 +247,8 @@
         const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [art(kind, s.name), TRIBES.open ? el('span', { className: 'kin', textContent: s.kin === 'any' ? '랜덤' : TRIBES.name(s.kin) }) : null, tag(kind, s.name, boss ? '방장' : s.ready ? '준비 완료' : '고르는 중', me ? 'mine' : '')]);
         // 2대2: 방장은 누구든, 나머지는 자기만 옮긴다
         if (pair && calm && (host || me) && R.seats.length > 1 /* 사람이 혼자면 옮겨도 짝과 상대가 봇 그대로다 */) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
+        // 내보낸 사람은 이 방에 다시 못 들어오므로 한 번 더 눌러야 나간다
+        if (rule && calm && !me) { const sure = L.sure === s.id, out = btn(sure ? '정말요?' : '내보내기', function () { if (sure) { L.sure = null; S.kick(s.id); return; } L.sure = s.id; clearTimeout(sureT); sureT = setTimeout(function () { L.sure = null; if (L.session) room(L.session.room); }, 3000); room(S.room); }, 'mini out' + (sure ? ' sure' : '')); out.setAttribute('aria-label', s.name + ' 내보내기'); card.append(out); }
         return card;
       });
       // 컴퓨터 자리: 솜씨는 그 자리에서 고른다. 친구가 들어오면 앞 컴퓨터부터 자리를 내준다
@@ -246,19 +256,20 @@
       const bots = Array.from({ length: nBots }, function (_, i) {
         const label = '봇' + (nBots > 1 ? i + 1 : ''), kind = kindOf(botTeam[i], false), at = Math.max(0, LEVELS.findIndex(function (o) { return o[0] === R.bots[i]; })), name = el('small', { textContent: LEVELS[at][1] });
         // 솜씨는 막대 하나로. 끄는 동안에는 이름만 바뀌고, 놓으면 방에 알린다
-        const s = el('input', { type: 'range', min: 0, max: LEVELS.length - 1, step: 1, disabled: !host, oninput: function () { name.textContent = LEVELS[s.value][1]; }, onchange: function () { const v = LEVELS[s.value][0]; keepLevel(v); S.set({ bot: [i, v] }); } });
+        const s = el('input', { type: 'range', min: 0, max: LEVELS.length - 1, step: 1, disabled: !rule, oninput: function () { name.textContent = LEVELS[s.value][1]; }, onchange: function () { const v = LEVELS[s.value][0]; keepLevel(v); S.set({ bot: [i, v] }); } });
+        s.onpointerdown = function () { if (!s.disabled) L.held = true; };
         s.value = at; s.setAttribute('aria-label', label + ' 솜씨'); s.setAttribute('aria-valuetext', LEVELS[at][1]);
-        const off = host && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
+        const off = rule && !pair && R.size > 2 ? btn('×', function () { S.set({ size: R.size - 1 }); }, 'off') : null;
         if (off) off.setAttribute('aria-label', label + ' 빼기');
         // 종족은 방장이 자리마다 고른다. 나머지는 보기만 한다
-        const race = TRIBES.open ? el('select', { className: 'race', disabled: !host, onchange: function () { S.set({ kin: [i, race.value] }); } }, [{ id: 'any', name: '랜덤' }].concat(TRIBES.LIST).map(function (t) { return el('option', { value: t.id, textContent: t.name }); })) : null;
+        const race = TRIBES.open ? el('select', { className: 'race', disabled: !rule, onchange: function () { S.set({ kin: [i, race.value] }); } }, [{ id: 'any', name: '랜덤' }].concat(TRIBES.LIST).map(function (t) { return el('option', { value: t.id, textContent: t.name }); })) : null;
         if (race) { race.value = R.kin[i]; race.setAttribute('aria-label', label + ' 종족'); }
         const breed = TRIBES.LIST.find(function (t) { return t.id === R.kin[i]; });
         return el('div', { className: 'seat bot' + (breed ? '' : ' any') }, [off, art(kind, '', breed ? breed.face : 'thrower'), race, el('div', { className: 'tag' }, [el('i', { className: kind }), el('b', { className: 'nick', textContent: label }), s, name])]);
       });
       if (!pair) {
         seats.push.apply(seats, bots);
-        for (let i = R.size; i < N.MAX; i++) seats.push(host ? act('plus', '봇', function () { S.set({ size: R.size + 1 }); }, 'seat none') : el('div', { className: 'seat none', textContent: '빈자리' }));
+        for (let i = R.size; i < N.MAX; i++) seats.push(rule ? act('plus', '봇', function () { S.set({ size: R.size + 1 }); }, 'seat none') : el('div', { className: 'seat none', textContent: '빈자리' }));
       }
       const side = function (t) {
         const l = seats.filter(function (e, i) { return R.seats[i].team === t; });
@@ -274,9 +285,9 @@
       const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '경기를 시작하면 종족이 나오고, 그때 부대를 골라요. 넷이 싸우면 아무도 안 고른 종족부터 나와요' }) : null;
       const pickRow = pickCards(all, choice, lock, function (p) { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); });
       // 둘 가운데 하나를 고르는 단추. 방장만 누른다
-      const seg = function (id, list, value) { const e = el('div', { className: 'seg', id: id }, list.map(function (o) { const b = btn(o[1], function () { S.set(o[0]); }); b.disabled = !host; b.setAttribute('aria-pressed', String(o[2] === value)); return b; })); return e; };
+      const seg = function (id, list, value) { const e = el('div', { className: 'seg', id: id }, list.map(function (o) { const b = btn(o[1], function () { S.set(o[0]); }); b.disabled = !rule; b.setAttribute('aria-pressed', String(o[2] === value)); return b; })); return e; };
       const maps = MAP.listFor(N.mapsFor(R.size, pair)).map(function (o) {
-        const b = el('button', { type: 'button', disabled: !host, innerHTML: MAP.pic(o.id) + '<span>' + o.name + '</span>', onclick: function () { S.room.anyMap = o.id === MAP.ANY; S.set(S.room.anyMap ? {} : { map: o.id }); } });
+        const b = el('button', { type: 'button', disabled: !rule, innerHTML: MAP.pic(o.id) + '<span>' + o.name + '</span>', onclick: function () { S.room.anyMap = o.id === MAP.ANY; S.set(S.room.anyMap ? {} : { map: o.id }); } });
         b.setAttribute('aria-pressed', String(o.id === (R.anyMap ? MAP.ANY : R.map))); b.setAttribute('aria-label', o.name + '. ' + o.say); return b;
       });
       const noPhone = dev === 'phone' && !opt.phoneBattle, can = host && calm && !S.asking && !left && fit2 && !noPhone;
@@ -286,7 +297,6 @@
         S.start().then(function () { if (!view && L.session) room(L.session.room); });
       }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비 완료', function () { S.setReady(!mine.ready); }, mine.ready ? 'go ok' : 'go'), { id: 'lobby-ready', disabled: busy });
       const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : busy ? '랜덤을 고른 친구가 부대를 정하는 중이에요. 다 정하면 시작돼요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '함께 싸울 봇과 솜씨를 정하고 시작하세요' : '링크를 보내 친구를 불러요. 친구가 오면 봇이 자리를 비켜 줘요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
-      const at = box.scrollTop, focus = box.contains(document.activeElement) ? Array.from(box.querySelectorAll('button,select')).indexOf(document.activeElement) : -1;
       show('room', [clash(R),
         el('div', { className: 'top' }, [
           title('flag', '게임 대기실', 'h1'),
@@ -304,7 +314,6 @@
             dev === 'pc' ? el('div', { className: 'gift' }, [el('span', { textContent: '하늘 선물' }), seg('lobby-items', [[{ items: true }, '켬', true], [{ items: false }, '끔', false]], R.items)]) : null])]), // 휴대폰 전투 화면은 아직 선물을 그리지 않는다
         el('div', { className: 'foot' }, [start, btn('나가기', leave, 'sub')])
       ]);
-      box.scrollTop = at; if (focus >= 0) { const e = box.querySelectorAll('button,select')[focus]; if (e) e.focus({ preventScroll: true }); }
     }
     // 방장: 판본이 다른 친구를 돌려보낸 뒤 방 위에 남겨 두는 알림. 그 친구가 들어오거나 닫으면 없어진다
     function clash(R) {
@@ -316,7 +325,7 @@
       b.setAttribute('role', 'alert'); return b;
     }
     function share() {
-      N.copy(N.homeUrl(L.session.room.code, isLocal)).then(function (ok) { toast(ok ? '링크를 복사했어요' : L.session.room.hide ? '복사하지 못했어요. 한 번 더 눌러 주세요' : '복사하지 못했어요. 주소창의 주소를 보내 주세요'); });
+      N.copy(N.homeUrl(L.session.room.code, isLocal, L.session.room.hide)).then(function (ok) { toast(ok ? '링크를 복사했어요' : L.session.room.hide ? '복사하지 못했어요. 한 번 더 눌러 주세요' : '복사하지 못했어요. 주소창의 주소를 보내 주세요'); });
     }
     function leave() { const S = L.session; L.session = null; L.clash = null; shut(); stop(); if (S) S.leave(); forget(); home(); }
 
@@ -336,6 +345,11 @@
       view = opt.play(stage, m, function () { stop(); if (L.session) room(L.session.room); }, L.solo) || view;
     }
 
+    // 놓은 값이 방에 전해진 뒤에 미뤄 둔 그리기를 한다
+    const drop = function () { if (L.held) setTimeout(function () { L.held = false; if (L.late) { L.late = false; if (L.session) room(L.session.room); } }); };
+    for (const k of ['pointerup', 'pointercancel', 'blur']) root.addEventListener(k, drop);
+    // 가린 방의 초대 링크로 왔다. 코드를 주소창에서 바로 빼고 이 창에만 적어 둔다
+    if (q.get('hide') === '1') { const c = N.readCode(q.get('room'), dev); if (c) try { sessionStorage.setItem(HIDE, c); q.delete('room'); } catch (e) { /* 못 적으면 코드가 보여도 들어갈 수는 있게 둔다 */ } q.delete('hide'); history.replaceState(null, '', url); }
     root.addEventListener('pagehide', function () { if (L.session) L.session.leave(); });
     back();
     return L;
