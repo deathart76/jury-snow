@@ -254,6 +254,16 @@
     $('groups').replaceChildren(...l.map((g) => quick(`tag${g.on ? ' on' : ''}`, `<b>${g.n}</b>${g.kinds.slice(0, 3).map((k) => face(k)).join('')}<span class="num">${g.c}</span>`, `${g.n}번 부대 부르기 (${g.n})`, () => I.recall(g.n))));
     seatTags();
   }
+  // 고른 병사를 하나씩 보여 주는 판(스타크래프트1 의 여럿 고르기 판). 찬 높이가 남은 체력이다. 눌러서 다친 병사만 빼낼 수 있다
+  let soloKey = '', cells = [];
+  function squadPanel(b) {
+    const box = $('solo'), rank = (u) => (u.guide ? 99 : I.cards.indexOf(u.slot)), l = I.picked().map((id) => b.units[id]).sort((x, y) => rank(x) - rank(y) || x.id - y.id), off = l.length < 2 || !$('aide').hidden || !$('herald').hidden; box.hidden = off; if (off) return;
+    const key = l.map((u) => u.id).join(); if (key !== soloKey) {
+      soloKey = key; box.classList.toggle('many', l.length > 16);
+      cells = l.map((u) => { const e = el('button', '', `<i></i>${face(u.guide ? 'scout' : u.type)}`); e.tabIndex = -1; e.setAttribute('aria-label', `${u.guide ? '길잡이 펭귄' : name(u.type)} 하나만 고르기`); e.tip = `<div><strong>${u.guide ? '길잡이 펭귄' : name(u.type)}</strong><p>누르면 이 병사만, Shift 는 빼기, Ctrl 은 같은 병종만 골라요</p></div>`; e.onpointerdown = (v) => { if (v.button) return; v.preventDefault(); v.stopPropagation(); I.single(u.id, v); }; return { u, e, bar: e.firstChild, at: -1 }; }); box.replaceChildren(...cells.map((o) => o.e));
+    }
+    for (const o of cells) { const at = Math.max(4, Math.round(o.u.hp / o.u.maxHp * 100)); if (at !== o.at) { o.at = at; o.bar.style.height = at + '%'; o.e.classList.toggle('low', at < 35); } }
+  }
   // 번호표는 첫 카드 바로 위에 붙인다. 카드는 가운데로 모이므로 화면 폭마다 자리가 다르다
   function seatTags() { const c = document.querySelector('#squads .squad'); if (c) $('groups').style.left = c.offsetLeft + 'px'; }
   // 앞에 선 병종의 스킬
@@ -318,11 +328,11 @@
       if (hp < o.last - 1) { const t = performance.now(); if (t - o.hurt > 3000) o.began = t; o.hurt = t; } o.last = hp; // 3초 넘게 안 맞다가 맞기 시작할 때 테두리가 한 번 반짝인다
       o.c.classList.toggle('danger', o.slot !== 'all' && o.slot !== 'guide' && on.length > 0 && hp < max * 0.3); o.c.classList.toggle('ouch', performance.now() - o.began < 450 && o.slot !== 'all');
       if (o.slot !== 'guide' && on.length) { const tally = {}; for (const u of on) { const k = u.job ? 'job' : u.target >= 0 && u.order.type !== 'move' ? 'fight' : u.order.type; tally[k] = (tally[k] || 0) + 1; } const k = Object.keys(tally).sort((x, y) => tally[y] - tally[x])[0]; o.doNow = k === 'fight' ? '싸움' : k === 'job' ? '스킬' : DO[k] || ''; if (o.slot === 'all' && !picked) o.doNow = '전체로'; } else o.doNow = o.slot === 'guide' ? (on.length ? '길잡이' : '돌아와요') : king && king.slot === o.slot ? '오는 중' : back && hero.canReturn ? '돌아와요' : '';
-      { const camp = o.slot !== 'guide' && on.length > 0 && on.every((q) => V.waiting.has(q.id)); o.c.classList.toggle('camp', camp); if (camp) o.doNow = campward(on.map((q) => q.id)) === '캠프에' ? '캠프에 있어요' : '캠프 옆이에요'; }
+      { const camp = o.slot !== 'guide' && on.length > 0 && on.every((q) => V.waiting.has(q.id)); o.c.classList.toggle('camp', camp); if (camp) o.doNow = campward(on.map((q) => q.id)) === '캠프에' ? '캠프' : '캠프 옆'; }
       txt(o.n, o.nNow); txt(o.do, o.doNow);
       if (o.dots) for (const q of o.dots) q.e.className = on.some((u) => I.ready(u, q.sk)) ? 'on' : ''; o.s.classList.toggle('front', some > 0 && o.slot === lead);
     }
-    for (const o of cards) if (o.key && o.no) o.key.hidden = !I.plain(o.no); groupTags(b);
+    for (const o of cards) if (o.key && o.no) o.key.hidden = !I.plain(o.no); groupTags(b); squadPanel(b);
     const pick = I.picked().map((id) => b.units[id]), most = (f) => pick.length > 0 && pick.filter(f).length * 2 > pick.length, C = (k, on) => { const e = document.querySelector(`.cmd[data-k=${k}]`); if (e) e.classList.toggle('on', on); return e; }; for (const k of ['amove', 'move', 'patrol']) C(k, !!I.aim && I.aim.kind === k); C('hold', most((u) => u.order.type === 'hold')); { const e = C('retreat', I.fleeing()).querySelector('span:last-child'), n = I.part(), t = n ? `후퇴 ${n}명` : '후퇴'; if (e.textContent !== t) e.textContent = t; } { const e = C('pilot', G.pilot.on).querySelector('span:last-child'), t = G.pilot.on ? '부관이<br>지휘 중' : '부관에게<br>맡기기'; if (e.innerHTML !== t) e.innerHTML = t; } { const e = C('go', !!I.advance), far = I.lost(), n = far ? 0 : I.part(), t = far ? '부대 보기' : n ? `전진 ${n}명` : '전진', s = e.querySelector('span:last-child'); e.classList.toggle('breathe', (I.bored && !G.pilot.on) || (far && !I.follow)); if (s.textContent !== t) s.textContent = t; }
     C('spread', most((u) => u.spread)); // 글은 그대로 두고 켜진 것만 보인다
     const a = I.aim; $('aimBar').hidden = !a; if (a) $('aimBar').firstElementChild.innerHTML = a.kind === 'skill' ? `${a.sk.name}: ${a.sk.cast === 'target' ? '적을' : a.sk.id === 'lineFence' ? '막을 쪽을' : a.sk.id !== 'peaLance' && I.ground.includes(a.sk.id) ? '칠 쪽을' : a.sk.cast === 'dir' ? '쏠 쪽을' : '쓸 자리를'} <b>왼쪽 클릭</b>` : `${{ amove: '싸우며 갈', move: '옮겨 갈', patrol: '오가며 지킬' }[a.kind]} 곳을 <b>왼쪽 클릭</b>`; $('hint').style.visibility = a ? 'hidden' : '';

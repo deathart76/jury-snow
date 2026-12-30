@@ -14,9 +14,11 @@
   // ───────── 고르기 ─────────
   // how: 없음 = 새로 고르기, 'add' = 더하기, 'flip' = 더하기, 이미 모두 골랐으면 빼기
   function pick(ids, how) {
-    const l = Array.from(ids), out = how === 'flip' && l.length > 0 && l.every((id) => G.sel.has(id)); if (!how) { G.sel.clear(); front = null; tabbed = false; } for (const id of l) if (out) G.sel.delete(id); else G.sel.add(id);
+    const l = Array.from(ids), out = how === 'flip' && l.length > 0 && l.every((id) => G.sel.has(id)); if (!how) { G.sel.clear(); front = null; tabbed = false; I.aim = null; /* 다른 부대를 부르면 겨누던 것은 풀린다. 스타크래프트1 과 같다 */ } for (const id of l) if (out) G.sel.delete(id); else G.sel.add(id);
     G.sound('pick'); G.UI.dirty = true;
   }
+  // 고른 병사 판(battle-ui.js 의 squadPanel)에서 하나를 눌렀다. 그 병사만, Shift 는 빼기, Ctrl 은 고른 병사 가운데 같은 병종만
+  I.single = (id, e) => { if (!live() || !alive(id)) return; if (e.shiftKey) pick([id], 'flip'); else pick(e.ctrlKey || e.metaKey ? picked().filter((q) => kindOf(unit(q)) === kindOf(unit(id))) : [id]); learn('squad'); };
   // 여러 병종을 골랐을 때 명령 칸에 스킬이 나오는 병종(앞에 선 병종). 새로 고르면 카드 차례로 첫 병종이고, Tab 으로 바꾼다
   let front = null, tabbed = false; /* Tab 으로 손수 바꿨나 */ const kindOf = (u) => (u.guide ? 'guide' : u.slot), kinds = () => { const on = new Set(picked().map((id) => kindOf(unit(id)))); return I.cards.concat('guide').filter((k) => on.has(k)); };
   // 맨 처음 앞에 서는 병종: 영웅, 손으로 쓰는 스킬이 있는 병종, 카드 차례
@@ -66,10 +68,12 @@
     if (!live()) return false; if (!ids.length) { G.UI.toast('고른 병사가 없어요. ' + I.keyName.all + ' 로 모두 골라요'); G.sound('no'); return false; } if (!SPACING[type]) { halt(ids); if (!queue) leave(ids); }
     still = 0; G.command(Object.assign({ player: V.player, type, units: ids }, extra, queue ? { queue: true } : null)); if (ids.includes(guideId())) I.guideFree = B().now + 600; hop(ids); return true;
   }
+  // 선물을 집으러 곧장 달려갈 한 명. 무리가 함께 가면 대형을 맞추느라 늦게 집는다. 걸어서 가장 빨리 닿을 병사이고, 숨은 병사와 길잡이는 못 집으므로 뺀다. 혼자 골랐으면 -1
+  function fetcher(it) { const l = picked(); if (l.length < 2) return -1; const m = l.map(unit).filter((u) => !u.guide && !(u.stealth && u.stealth.on) && !u.air), slow = (u) => gapTo(u, it) / (G.D.byId[u.type].body.speed || 1); return m.length ? m.reduce((x, y) => (slow(y) < slow(x) ? y : x)).id : -1; }
   // 땅이나 적을 가리켜 명령한다. how: 'move'(가는 동안 안 싸움) | 'amove'(가다가 싸움) | 'patrol'(두 곳을 오감)
   function order(p, target, how, wide) { // wide: 작은 지도에서 찍었다. 선물 그림이 커서 더 넓게 잡는다
     if (!live()) return; if (target !== undefined) { if (send('attack', { target })) { V.focus = { id: target, t: V.wall() }; G.sound('attack'); learn(how === 'amove' ? 'amove' : 'attack'); } return; }
-    p = inside(p); const gift = G.Items.at(p, wide); if (gift) p = { x: gift.x, y: gift.y }; if (send(how, { x: p.x, y: p.y })) { if (gift) G.Items.call(gift); V.mark(how, p.x, p.y); G.sound(how === 'amove' ? 'attack' : 'move'); learn(how); }
+    p = inside(p); const gift = G.Items.at(p, wide); if (gift) p = { x: gift.x, y: gift.y }; const one = gift ? fetcher(gift) : -1, went = one < 0 ? send(how, { x: p.x, y: p.y }) : send(how, { x: p.x, y: p.y }, picked().filter((id) => id !== one)) && send(how, { x: p.x, y: p.y }, [one]); if (went) { if (gift) G.Items.call(gift); V.mark(how, p.x, p.y); G.sound(how === 'amove' ? 'attack' : 'move'); learn(how); }
   }
   const at = () => { const m = middle(picked()); return [m.x, m.y]; }, drop = () => { if (I.aim) cancel(); }; // 다른 명령을 내리면 겨누기는 끝난다
   const plainOrder = (type, word, queue) => { drop(); if (send(type, null, picked(), queue)) { V.say(...at(), word, '#ffffff', 16); G.sound('move'); } };
@@ -254,9 +258,9 @@
   view.addEventListener('mousedown', (e) => {
     e.preventDefault(); if (document.activeElement && document.activeElement.type === 'range') document.activeElement.blur(); if (!live()) return; hover(e); I.shift = e.shiftKey; const key = which(e), p = W.toField(e.clientX, e.clientY);
     if (key === 1) { pan = { x: e.clientX, y: e.clientY }; return; }
-    if (key === 2) { if (G.conf.mouseTip < 9) { G.conf.mouseTip = 9; G.save(); } I.mouseTip = null; if (I.aim) { cancel(); return; } const foe = aimed(e.clientX, e.clientY); const pal = foe || G.Items.hover(I.cursor) ? null : palAt(e.clientX, e.clientY); if (pal) follow(pal.id, p); else order(p, foe ? foe.id : undefined, 'move'); return; }
+    if (key === 2) { if (G.conf.mouseTip < 9) { G.conf.mouseTip = 9; G.save(); } I.mouseTip = null; if (I.aim) { cancel(); return; } const foe = G.Items.hover(I.cursor) ? foeAt(e.clientX, e.clientY, 0) : aimed(e.clientX, e.clientY); /* 선물 위에서는 적을 바로 짚었을 때만 공격이다 */ const pal = foe || G.Items.hover(I.cursor) ? null : palAt(e.clientX, e.clientY); if (pal) follow(pal.id, p); else order(p, foe ? foe.id : undefined, 'move'); return; }
     if (key === 0 && !I.aim && onHome(e.clientX, e.clientY)) { I.lookAt(core.x, core.y); learn('scroll'); return; } // 화면 밖 '내 부대' 화살표
-    if (key !== 0) return; if (I.aim) { const foe = foeAt(e.clientX, e.clientY, 9); strike(p, foe ? foe.id : undefined, foe || G.Items.hover(I.cursor) ? null : palAt(e.clientX, e.clientY)); return; }
+    if (key !== 0) return; if (I.aim) { const foe = foeAt(e.clientX, e.clientY, G.Items.hover(I.cursor) ? 0 : 9); strike(p, foe ? foe.id : undefined, foe || G.Items.hover(I.cursor) ? null : palAt(e.clientX, e.clientY)); return; }
     I.drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, add: e.shiftKey, on: false };
   });
   const onHome = (x, y) => !!V.homeAt && !!core && Math.hypot(V.homeAt.x - x, V.homeAt.y - y) < 28;
