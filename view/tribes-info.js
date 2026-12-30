@@ -19,7 +19,7 @@
       { id: 'beeField', tribe: 'sprout', name: '벌 떼 콩밭', say: '벌 떼로 치유를 끊고 콩을 쏴요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 26], ['beeKeeper', 3, undefined, ['beeSwarm']], ['waterer', 4, undefined, ['springRain']]] },
       { id: 'matches', tribe: 'fire', name: '성냥 소나기', say: '성냥을 던져 불씨를 겹겹이 쌓아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] },
       { id: 'emberBasic', tribe: 'fire', name: '불씨 정석', say: '달라붙어 불씨를 붙여요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 24], ['matcher', 14], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
-      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 18, undefined, ['foxLap']], ['matcher', 14], ['emberKid', 12], ['logger', 4, undefined, ['bonfire']]] },
+      { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 14, undefined, ['foxLap']], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2]] },
       { id: 'coalShield', tribe: 'fire', name: '연탄 방패', say: '재 구름으로 가리고 성냥을 퍼부어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['coalGuard', 6, undefined, ['ashCloud']], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] }
     ],
     // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다

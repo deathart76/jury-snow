@@ -184,6 +184,7 @@
       const S = L.session;
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
       if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
+      if (S.mine.kin !== tribe && !S.asking) { S.setKin(tribe); if (S.host) return; }   // 고른 종족을 방에 알린다. 방장은 알리는 순간 이 화면이 다시 그려진다
       const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby', left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
       // 색은 이 판의 전투에서 내가 볼 색이다(battle-info.js 의 hue 와 같은 차례): 나, 같은 편, 상대 1·2·3
       let foes = 0; const kindOf = function (team, me) { if (me) return 'me'; if (pair) return team === mine.team ? 'pal' : foes++ % 2 ? 'foe3' : 'foe1'; return 'foe' + (++foes); };
@@ -192,7 +193,7 @@
       // 자리 넷. 방장은 준비가 따로 없고 시작을 누르면 그대로 나간다
       const seats = R.seats.map(function (s) {
         const me = s.id === mine.id, boss = s.id === R.host, kind = kindOf(s.team, me);
-        const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [art(kind, s.name), tag(kind, s.name, boss ? '방장' : s.ready ? '준비 완료' : '고르는 중', me ? 'mine' : '')]);
+        const card = el('div', { className: 'seat' + (me ? ' me' : '') + (s.ready && !boss ? ' set' : '') }, [art(kind, s.name), TRIBES.open ? el('span', { className: 'kin', textContent: s.kin === 'any' ? '랜덤' : TRIBES.name(s.kin) }) : null, tag(kind, s.name, boss ? '방장' : s.ready ? '준비 완료' : '고르는 중', me ? 'mine' : '')]);
         // 2대2: 방장은 누구든, 나머지는 자기만 옮긴다
         if (pair && calm && (host || me) && R.seats.length > 1 /* 사람이 혼자면 옮겨도 짝과 상대가 봇 그대로다 */) card.append(btn('편 바꾸기', function () { S.side(s.id, 1 - s.team); }, 'mini move'));
         return card;
@@ -256,7 +257,7 @@
         pair ? el('div', { className: 'sides' }, [side(mine.team), el('b', { className: 'vs', textContent: 'VS' }), side(1 - mine.team)]) : el('div', { className: 'seats' }, seats),
         el('div', { className: 'two' }, [
           el('section', {}, [
-            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 안 보여요' }), opt.edit && tribe !== 'any' ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
+            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 종족만 보여요' }), opt.edit && tribe !== 'any' ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
             tribeRow, tribeSay, el('div', { className: 'picks' }, pickRow)]),
           el('section', {}, [
             el('div', { className: 'deck' }, [el('h2', { textContent: '맵' }), host ? null : el('small', { textContent: '방장이 골라요' })]),

@@ -7,6 +7,7 @@
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
   const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60, beeSwarm: 75, bambooLine: 70 }, NORMAL = 40;
   const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle', 'hop']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern', 'beeSwarm']);
+  const LOBS = new Set(['bigBall', 'tripleShot', 'bigBoulder', 'scatter', 'tickBoulder', 'tickBall', 'bigSpore', 'bigLantern', 'beeSwarm', 'hopSlam']); // 자리를 골라 때리는 기술. 한 명도 못 맞히면 그 자리에 말한다
   const BURN = { fireLine: 1, foxLap: 1 }; // 불 장판으로만 때리는 기술. 새로 불씨가 붙은 적을 센다
   const SOOTHE = { springRain: 'on', bonfire: 'on', snowHeap: 'on' }; // 손으로 놓은 자리에서 나은 친구를 센다
   let b = null, me = 0, tally = null, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수
@@ -17,7 +18,7 @@
       const u = b.units[e.id]; if (u.owner !== me || (G.pilot && G.pilot.cast(e.id))) return; // 부관이 시킨 것은 내 솜씨가 아니다
       let c = casts.find((q) => q.skill === e.skill && q.slot === u.slot && b.now - q.t < SPS); // 1초 안에 잇따라 나간 같은 기술은 한 번 누른 것이다
       if (!c) { c = { skill: e.skill, slot: u.slot, t: b.now, ids: new Set(), down: new Set(), text: null, cut: 0, hero: !!u.def.hero, till: 0, name: (u.def.skills.find((k) => k.id === e.skill) || {}).name || '', well: new Set(), spot: null, hot: BURN[e.skill] ? new Set(b.units.filter((v) => v.ember > 0).map((v) => v.id)) : null, shown: 0 }; casts.push(c); tally.n++; }
-      c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
+      const s = b.shells.filter((q) => q.src === e.id).pop(); if (s) c.land = { x: s.x, y: s.y }; c.who = e.id; c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
     if (e.k === 'line' && e.kind === 'fanWind') { const c = by.get(e.id); if (c && c.skill === 'fanWind') { for (const id of e.ids) if (!c.ids.has(id) && (G.noFog || b.visible(b.players[me].team, b.units[id]))) { c.ids.add(id); tally.hit++; } c.blown = c.fresh = true; } return; } // 부채질은 때리지 않고 민다
     if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
@@ -45,6 +46,8 @@
       if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text);
       G.V.say(x, y - 0.8, text, down ? '#ffd23c' : '#ffffff', size, 1.5); c.text = G.V.texts[G.V.texts.length - 1];
     }
+    // 안개 속의 적이 맞았는지는 알려 주지 않는다. 그래서 '빗나감'이 아니라 보이는 적만 말한다
+    for (const c of casts) if (b.now > c.till && !c.ids.size && LOBS.has(c.skill)) { const at = c.land || b.units[c.who]; G.V.say(at.x, at.y - 0.8, '맞은 적이 안 보여요', '#ffffff', 21, 1.5); }
     H.best = H.sum(); casts = casts.filter((c) => b.now <= c.till); for (const [id, c] of by) if (b.now > c.till) by.delete(id);
   };
   // 눈에 보인 채 쓰러진 병사의 자국

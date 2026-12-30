@@ -12,7 +12,7 @@
   // every 스텝마다 안의 유닛에게 적용. walls 는 내부 10 배 정수(보이는 값 40 → 400)
   var ZONES = {
     // 봄비: 물뿌리개꾼의 장판. 아군 회복 18‰ · 자람 +3000 · 불씨 끔, 적의 눈벽을 깎는다. 병사 하나에 하나
-    rain: { every: 30, cap: 1, capPer: 'unit', burn: false, clear: false, washes: true, start: { clearEmber: true, wet: 60 }, allies: { healPermille: 18, grow: 3000, clearEmber: true }, walls: 400 },   // washes: 비가 적의 재 구름을 씻어 낸다. start: 비가 내리는 순간 그 안의 아군은 불씨가 꺼지고 wet 스텝 동안 새 불씨가 안 붙는다(한 번만. 그 뒤로는 틱마다 불씨만 끈다)
+    rain: { every: 30, cap: 1, capPer: 'unit', burn: false, clear: false, washes: true, start: { clearEmber: true, wet: 90 }, allies: { healPermille: 18, grow: 3000, clearEmber: true }, walls: 400 },   // washes: 비가 적의 재 구름을 씻어 낸다. start: 비가 내리는 순간 그 안의 아군은 불씨가 꺼지고 wet 스텝 동안 새 불씨가 안 붙는다(한 번만. 그 뒤로는 틱마다 불씨만 끈다)
     // 꽃밭: 홀씨포가 남긴다. 아군 회복 6‰ · 자람 +1500, 적은 느려진다. 불이 닿으면, 치우면 사라진다. 병사 하나에 셋
     meadow: { every: 30, cap: 3, capPer: 'unit', burn: true, clear: true, allies: { healPermille: 6, grow: 1500 }, foes: { slow: 25, slowDur: 35 } },
     // 나무 그늘: 어미 나무가 뿌리내리면 따라붙는 장판. 안의 아군이 싸우는 중에도 초마다 4‰ 낫고 자람 +1500(찬바람을 맞으면 안 낫는다). 뿌리 장판이라 cap 을 두지 않는다

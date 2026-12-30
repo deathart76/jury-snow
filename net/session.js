@@ -3,8 +3,8 @@
 //   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
 //          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
 //          army() → 내 부대. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
-//   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
-// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team }], build }
+//   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.setKin(종족)(내가 고른 종족을 모두에게 보인다) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
+// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
 (function (N) {
   'use strict';
   const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
@@ -45,7 +45,7 @@
       this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), kin: Array(3).fill('any'), pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
       this.hooks.room(this.room);
     }
-    seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, team: this.room ? N.emptier(this.room.seats) : 0 }; }
+    seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, kin: 'snow', team: this.room ? N.emptier(this.room.seats) : 0 }; }
     async join() {
       const link = await this.node.dial(this.o.code);
       await new Promise((ok, no) => {
@@ -107,6 +107,7 @@
       if (m.k === 'bye') { this.drop(id); return; }
       if (m.k === 'me' && this.room.phase === 'lobby') { seat.ready = m.ready === true; this.tell(); return; }
       if (m.k === 'side') { this.move(seat, m.team); return; }
+      if (m.k === 'kin') { this.showKin(seat, m.kin); return; }
       if (m.k === 'army' && this.asking) { this.asking.got(id, N.cleanArmy(m.army)); return; }
       if (m.k === 'loaded' && this.loading) { this.loading.delete(id); this.tryGo(); return; }
       if (!M) return;
@@ -150,6 +151,15 @@
       if (!seat || (team !== 0 && team !== 1) || !N.paired(this.room) || this.room.phase !== 'lobby' || this.asking) return;
       seat.team = team; this.tell();
     }
+    // 고른 종족은 대기실에서 모두에게 보인다. 랜덤은 'any' 그대로 보이고, 무엇이 나왔는지는 싸움이 시작돼야 안다
+    setKin(kin) {
+      if (!this.mine || this.mine.kin === kin) return;
+      if (this.host) this.showKin(this.mine, kin); else this.up.send({ k: 'kin', kin: kin });
+    }
+    showKin(seat, kin) {
+      if (this.asking || N.KIN.indexOf(kin) < 0 || seat.kin === kin) return;
+      seat.kin = kin; this.tell();
+    }
     setReady(on) {
       if (!this.mine) return;
       if (this.host) { this.mine.ready = on; this.tell(); } else this.up.send({ k: 'me', ready: on });
@@ -171,7 +181,7 @@
       if (this.closed) return;
       let bad = false;
       for (const s of this.room.seats) {
-        const why = N.armyTrouble(armies.get(s.id));
+        const a = armies.get(s.id), why = N.armyTrouble(a) || (s.kin !== 'any' && a.tribe !== s.kin ? '대기실에 보인 종족과 부대의 종족이 달라요' : '');
         if (!why) continue;
         bad = true; s.ready = false;
         const msg = '부대를 다시 골라 주세요. ' + why, l = this.links.get(s.id);
