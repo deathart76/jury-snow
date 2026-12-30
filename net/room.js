@@ -50,7 +50,7 @@
   const KIN = ['any', 'snow', 'sprout', 'fire'];   // 컴퓨터의 종족. any 는 랜덤
   // 컴퓨터마다 나올 수 있는 종족들. 랜덤은 넷이 싸울 때 아직 아무도 안 고른 종족부터 나온다. taken: 사람들과 정해진 컴퓨터의 종족
   function kinPool(kin, taken, size) { if (kin !== 'any') return [kin]; const all = KIN.slice(1), free = all.filter(function (t) { return taken.indexOf(t) < 0; }); return size === 4 && free.length ? free : all; }
-  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); R.kin = [0, 1, 2].map(function (i) { const v = Array.isArray(R.kin) && R.kin[i]; return KIN.indexOf(v) >= 0 ? v : 'any'; }); for (const s of R.seats) { s.team = s.team === 1 ? 1 : 0; s.kin = KIN.indexOf(s.kin) >= 0 ? s.kin : 'snow'; } return R; }   // 받은 방 정보
+  function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.hide = R.hide === true; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); R.kin = [0, 1, 2].map(function (i) { const v = Array.isArray(R.kin) && R.kin[i]; return KIN.indexOf(v) >= 0 ? v : 'any'; }); for (const s of R.seats) { s.team = s.team === 1 ? 1 : 0; s.kin = KIN.indexOf(s.kin) >= 0 ? s.kin : 'snow'; } return R; }   // 받은 방 정보
   // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
   function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
   function mapFits(id, size, pair) { return mapsFor(size, pair).some(function (m) { return m.id === id; }); }

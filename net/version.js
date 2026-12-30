@@ -1,8 +1,8 @@
 // 판본. 손으로 고치지 말고 node tools/stamp.cjs 로 찍는다. files 는 섞인 파일을 알아채는 데 쓴다(view/fresh.js)
 window.SnowVersion = {
- "name": "v30.4",
+ "name": "v30.5",
  "files": {
-  "view/lobby.css": "gaznb",
+  "view/lobby.css": "19a5hz1",
   "vendor/three.min.js": "deg3q6",
   "core/units.js": "1ky5mov",
   "core/units-tribes.js": "16yg2vw",
@@ -16,10 +16,10 @@ window.SnowVersion = {
   "core/rivals.js": "hjvlhz",
   "core/maps.js": "oi1w4m",
   "net/config.js": "197ybdu",
-  "net/room.js": "1iec9al",
+  "net/room.js": "1deqe7e",
   "net/transport.js": "pssnqb",
   "net/match.js": "n8xh22",
-  "net/session.js": "r2lgx8",
+  "net/session.js": "k0dnll",
   "view/maps-pick.js": "ukoxyv",
   "view/armies.js": "1eydn7p",
   "view/tribes-info.js": "1w7er7o",
@@ -53,7 +53,7 @@ window.SnowVersion = {
   "view/battle-friends.js": "fq6vx0",
   "view/battle-aide.js": "tox5mu",
   "view/battle-main.js": "p6oicm",
-  "view/lobby.js": "1fvw858",
+  "view/lobby.js": "hx0d2a",
   "view/lobby-battle.js": "5ki8qw",
   "view/fresh.js": "1jx9bat"
  }

@@ -4,7 +4,7 @@
 //          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
 //          army(종족) → 내 부대. 종족은 내가 랜덤일 때 방장이 정해 준 것이다. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
 //   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.setKin(종족)(내가 고른 종족을 모두에게 보인다) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
-// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
+// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), hide(대기실에서 코드를 가리나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
 (function (N) {
   'use strict';
   const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
