@@ -10,7 +10,7 @@
     go: '<path d="M5 5l7 7-7 7M12 5l7 7-7 7"/>', run: '<path d="M4 12h15M13 6l6 6-6 6"/>', move: '<path d="M12 20V5M5 12l7-7 7 7"/>', patrol: '<path d="M4 9h14l-4-4M20 15H6l4 4"/>', amove: '<path d="M4 20 15 9M12 5l7-1-1 7M6 13l5 5"/>', stop: '<path d="M7 7h10v10H7z"/>', hold: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', spread: '<path d="M9 9 4 4M15 9l5-5M9 15l-5 5M15 15l5 5M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>', gather: '<path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5M9 5v4H5M15 5v4h4M9 19v-4H5M15 19v-4h4"/>',
     pilot: '<path d="M12 6V3M6 6h12v9H6zM9 10v1M15 10v1M8 19h8"/>', retreat: '<path d="M5 21V4M5 5h11l-2 4 2 4H5"/>', all: '<path d="M4 19c0-3 2-5 4-5s4 2 4 5M12 19c0-3 2-5 4-5s4 2 4 5M8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M16 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/>',
     gear: '<path d="M12 2.5v3M12 18.500v3M2.5 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/><circle cx="12" cy="12" r="5"/>',
-    pause: '<path d="M8 5v14M16 5v14"/>', lab: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', sound: '<path d="M4 10v4h4l5 4V6L8 10zM17 9c1.5 2 1.5 4 0 6"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'
+    pause: '<path d="M8 5v14M16 5v14"/>', full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', unfull: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>', lab: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', sound: '<path d="M4 10v4h4l5 4V6L8 10zM17 9c1.5 2 1.5 4 0 6"/>', mute: '<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'
   };
   const COMING = '<svg class="feet" viewBox="0 0 24 24"><path d="M12 2.500l9 10h-5.500V21h-7v-8.500H3z"/></svg>'; // 캠프로 올 병사
   const svg = (k) => `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
@@ -228,8 +228,12 @@
     cmd('go', '전진', '', '적을 찾아가며 싸워요. 마지막 적까지 스스로 찾아가요', I.go, 'main'); cmd('retreat', '후퇴', '', '고른 병사가 캠프로 달아나요. 모두 물러나려면 먼저 모두 고르세요(' + I.keyName.all + ')', A.retreat, 'main'); cmd('pilot', '부관에게<br>맡기기', '', '부관에게 잠시 지휘를 맡겨요. 다시 누르면 내가 지휘해요. 맡긴 채로 손으로 명령하면 그 병사는 잠시 내 말을 따라요', () => G.pilot.set(!G.pilot.on), 'main');
     $('aimBar').querySelector('button').onclick = I.cancel; $('paused').onclick = () => U.pause(false); tools(); layout(); if (document.activeElement) document.activeElement.blur(); U.dirty = true; hint();
   };
+  // 전체 화면: 스타크래프트처럼 마우스를 화면 끝에 대고 있는 동안 계속 움직인다. 창에서는 마우스가 밖으로 나가면 잠깐 뒤에 멈춘다
+  // Esc 는 겨누기를 그만두는 글쇠라, 막을 수 있는 브라우저에서는 길게 눌러야 전체 화면이 풀리게 한다
+  const full = () => { const d = document; if (d.fullscreenElement) { d.exitFullscreen(); return; } d.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); }).catch(() => U.toast('이 브라우저에서는 전체 화면을 못 켜요')); };
+  document.addEventListener('fullscreenchange', () => { if (!$('hud').hidden) tools(); });
   function tools() {
-    const T = $('tools'); T.replaceChildren(button('tool', '?', '조작법 (F1)', () => U.help()), button('tool', svg(conf.sound ? 'sound' : 'mute'), '소리', () => { conf.sound = !conf.sound; G.save(); tools(); }), button('tool', svg('lab'), '보기 설정과 시험 도구', () => U.lab()));
+    const T = $('tools'); T.replaceChildren(button('tool', '?', '조작법 (F1)', () => U.help()), button('tool', svg(conf.sound ? 'sound' : 'mute'), '소리', () => { conf.sound = !conf.sound; G.save(); tools(); }), button('tool', svg('lab'), '보기 설정과 시험 도구', () => U.lab())); if (document.fullscreenEnabled) T.prepend(button('tool', svg(document.fullscreenElement ? 'unfull' : 'full'), document.fullscreenElement ? '전체 화면 끄기' : '전체 화면. 마우스를 화면 끝에 대고 있으면 계속 움직여요', full));
   }
   // 단추가 가리는 만큼 카메라의 한가운데를 옮긴다
   function layout() { if ($('hud').hidden) return; const top = (id) => $(id).getBoundingClientRect().top; W.inset = { t: 56, b: Math.round(W.h - Math.min(top('squads'), top('cmds'))) + 4, l: 0, r: 0 }; W.place(); V.miniSize(); V.resize(); seatTags(); document.documentElement.style.setProperty('--cmds', $('cmds').offsetHeight + 'px'); }
@@ -317,6 +321,7 @@
     for (const id in clear) { const e = $(id), k = id === 'cmds' ? e.children : e.querySelectorAll('.squad'); if (l.length && k.length) { const p = k[0].getBoundingClientRect(), q = e.getBoundingClientRect(), z = id === 'cmds' ? q : { left: p.left, right: k[k.length - 1].getBoundingClientRect().right, top: p.top }; if (l.some((o) => o.x > z.left - 10 && o.x < z.right + 10 && o.y > z.top - 10 && o.y < W.h + 10)) clear[id] = at; } e.classList.toggle('thin', clear[id] > 0 && at - clear[id] < 900); }
   }
   U.frame = () => { // 1초에 열 번쯤
+    if (G.watching) $('chase').classList.toggle('on', !!(I.follow && I.follow.chase));
     const b = G.battle, waves = b.reserves(V.player), hero = b.heroes().find((h) => h.owner === V.player), king = waves.find((q) => D.byId[q.unit].hero), team = b.players[V.player].team, mine = b.units.filter((u) => u.owner === V.player && !u.guide);
     const lead = I.front(); if (lead !== null) V.come = null; spellRow(b, lead); $('squads').classList.toggle('multi', I.kinds().length > 1);
     for (const o of cards) {
@@ -347,7 +352,7 @@
     thin(b, team); G.friends.legend(b, V.player); G.Items.hud(); V.minimap();
   };
   // 다 쓰러진 뒤: 부대 카드와 명령 단추를 치우고 전장 전체를 본다
-  U.watch = (html) => { $('toast').classList.remove('on'); $('watch').firstElementChild.innerHTML = html; $('hud').classList.add('watch'); $('hint').hidden = $('lab').hidden = $('help').hidden = true; $('watch').hidden = false; $('watch').querySelector('button').onclick = () => G.match.net.leave(); };
+  U.watch = (html) => { $('toast').classList.remove('on'); $('watch').firstElementChild.innerHTML = html; $('hud').classList.add('watch'); $('hint').hidden = $('lab').hidden = $('help').hidden = true; $('watch').hidden = false; $('watch').querySelector('.sub').onclick = () => G.match.net.leave(); $('chase').onclick = () => { if (G.Input.follow && G.Input.follow.chase) G.Input.follow = null; else G.friends.chase(G.battle); }; };
 
   // 알림은 한 자리에 하나뿐이다. U.toast 는 바로 뜨고 앞의 것을 지운다. U.news(예비대 도착, 선물 소식)는 자리가 빌 때까지 기다리고, 6초가 지나면 낡은 소식이라 버린다
   let toastT = 0, queue = [], reading = null; const hush = () => { clearTimeout(toastT); queue = []; reading = null; $('toast').classList.remove('on'); };

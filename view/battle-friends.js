@@ -46,6 +46,13 @@
   }
 
   // 구경하는 동안: 이 사람의 부대를 화면이 따라간다. 화면을 직접 움직이면 풀린다
+  // 다 쓰러진 뒤 싸움 따라 보기: 싸우는 병사가 가장 많이 모인 곳. 이리저리 튀지 않게 한 번 고른 곳을 3초는 보고, 가장 큰 싸움의 절반이 넘는 동안은 옮기지 않는다. 싸움이 없으면 가장 큰 부대
+  function chase(b) {
+    let at = -999, ids = [];
+    const near = (l, u) => l.filter((o) => Math.hypot(o.x - u.x, o.y - u.y) < 9), most = (l) => l.reduce((m, u) => { const q = near(l, u); return q.length > m.length ? q : m; }, []);
+    const pick = () => { if (b.now - at >= 90 || !ids.some((id) => b.units[id].alive)) { const all = b.live.filter((u) => !u.guide), hot = all.filter((u) => u.target >= 0 && (b.visible(b.players[G.V.player].team, u) || G.noFog)); at = b.now; const best = most(hot.length ? hot : all), stay = most(best.length && hot.length ? hot.filter((u) => ids.includes(u.id)) : []), kept = stay.length ? near(hot, stay[0]) : []; ids = (kept.length * 2 >= best.length && kept.length ? kept : best).map((u) => u.id); } return ids.map((id) => b.units[id]).filter((u) => u.alive); };
+    pick.chase = true; G.Input.follow = pick; G.W.setZoom(1);
+  }
   function follow(b, id) { look(b, id); G.Input.follow = () => b.live.filter((u) => u.owner === id && !u.guide); }
   // 이 사람의 가장 많이 모인 무리를 화면 가운데로
   function look(b, id) {
@@ -67,6 +74,6 @@
   }
   function close() { const e = box(); eye.disconnect(); if (e) e.remove(); G.lobby = null; $('setup').inert = false; address(false); G.UI.setup(); }
 
-  G.friends = { net, myName, rename, lookOf, nameOf, sir, out, down, legend, look, follow, shape, mark, esc, open, show, close };
+  G.friends = { net, myName, rename, lookOf, nameOf, sir, out, down, legend, look, follow, chase, shape, mark, esc, open, show, close };
   addEventListener('load', watch);
 })(window.SnowGame);

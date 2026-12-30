@@ -738,7 +738,7 @@
       warn: true,
       fire(b, u, job, p) {
         b.replaceOrder(u, { type: 'idle' });
-        u.dug = 1; u.dugP = p; u.pop = 0; u.vx = u.vy = 0; u.reveal = 0;
+        u.dug = 1; u.dugP = p; u.pop = 0; u.vx = u.vy = 0; u.reveal = 0; u.told.fill(0);
         b.ev({ k: 'dig', what: 'in', id: u.id, x: u.x, y: u.y });
       }
     },
@@ -1104,7 +1104,7 @@
         this.seen.push(new Uint8Array(this.units.length)); this.shown.push(new Uint8Array(this.units.length));
         this.known.push(this.units.map(function (u) { return { x: u.x, y: u.y }; })); this.ghosts.push(new Map());
       }
-      this.standing = new Array(this.teams).fill(0);
+      this.standing = new Array(this.teams).fill(0); this.last = new Array(this.teams).fill(false);
       this.lastFell = new Array(this.teams).fill(false);
       this.refreshLive();
       this.lastWorth = [];
@@ -1216,7 +1216,7 @@
         stun: 0, stunLen: 0, immune: 0, slow: 0, slowT: 0, reveal: 0, chill: 0, healLock: 0, sprinkleLock: 0, pile: 0, pileT: 0, pileRest: 0,
         locks: new Int32Array(4 * LOCK.count), forced: null, lastHurt: -9999, lastAct: -9999,
         // 한 스텝 동안 모아 두는 것
-        pd: 0, inst: 0, ph: 0, pBy: -1, healBy: null, pStun: 0, pKnock: 0, pkx: 0, pky: 0, pSlow: 0, pSlowT: 0, pChill: 0, pReveal: 0, pPile: 0,
+        pd: 0, inst: 0, ph: 0, pBy: -1, healBy: null, pStun: 0, pKnock: 0, pkx: 0, pky: 0, pSlow: 0, pSlowT: 0, pChill: 0, pReveal: 0, told: new Int32Array(this.teams), showT: 0, pPile: 0,
         ox: 0, oy: 0, ovx: 0, ovy: 0,
         // 이동
         go: false, gx: 0, gy: 0, gstop: true, cap: 0, bnx: 0, bny: 0, bnT: -9, pgx: 0, pgy: 0, pgT: 0, ring: 0, stillT: 0, flask: null,
@@ -1264,6 +1264,7 @@
       this.bodies = this.live.filter(function (u) { return !u.guide; });
       this.standing.fill(0);
       for (const u of this.bodies) if (!u.hero) this.standing[u.team]++;
+      for (let t = 0; t < this.teams; t++) this.last[t] = this.teams < 3 && this.standing[t] <= this.R.fog.lastStandUnits && !this.hasReserve(t);   // 두 편일 때, 올 예비대도 없이 몇 명 안 남았나. 적은 수로 시작한 부대는 여기 들지 않는다
     }
 
     hillAt(x, y) {
@@ -1886,9 +1887,10 @@
     fogOpen() { return this.now >= this.R.fog.revealAllStep || this.finale >= 0; }   // 안개가 모두에게 걷혔나: 7분부터, 또는 마지막 결전부터
     visible(team, u) {
       if (u.team === team) return true;
-      if (u.reveal > 0 || this.starT[team] > this.now) return true;
+      if (this.teams > 2 ? u.told[team] > this.now : u.reveal > 0) return true;
+      if (this.starT[team] > this.now) return true;
       if (this.opt.fog && this.fogOpen()) return true;
-      if (this.opt.fog && this.opt.lastStand && !u.guide && this.standing[u.team] <= this.R.fog.lastStandUnits) return true;
+      if (this.opt.fog && this.opt.lastStand && !u.guide && this.last[u.team]) return true;
       return this.seen[team][u.id] === 1;
     }
 
@@ -1959,10 +1961,18 @@
       return false;
     }
 
+    // steps 동안 드러난다. 두 편이면 상대 모두에게. 편이 셋 이상이면 겨눠진 편에게만(맞은 편은 addDamage 와 addEffects 가 더한다). 싸움과 상관없는 편에게는 안 보인다
+    unveil(u, steps) {
+      if (this.teams < 3) { if (u.reveal < steps) u.reveal = steps; return; }
+      u.showT = this.now + steps;
+      for (const id of [u.actTarget, u.target, u.job ? u.job.target : -1]) if (id >= 0) this.tell(u, this.units[id].team, u.showT);
+    }
+    // 편이 셋 이상일 때: team 편에게 until 스텝까지 보인다
+    tell(u, team, until) { if (this.teams > 2 && u.told[team] < until) u.told[team] = until; }
+    showSteps(u) { return u.atk.reveal || this.players[u.owner].big.p.attackReveal || this.R.vision.attackReveal; }
     // 공격하면 드러난다(5.3절)
     expose(u) {
-      const n = u.atk.reveal || this.players[u.owner].big.p.attackReveal || this.R.vision.attackReveal;
-      if (u.reveal < n) u.reveal = n;
+      this.unveil(u, this.showSteps(u));
       u.lastAct = this.now;
       if (u.stealth && u.stealth.on) this.stealthOff(u);
     }
@@ -3946,7 +3956,7 @@
       if (this.clearZonesAt) n.zones = this.clearZonesAt(u.x, u.y, r, t);   // 모닥불·꽃밭 같은 적의 장판(core/tribes.js)
       this.ev(Object.assign({ k: 'digOut', id: u.id, x: u.x, y: u.y, r: r }, n));
     }
-    undig(u, why) { u.dug = 0; u.pop = 0; if (why === 'found') u.reveal = Math.max(u.reveal, 60); this.ev({ k: 'dig', what: 'out', id: u.id, why: why, x: u.x, y: u.y }); }
+    undig(u, why) { u.dug = 0; u.pop = 0; if (why === 'found') this.unveil(u, 60); this.ev({ k: 'dig', what: 'out', id: u.id, why: why, x: u.x, y: u.y }); }
     // 숨어 기다리는 폭죽: 적이 가까이 오면 조금 뒤 튀어나와 불이 붙는다
     waitDug(u) {
       if (u.forced || u.stun > 0) { this.undig(u, 'moved'); return; }
@@ -4096,13 +4106,14 @@
     addEffects(v, h, dx, dy, by) {
       const id = by && by.runeSet.length ? by.runeSet[0].id : '';   // 고유 룬이 효과로 한 일을 적어 두려고(판정에는 안 쓴다)
       if (id && MARK[id] && v.team !== by.team) (v.marks = v.marks || {})[MARK[id]] = by;
-      if (by && by.team !== v.team) v.efBy = by.id;
+      if (by && by.team !== v.team) { v.efBy = by.id; if (by.showT > this.now) this.tell(by, v.team, by.showT); }
       if (h.pull && (!v.pPull || h.pull.dist > v.pPull.dist)) v.pPull = h.pull;
       if (h.stun > v.pStun) v.pStun = h.stun;
       if (h.knock > v.pKnock) { v.pKnock = h.knock; v.pkx = dx; v.pky = dy; }
       if (h.slow && (h.slow > v.pSlow || (h.slow === v.pSlow && h.slowDur > v.pSlowT))) { v.pSlow = h.slow; v.pSlowT = h.slowDur; }
       if (h.chill > v.pChill) v.pChill = h.chill;
-      if (h.reveal > v.pReveal) v.pReveal = h.reveal;
+      if (h.reveal && this.teams > 2) { if (by) this.tell(v, by.team, this.now + h.reveal); }
+      else if (h.reveal > v.pReveal) v.pReveal = h.reveal;
       if (h.pile) v.pPile += h.pile;
       this.callHooks('effects', v, h, by);
     }
@@ -4176,6 +4187,7 @@
       }
       const before = v.pd;
       v.pd += dmg; v.pBy = src.id;
+      if (src.team !== v.team && how !== 'zone' && how !== 'ember') this.tell(src, v.team, this.now + this.showSteps(src));   // 장판과 불씨는 때린 뒤에도 오래 타므로 빼고, 맞은 편은 때린 병사를 본다
       if (src.team !== v.team && !v.guide) {
         const real = Math.max(0, Math.min(dmg, v.hp - before));
         if (src.aimed) this.wellAimed(src, v, how);

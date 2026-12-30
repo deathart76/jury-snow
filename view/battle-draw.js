@@ -28,6 +28,7 @@
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
     const eyes = []; for (const u of b.live) if (u.team === me) eyes.push({ x: u.x, y: u.y, r: u.body.sight, hill: u.hill }); for (const f of b.flares) if (f.team === me) eyes.push({ x: f.x, y: f.y, r: f.r, hill: -1, sky: true });
+    for (const u of b.live) if (u.team !== me && b.visible(me, u)) eyes.push({ x: u.x, y: u.y, r: u.r + 1.1, hill: u.hill, sky: true }); // 시야 밖에서 드러난 적은 둘레 안개를 조금 걷는다. 안개 속에 그냥 비치면 고장으로 보인다
     W.fog.see(eyes, b.fogOpen() || G.Items.bright()); if (snap) W.fog.frame(0, true);
   };
   const seenAt = (x, y) => W.fog.at(x, y), mine = (id) => b.units[id].team === me, shown = (u) => G.noFog || b.visible(me, u);
