@@ -3,7 +3,7 @@
 // - 스킬 코드와 장판 종류 등록(cocoa, plowed)은 core/skills-human.js 에 있다(core/tribes.js 다음에 읽는다)
 // - 자료로 움직이는 장치는 core/tribes.js 가 읽는다: attack.buddy, attack.warm, toss, clears, trail
 // - 인간은 게이지가 없고, 눈덩이를 던져도 불길을 식히거나 새싹을 키우지 않는다(닿음 표에 human 이 없다)
-// - 여섯 모두 draft: true(공개 전 표시. 균형과 그림이 갖춰지면 뗀다)
+// - v32.0 에서 열었다. 고르는 목록에는 없고 랜덤으로만 나온다(net/room.js 의 kinPool)
 // - 스크립트 순서: units.js, units-tribes.js, units-human.js, battle.js, tribes.js, skills-human.js, ...
 (function (root) {
   'use strict';
@@ -23,7 +23,7 @@
   var HUMAN = [
     // 앞줄: 냄비 뚜껑 방패. "다 덤벼!" 로 둘레의 적을 저만 치게 한다(방패지기와 닮은 몸)
     {
-      id: 'boss', no: 301, name: '골목대장', tier: 1, price: 100, hand: 1, tribe: 'human', group: 'front', draft: true,
+      id: 'boss', no: 301, name: '골목대장', tier: 1, price: 100, hand: 1, tribe: 'human', group: 'front',
       body: { size: 'L', radius: 0.60, weight: 6, hp: 200, armor: 1, speed: 2.2, accel: 8, sight: 7, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 10, range: 0.5, cooldown: 30, windup: 6, backswing: 8,
         acquire: 5, prefer: 'near', onHit: { knock: 0.4, stun: 6 } },
@@ -38,7 +38,7 @@
     },
     // 사수: 눈덩이를 던진다. 곁에 다른 눈싸움 꼬마가 있으면 더 빨리 던진다(던지기꾼과 닮은 몸)
     {
-      id: 'kid', no: 302, name: '눈싸움 꼬마', tier: 1, price: 40, hand: 1, tribe: 'human', group: 'shot', draft: true,
+      id: 'kid', no: 302, name: '눈싸움 꼬마', tier: 1, price: 40, hand: 1, tribe: 'human', group: 'shot',
       body: { size: 'S', radius: 0.40, weight: 2, hp: 50, armor: 0, speed: 3.0, accel: 30, sight: 8, line: 1, slides: false },
       // buddy: radius 칸 안에 같은 병종의 아군이 있으면 every 스텝마다 재사용이 한 스텝 더 준다(33 이 약 28 이 된다)
       attack: { kind: 'direct', dtype: 'snow', damage: 6, range: 5, cooldown: 36, windup: 4, backswing: 6,
@@ -53,7 +53,7 @@
     },
     // 지원: 코코아를 나눠 준다. 고친 아군의 방해를 풀고, 지점에 코코아를 놓는다(눈붙이와 닮은 몸)
     {
-      id: 'cocoa', no: 303, name: '코코아 수레', tier: 1, price: 65, hand: 1, tribe: 'human', group: 'help', draft: true,
+      id: 'cocoa', no: 303, name: '코코아 수레', tier: 1, price: 65, hand: 1, tribe: 'human', group: 'help',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 80, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 2, slides: false },
       // warm: 고친 아군의 불씨·느려짐·찬바람을 풀고, 그 곁 radius 칸의 아군은 찬바람을 푼다(찬바람을 맞은 아군은 기본 치유의 대상이 못 되어서 곁을 타고 풀린다)
       attack: { kind: 'heal', amount: 4, range: 4, cooldown: 30, windup: 3, backswing: 3,
@@ -71,7 +71,7 @@
     },
     // 포격: 둘이 당기는 큰 새총(눈대포와 닮은 몸. 원소 없는 충격)
     {
-      id: 'bigSling', no: 304, name: '큰 새총조', tier: 1, price: 100, hand: 2, tribe: 'human', group: 'siege', draft: true,
+      id: 'bigSling', no: 304, name: '큰 새총조', tier: 1, price: 100, hand: 2, tribe: 'human', group: 'siege',
       body: { size: 'M', radius: 0.50, weight: 4, hp: 70, armor: 0, speed: 2.1, accel: 6, sight: 8, line: 2, slides: false },
       attack: { kind: 'lob', dtype: 'impact', damage: 22, range: 10, minRange: 3.5, cooldown: 95, windup: 30, backswing: 12,
         flight: 33, rIn: 0.5, rOut: 1.35, acquire: 10, prefer: 'cluster', reveal: 60, onHit: { knock: 1.0, stun: 10 }, kite: 5 },
@@ -86,7 +86,7 @@
     },
     // 기동: 형이 끌어 들이받고, 지나가며 동생이 눈을 던진다(썰매꾼과 닮은 몸)
     {
-      id: 'sledBros', no: 305, name: '눈썰매 형제', tier: 1, price: 75, hand: 2, tribe: 'human', group: 'move', draft: true,
+      id: 'sledBros', no: 305, name: '눈썰매 형제', tier: 1, price: 75, hand: 2, tribe: 'human', group: 'move',
       body: { size: 'M', radius: 0.55, weight: 5, hp: 235, armor: 0, speed: 6.0, accel: 3, sight: 7, line: 0, slides: true },
       attack: { kind: 'ram', dtype: 'impact', acquire: 9, prefer: 'cluster' },
       alt: { kind: 'melee', dtype: 'impact', damage: 9, range: 0.5, cooldown: 30, windup: 5, backswing: 7,
@@ -104,7 +104,7 @@
     },
     // 고유: 제설차. 닿는 적의 장판과 벽을 치우고 지나간 길에서 아군이 빨라진다(눈굴리기 대장과 닮은 값과 몸)
     {
-      id: 'plow', no: 306, name: '제설차', tier: 1, price: 260, hand: 2, tribe: 'human', group: 'own', draft: true,
+      id: 'plow', no: 306, name: '제설차', tier: 1, price: 260, hand: 2, tribe: 'human', group: 'own',
       body: { size: 'L', radius: 0.80, weight: 10, hp: 340, armor: 2, speed: 2.2, accel: 6, sight: 7, line: 0, slides: false },
       attack: { kind: 'sweep', dtype: 'impact', damage: 18, range: 0.6, cooldown: 40, windup: 12, backswing: 12,
         radius: 1.2, acquire: 5, prefer: 'near', onHit: { knock: 0.8, stun: 8 } },
