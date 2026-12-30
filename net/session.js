@@ -246,10 +246,11 @@
       const slept = this.beat && now - this.beat > 5000;   // 내가 잠들었다 깼다. 남이 조용했던 게 아니다
       this.beat = now;
       if (slept) { this.upSeen = now; for (const l of this.links.values()) l.seen = now; }
-      const limit = this.room.phase === 'battle' ? SILENT_BATTLE : SILENT_LOBBY;
-      if (!this.host) { if (this.up) { this.up.send({ k: 'pulse' }); if (now - this.upSeen > limit) this.hostLost(); } return; }
+      // 전투 화면을 여는 동안은 컴퓨터가 한참 멈출 수 있다. 그때는 여는 시간만큼 기다린다
+      const limit = (opening) => (this.room.phase !== 'battle' ? SILENT_LOBBY : opening ? LOAD_WAIT : SILENT_BATTLE);
+      if (!this.host) { if (this.up) { this.up.send({ k: 'pulse' }); if (now - this.upSeen > limit(this.match && !this.match.running)) this.hostLost(); } return; }
       this.all({ k: 'pulse' });
-      for (const [id, l] of Array.from(this.links)) if (now - l.seen > limit) this.drop(id);
+      for (const [id, l] of Array.from(this.links)) if (now - l.seen > limit(this.loading && this.loading.has(id))) this.drop(id);
       if (this.loading && now > this.loadBy) this.tryGo(true);
     }
 

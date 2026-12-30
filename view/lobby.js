@@ -326,7 +326,11 @@
       shut(); stop(); L.match = m; L.screen = 'battle';
       const stage = el('div', { className: 'play' });
       box.replaceChildren(stage);
-      m.ready = function () { if (L.session && L.match === m) L.session.loaded(); };
+      // 첫 장면을 그리는 동안 느린 컴퓨터는 한참 멈춘다. 그 장면이 나온 뒤에 다 열었다고 알려야 방장이 기다려 준다. 안 보이는 창은 장면을 안 그리므로 시간으로도 넘어간다
+      m.ready = function () {
+        let told = false; const tell = function () { if (told) return; told = true; if (L.session && L.match === m) L.session.loaded(); };
+        requestAnimationFrame(function () { requestAnimationFrame(tell); }); setTimeout(tell, document.hidden ? 0 : 2000);
+      };
       m.leave = leave;
       view = { stop: null };
       view = opt.play(stage, m, function () { stop(); if (L.session) room(L.session.room); }, L.solo) || view;

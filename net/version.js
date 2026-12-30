@@ -1,6 +1,6 @@
 // 판본. 손으로 고치지 말고 node tools/stamp.cjs 로 찍는다. files 는 섞인 파일을 알아채는 데 쓴다(view/fresh.js)
 window.SnowVersion = {
- "name": "v30.6",
+ "name": "v30.7",
  "files": {
   "view/lobby.css": "73n18t",
   "vendor/three.min.js": "deg3q6",
@@ -16,10 +16,10 @@ window.SnowVersion = {
   "core/rivals.js": "hjvlhz",
   "core/maps.js": "oi1w4m",
   "net/config.js": "197ybdu",
-  "net/room.js": "bp1udj",
+  "net/room.js": "c1qzqq",
   "net/transport.js": "pssnqb",
   "net/match.js": "n8xh22",
-  "net/session.js": "18nn8hq",
+  "net/session.js": "1ew7w5d",
   "view/maps-pick.js": "ukoxyv",
   "view/armies.js": "1eydn7p",
   "view/tribes-info.js": "1w7er7o",
@@ -46,14 +46,14 @@ window.SnowVersion = {
   "view/battle-runefx.js": "b33upo",
   "view/battle-items.js": "13lot0u",
   "view/battle-ease.js": "ksw7fb",
-  "view/battle-input.js": "1f1vb3s",
+  "view/battle-input.js": "4kfpwp",
   "view/battle-path.js": "1jcdrew",
-  "view/battle-ui.js": "19xaqm7",
+  "view/battle-ui.js": "7azl7d",
   "view/battle-tip.js": "bl0q16",
   "view/battle-friends.js": "fq6vx0",
   "view/battle-aide.js": "tox5mu",
   "view/battle-main.js": "p6oicm",
-  "view/lobby.js": "18ikcot",
+  "view/lobby.js": "1qzpcuy",
   "view/lobby-battle.js": "5ki8qw",
   "view/fresh.js": "1jx9bat"
  }

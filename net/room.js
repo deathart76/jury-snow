@@ -89,9 +89,10 @@
   // core/battle.js 의 runCommand 에 새 명령이 생기면 아래 표에도 넣어야 한다(표에 없으면 버리고 경고를 남긴다).
   // 명령은 모두의 계산에 그대로 들어가므로, 아는 모양과 유한한 수만 통과시킨다
   const SPOT = { move: 1, amove: 1, patrol: 1, skill: 1 }, BARE = { stop: 1, hold: 1, spread: 1, gather: 1, autoSkill: 1, reserve: 1, attack: 1, follow: 1, drive: 1 };
+  const has = function (o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); };   // 'constructor' 처럼 모든 객체에 있는 이름은 명령이 아니다
   const near = function (v, m) { return Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : null; };
   function cleanCommand(c) {
-    if (!c || typeof c !== 'object' || (!SPOT[c.type] && !BARE[c.type])) return null;
+    if (!c || typeof c !== 'object' || (!has(SPOT, c.type) && !has(BARE, c.type))) return null;
     const o = { type: c.type };
     for (const k of ['units', 'slots']) if (c[k] !== undefined) { if (!Array.isArray(c[k])) return null; o[k] = c[k].slice(0, 80).filter(Number.isInteger); }
     for (const k of ['target', 'wall', 'slot']) if (c[k] !== undefined && c[k] !== null) { if (!Number.isInteger(c[k])) return null; o[k] = c[k]; }
