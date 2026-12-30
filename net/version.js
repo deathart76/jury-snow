@@ -1,6 +1,6 @@
 // 판본. 손으로 고치지 말고 node tools/stamp.cjs 로 찍는다. files 는 섞인 파일을 알아채는 데 쓴다(view/fresh.js)
 window.SnowVersion = {
- "name": "v30.8",
+ "name": "v30.9",
  "files": {
   "view/lobby.css": "1peuq41",
   "vendor/three.min.js": "deg3q6",
@@ -8,7 +8,7 @@ window.SnowVersion = {
   "core/units-tribes.js": "16yg2vw",
   "core/units-sprout.js": "d4enkq",
   "core/units-fire.js": "gb2toj",
-  "core/battle.js": "z97cb4",
+  "core/battle.js": "1axb3e7",
   "core/tribes.js": "1o794dd",
   "core/skills-sprout.js": "zouc1q",
   "core/skills-fire.js": "dkij17",
@@ -44,7 +44,7 @@ window.SnowVersion = {
   "view/battle-moves.js": "1mfobd1",
   "view/battle-ruse.js": "umfgnk",
   "view/battle-runefx.js": "b33upo",
-  "view/battle-items.js": "13lot0u",
+  "view/battle-items.js": "6p2jrc",
   "view/battle-ease.js": "ksw7fb",
   "view/battle-input.js": "9dt13t",
   "view/battle-path.js": "1jcdrew",

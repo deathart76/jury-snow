@@ -10,7 +10,7 @@
   'use strict';
   const T = window.THREE, V = G.V, W = G.W, crowd = W.crowd, PI = Math.PI, SPS = 30, X = {}, $ = (id) => document.getElementById(id), clamp = G.clamp;
   const { take: TAKE, reach: REACH, fall: FALL } = G.D.RULES.items; // 집는 데 걸리는 스텝, 집는 거리(칸), 내려오는 스텝
-  let b = null, me = 0, now = 0, wall = 0, boons = [], bits = [], boonKey = '', over = -1, called = null, hinted = '', mood = new Map(), pops = [], hurry = -9, lured = new Map(); const trails = new Map(); /* over: 마우스를 올린 물건, called: 방금 병사를 보낸 물건 */ const lain = new Map(); // 땅에 놓였던 물건의 종류. 상자에서 나온 것인지 안다
+  let b = null, me = 0, now = 0, wall = 0, boons = [], bits = [], boonKey = '', over = -1, called = null, hinted = '', mood = new Map(), pops = [], hurry = -9, gain = 0, lured = new Map(); const trails = new Map(); /* over: 마우스를 올린 물건, called: 방금 병사를 보낸 물건 */ const lain = new Map(); // 땅에 놓였던 물건의 종류. 상자에서 나온 것인지 안다
 
   // ───────── 여덟 가지의 이름과 작은 그림 ─────────
   const INK = '#1d2a4d', p = (d, fill = 'none', w = 1.6, ink = INK) => `<path d="${d}" fill="${fill}" stroke="${ink}" stroke-width="${w}"/>`, o = (x, y, r, fill, w = 1.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="${w}"/>`;
@@ -139,7 +139,7 @@
     later(wait, () => { if (mine && FLY[e.kind]) FLY[e.kind](e); if (BURST[e.kind] && !carry && !(mine && e.kind === 'letter')) BURST[e.kind](x, y, e.kind === 'snowman' ? e : undefined); G.sound(SOUND[e.kind] || (who.team === me ? 'got' : 'found')); if (dud) return; if (box) V.puff(x, y, 1, 12, 0.9, 0.26, '#ffffff', 0.5); if (e.kind !== 'snowman' && (e.kind !== 'letter' || (box && !mine))) act(box ? 0.75 : 0.35, (q) => draw(e.kind, x, box ? 0.5 + 2 * Math.sin(Math.min(1, q * 1.4) * PI / 2) : 1.2 * out(q), y, 1.25 * Math.min(1, q * 6 + (box ? 0.3 : 1)) * (1 - q ** (box ? 6 : 2)), now)); });
     const by = `${G.friends.mark(G.hue(b, V.player, who.id))}<b>${mine ? '내가' : name ? G.friends.esc(wa(name, '이', '가')) : '상대가'}</b>`;
     G.UI.news(mine ? `${svg(k)}<span>${G.friends.mark(G.hue(b, V.player, who.id))}<b>${box && !dud ? `상자에서 ${SHORT[e.kind]}` : SHORT[e.kind]}${dud ? '' : ':'}</b> ${dud ? USE.dud : ['cocoa', 'skates'].includes(e.kind) && ALL ? `우리 편 ${GAIN[e.kind]}` : GAIN[e.kind]}</span>` : `${svg(k)}<span>${by} ${dud ? '물음표 상자를 열었어요. 꽝!' : `${box ? `상자에서 ${wa(SHORT[e.kind], '을', '를')} 꺼냈어요` : `${wa(SHORT[e.kind], '을', '를')} 집었어요`}. ${foe && carry ? '가까이 가면 던져요' : `${ALL && ['cocoa', 'skates'].includes(e.kind) && !foe ? '우리 편 ' : ['cocoa', 'skates', 'clock', 'letter'].includes(e.kind) ? (foe && !name ? '상대 ' : '그쪽 ') : ''}${GAIN[e.kind]}`}`}</span>`, 'item');
-    if (e.kind === 'letter' && mine) hurry = wall + wait + FLIGHT - 0.2; // 날아간 편지가 닿을 때까지는 시간을 줄이지 않는다
+    if (e.kind === 'letter' && mine) { hurry = wall + wait + FLIGHT - 0.2; gain = e.early; } // 날아간 편지가 닿을 때까지는 시간을 줄이지 않는다
   };
 
   // 엔진과 같은 눈: 길잡이, 숨은 스파이, 하늘을 나는 병사는 못 집고 막지도 못한다
@@ -300,7 +300,7 @@
   };
   X.warm = (u) => { const m = mood.get(u.id); return (m && m.cocoa) || 0; }; X.frost = (u) => { const m = mood.get(u.id); return (m && m.blizzard) || 0; };
   // 편지를 집은 뒤 '오는 중' 시간이 눈앞에서 줄어들게, 아직 덜 줄인 스텝
-  X.early = () => { const k = clamp((wall - hurry - 0.25) / 1.3, 0, 1); return k < 1 ? b.R.items.kinds.letter.early * (1 - k * k * (3 - 2 * k)) : 0; };
+  X.early = () => { const k = clamp((wall - hurry - 0.25) / 1.3, 0, 1); return k < 1 ? gain * (1 - k * k * (3 - 2 * k)) : 0; };
   X.pic = pic; X.KINDS = Object.keys(KINDS); X.GIFT = svg(GIFT);
   G.Items = X;
 })(window.SnowGame);

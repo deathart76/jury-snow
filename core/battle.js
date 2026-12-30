@@ -886,7 +886,7 @@
       solo: true,
       fit(b, u, p) { return b.drumFor(u, p, false) > 0; },
       best(b, u, p) { return (u.beat > 0 ? -1000 : 0) + b.drumFor(u, p, false); },
-      fire(b, u, job, p) { for (const id of b.startBeat(u, p, 'holdDrum')) { const v = b.units[id]; v.stun = 0; v.slow = 0; v.slowT = 0; } }
+      fire(b, u, job, p) { for (const id of b.startBeat(u, p, 'holdDrum')) { const v = b.units[id]; v.stun = 0; if (v.tiredNext) b.tire(v); v.slow = 0; v.slowT = 0; } }
     },
     earSpin: {
       warn: true,
@@ -1576,7 +1576,12 @@
     }
 
     cmdAttack(c, list) {
-      if (c.wall === undefined && this.decoys.some(function (w) { return w.id === c.target; })) c = Object.assign({}, c, { wall: c.target });   // 가짜인 줄 모르고 찍었다
+      const fake = this.decoys.find(function (w) { return w.id === c.target || w.id === c.wall; });   // 가짜인 줄 모르고 찍었다
+      if (fake) {
+        const side = this.players[c.player].team;
+        if (fake.team === side || !this.seesPoint(side, fake.x, fake.y)) return;   // 진짜 병사처럼 보이는 적만 지정할 수 있다
+        c = Object.assign({}, c, { wall: fake.id });
+      }
       if (c.wall !== undefined) { for (const u of list) this.give(u, { type: 'wall', wall: c.wall }, c.queue); return; }
       const team = this.players[c.player].team, t = this.units[c.target];
       if (!t || !t.alive || t.team === team || !this.visible(team, t)) return;   // 보이는 적만 지정할 수 있다(5.1절)
@@ -1818,7 +1823,7 @@
           u.stun--;
           if (u.stun === 0) {
             u.immune = Math.min(S.immuneMax, Math.max(S.immuneMin, u.stunLen * S.immuneMult));
-            if (u.tiredNext) { u.tiredNext = false; u.tired = u.def.tiredSteps || this.R.ram.tiredSteps; }
+            if (u.tiredNext) this.tire(u);
           }
         } else if (u.immune > 0) u.immune--;
         if (u.slowT > 0 && --u.slowT === 0) u.slow = 0;
@@ -2695,6 +2700,7 @@
     }
 
     wallOrder(u) {
+      if (u.guide) { this.finishOrder(u); return; }   // 길잡이는 싸우지 않는다. 진짜 병사를 찍었을 때와 같아야 미끼를 가려내지 못한다
       const w = this.wallOf(u.order.wall);
       if (u.atk.kind === 'ram' && u.order.wall >= DECOY_ID) {   // 미끼를 찍은 썰매도 진짜에게처럼 달려가 들이받는다
         if (u.rp !== '' || (w && edge(u, w) >= this.R.ram.minRun && u.tired <= 0 && u.ramT < 0 && u.noRun <= 0)) { this.sled(u, 'attack'); return; }
@@ -2836,6 +2842,7 @@
       return best;
     }
     autoSprinkle(u, i) {
+      if (u.order.type === 'move' || u.order.type === 'follow') return;   // 물러나는 중에는 서지 않는다(13.3절)
       const sk = u.skills[i], p = sk.p, need = p.autoMissing * 10, hurt = [];
       // 다른 눈붙이가 지금 뿌리려는 자리의 아군은 뺀다
       const spots = this.bodies.filter(function (o) { return o.team === u.team && o !== u && o.job && o.skills[o.castI] && o.skills[o.castI].id === sk.id; }).map(function (o) { return o.job; });
@@ -2891,7 +2898,7 @@
       if (u.tired > 0 && --u.tired === 0) { u.ramT = -1; u.ramHits.clear(); }
       if (u.ramT < 0) return;
       u.ramT++;
-      if (u.ramT === Q.window && !u.tiredNext && u.tired === 0) { if (u.stun > 0) u.tiredNext = true; else u.tired = u.def.tiredSteps || Q.tiredSteps; }
+      if (u.ramT === Q.window && !u.tiredNext && u.tired === 0) { if (u.stun > 0) u.tiredNext = true; else this.tire(u); }
       if (!u.plow) return;
       let near = false;
       if (u.ramT < Q.clearSteps) for (const e of this.bodies) if (e.team !== u.team && Math.abs(e.x - u.x) < 3 && edge(u, e) <= 1) { near = true; break; }
@@ -4381,10 +4388,12 @@
       if (v.ramHits && !force) this.sledStunned(v);
       this.ev({ k: 'stun', id: v.id, n: n });
     }
+    // 들이받은 썰매가 지친다. 멈칫한 동안 미뤄 둔 것(tiredNext)도 여기서 푼다. 안 풀면 다시는 돌격하지 못한다
+    tire(u) { u.tiredNext = false; u.tired = u.def.tiredSteps || this.R.ram.tiredSteps; }
     sledStunned(u) {
       u.plow = false;
       const charging = u.rp === 'line' || u.rp === 'run';
-      if (u.ramT >= 0 && u.tired <= 0) { u.tiredNext = true; if (charging) this.sledBack(u); return; }
+      if (u.ramT >= 0 && u.tired <= 0) { if (u.stun > 0) u.tiredNext = true; else this.tire(u); if (charging) this.sledBack(u); return; }   // 멈칫에 안 걸리는 썰매는 바로 지친다
       if (charging) { u.rp = ''; u.target = -1; }
     }
     push(v, dx, dy, dist, steps) {
@@ -4552,7 +4561,7 @@
         kind = list[Math.floor(this.itemRand() * list.length)];
       }
       const p = this.players[u.owner], k = K[kind], near = function (o) { return !k.radius || len(o.x - it.x, o.y - it.y) - o.r <= k.radius; };   // radius 0: 우리 편 모두
-      let hit = [], until = now;
+      let hit = [], until = now, early = 0;
       if (kind === 'cocoa') {
         hit = this.bodies.filter(function (o) { return o.team === u.team && near(o); }); until = now + k.ticks * k.every;
         this.warm.push({ from: now, list: hit.map(function (o) { return { id: o.id, n: Math.floor(o.maxHp * (o.hero ? k.heroPermille : k.permille) / (1000 * k.ticks)) }; }) });
@@ -4560,11 +4569,11 @@
       else if (kind === 'star') this.starT[u.team] = until = now + k.dur;
       else if (kind === 'skates') { until = now + k.dur; hit = this.bodies.filter(function (o) { return o.team === u.team && near(o); }); for (const o of hit) o.skate = until; }
       else if (kind === 'snowman') { until = now + k.dur; this.addDoll(it, u, k, until); }
-      else if (kind === 'letter') { p.nextCall -= k.early; p.early += k.early; }
+      else if (kind === 'letter') { early = Math.min(k.early, Math.max(0, p.nextCall - now)); p.nextCall -= early; p.early += early; }   // 실제로 당긴 만큼만 다음 무리에서 되돌린다
       else if (kind === 'blizzard') {
         until = now + k.hold; hit = [u]; u.flask = { until: until, aim: -1, x: 0, y: 0 };
       } else { hit = [u]; until = now + k.stun; u.pStun = Math.max(u.pStun, k.stun); }
-      this.itemEvent('take', it, kind, u.owner, { unit: u.id, ids: hit.map(function (o) { return o.id; }), until: until });
+      this.itemEvent('take', it, kind, u.owner, { unit: u.id, ids: hit.map(function (o) { return o.id; }), until: until, early: early });
       this.itemDone();
     }
     warmUp() {
@@ -4626,7 +4635,7 @@
     settleHits() {
       let fell = false;
       for (const u of this.live) {
-        if (u.gone) { u.alive = false; u.hp = 0; fell = true; this.lastFell[u.team] = false; this.ev({ k: 'die', id: u.id, self: true }); continue; }
+        if (u.gone) { u.alive = false; u.hp = 0; if (u.flask) this.breakFlask(u, u.x, u.y, true); fell = true; this.lastFell[u.team] = false; this.ev({ k: 'die', id: u.id, self: true }); continue; }
         if (!u.pd && !u.ph && !u.pStun && !u.pSlow && !u.pChill && !u.pPile && !u.pReveal && !u.pPull && !u.pDread) continue;
         if (u.pd > 0) u.hurtT = this.now;
         if (u.ph > 0 && u.chill <= 0) {
@@ -4810,6 +4819,7 @@
       for (const u of list) u.coming = true;
       p.lead = -1;
       p.reserveCall.push({ at: this.now + (forced ? 0 : V.arriveDelay), list: list, early: !!forced && this.now < p.nextCall });
+      if (forced && this.now < p.nextCall) p.early = 0;   // 전장이 비어 어차피 바로 왔다. 편지로 당긴 것이 아니다
       p.nextCall = this.now + V.callCooldown + p.early; p.early = 0;   // 썰매 편지로 당긴 만큼은 다음 무리에 되돌린다(한 무리만 일찍 온다)
       return true;
     }
