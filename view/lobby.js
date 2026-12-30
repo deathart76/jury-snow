@@ -168,8 +168,8 @@
     // 고를 수 있는 부대: 내가 짠 것이 먼저, 그다음 추천 부대. 고른 것은 choice 에 통째로 들고 있어 다른 창에서 지워도 남는다
     function cards() { return (opt.armies ? opt.armies() : []).concat(PICKS.map(function (p) { return { key: p.id, name: p.name, say: p.say, tribe: p.tribe || 'snow', army: fit(p.slots, p.flag) }; })); }
     // '랜덤'은 시작할 때 추천 부대 가운데 하나를 뽑는다. 진영을 먼저 뽑아 세 진영이 같은 비율로 나온다
-    function lucky() { const any = function (l) { return l[Math.floor(Math.random() * l.length)]; }, t = any(TRIBES.ids()); return any(cards().filter(function (c) { return c.army && c.tribe === t && PICKS.some(function (p) { return p.id === c.key; }); })).army; }
-    function army() { return tribe === 'any' ? lucky() : choice && choice.army; }
+    function lucky(kin) { const any = function (l) { return l[Math.floor(Math.random() * l.length)]; }, t = TRIBES.ids().indexOf(kin) >= 0 ? kin : any(TRIBES.ids()); return any(cards().filter(function (c) { return c.army && c.tribe === t && PICKS.some(function (p) { return p.id === c.key; }); })).army; }
+    function army(kin) { return tribe === 'any' ? lucky(kin) : choice && choice.army; }
     function edit(key) {
       const S = L.session; if (editing || !S || !S.mine) return;
       editing = true; const go = opt.edit(key);
@@ -228,7 +228,7 @@
       const tribeRow = TRIBES.open ? el('div', { className: 'seg tribes', id: 'lobby-tribe' }, TRIBES.LIST.concat({ id: 'any', name: '랜덤' }).map(function (t) {
         const b = btn(t.name, function () { tribe = t.id; choice = null; room(L.session.room); }); b.disabled = lock; b.setAttribute('aria-pressed', String(t.id === tribe)); return b;
       })) : null, about = TRIBES.LIST.find(function (t) { return t.id === tribe; });
-      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '시작할 때 진영과 부대를 뽑아 줘요. 나도 싸움이 시작돼야 알아요' }) : null;
+      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '시작할 때 종족과 부대를 뽑아 줘요. 넷이 싸우면 아무도 안 고른 종족부터 나와요. 나도 싸움이 시작돼야 알아요' }) : null;
       const pickRow = all.map(function (p) {
         const b = el('button', { type: 'button', disabled: lock, className: p.army ? '' : 'bad', onclick: function () { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' }),
           p.army && opt.unit ? el('span', { className: 'men' }, p.army.slots.map(function (s) { return el('i', {}, [el('img', { src: opt.unit(s.unit), alt: '' }), el('em', { textContent: s.count })]); })) : null]);

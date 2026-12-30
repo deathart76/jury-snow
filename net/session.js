@@ -2,7 +2,7 @@
 //   const s = await SnowNet.open({ node, name, device, code(들어갈 때만), want(새 방에 쓰고 싶은 코드. 이미 있으면 kind 'taken' 오류), hooks, speed, rules, items(새 방의 하늘 선물 켬/끔) })
 //   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
 //          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
-//          army() → 내 부대. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
+//          army(종족) → 내 부대. 종족은 내가 랜덤일 때 방장이 정해 준 것이다. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
 //   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.setKin(종족)(내가 고른 종족을 모두에게 보인다) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
 // 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
 (function (N) {
@@ -169,11 +169,15 @@
     // 부대는 시작을 누른 다음에 한꺼번에 걷는다. 그 전에는 방장의 컴퓨터에도 남의 부대가 없다
     async start() {
       if (!this.canStart()) return;
-      const armies = new Map([[this.id, N.cleanArmy(this.hooks.army())]]), ids = this.room.seats.map((s) => s.id);
+      const rand = function (n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; };
+      // 사람의 랜덤도 컴퓨터처럼 아직 아무도 안 고른 종족부터 나온다. 서로 겹치지 않게 방장이 자리 차례로 정한다
+      const fixed = this.room.kin.slice(0, this.room.size - this.room.seats.length).concat(this.room.seats.map((s) => s.kin)).filter((t) => t !== 'any'), lot = new Map();
+      for (const s of this.room.seats) if (s.kin === 'any') { const pool = N.kinPool('any', fixed, this.room.size), t = pool[rand(pool.length)]; lot.set(s.id, t); fixed.push(t); }
+      const armies = new Map([[this.id, N.cleanArmy(this.hooks.army(lot.get(this.id)))]]), ids = this.room.seats.map((s) => s.id);
       await new Promise((ok) => {
         const check = () => { if (ids.every((id) => armies.has(id))) ok(); };
         this.asking = { got: (id, a) => { armies.set(id, a); check(); } };
-        this.all({ k: 'ask' });
+        for (const [id, l] of this.links) l.link.send({ k: 'ask', kin: lot.get(id) });   // 나온 종족은 그 사람에게만 알린다
         setTimeout(ok, ARMY_WAIT);
         check();
       });
@@ -181,14 +185,13 @@
       if (this.closed) return;
       let bad = false;
       for (const s of this.room.seats) {
-        const a = armies.get(s.id), why = N.armyTrouble(a) || (s.kin !== 'any' && a.tribe !== s.kin ? '대기실에 보인 종족과 부대의 종족이 달라요' : '');
+        const a = armies.get(s.id), why = N.armyTrouble(a) || (a.tribe !== (lot.get(s.id) || s.kin) ? '대기실에 보인 종족과 부대의 종족이 달라요' : '');
         if (!why) continue;
         bad = true; s.ready = false;
         const msg = '부대를 다시 골라 주세요. ' + why, l = this.links.get(s.id);
         if (l) l.link.send({ k: 'note', msg: msg }); else this.hooks.note(msg);
       }
       if (bad) { this.tell(); return; }
-      const rand = function (n) { return crypto.getRandomValues(new Uint32Array(1))[0] % n; };
       const pair = N.paired(this.room), players = this.room.seats.map((s) => Object.assign({ id: s.id, name: s.name, army: armies.get(s.id) }, pair ? { team: s.team } : null));
       const kin = this.room.kin.slice(0, this.room.size - players.length), taken = players.map((p) => p.army.tribe).concat(kin.filter((t) => t !== 'any'));
       for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, level: this.room.bots[k - 1], name: '봇' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6), this.room.bots[k - 1], N.kinPool(kin[k - 1], taken, this.room.size))) }, pair ? { team: N.emptier(players) } : null)), taken.push(players[i].army.tribe);
@@ -222,7 +225,7 @@
       switch (m.k) {
         case 'room': this.room = N.readSides(m.room); this.hooks.room(this.room); return;
         case 'note': this.hooks.note(String(m.msg)); return;
-        case 'ask': this.up.send({ k: 'army', army: this.hooks.army() }); return;
+        case 'ask': this.up.send({ k: 'army', army: this.hooks.army(m.kin) }); return;
         case 'start': { const why = N.sidesTrouble(m.cfg) || N.mapTrouble(m.cfg) || m.cfg.players.map((p) => N.armyTrouble(N.cleanArmy(p && p.army))).find(Boolean); if (why) this.quit('방장이 보낸 판을 열지 못했어요. ' + why); else this.begin(m.cfg); return; }
         case 'go': if (M) M.go(); return;
         case 'gone': if (M) M.left(m.id); return;
