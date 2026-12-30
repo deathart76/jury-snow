@@ -25,7 +25,7 @@
       { id: 'foxes', tribe: 'fire', name: '불여우 몰이', say: '둘러 달려 불 울타리를 쳐요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['foxRider', 14, undefined, ['foxLap']], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2]] },
       { id: 'coalShield', tribe: 'fire', name: '연탄 방패', say: '재 구름으로 가리고 성냥을 퍼부어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 30], ['coalGuard', 6, undefined, ['ashCloud']], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 2]] }
     ],
-    // 인간: 고르는 목록(LIST)에 없고 랜덤으로만 나온다. 병종이 모두 공개되기 전에는 내 컴퓨터의 ?draft=1 에서만 보인다
+    // 인간: 고르는 목록(LIST)에 없고 랜덤으로만 나온다. 공개된 병종이 하나도 없으면 내 컴퓨터의 ?draft=1 에서만 보인다
     HUMAN: { id: 'human', name: '인간', face: 'kid', say: '겨울 놀이 나온 골목 아이들이에요. 적의 눈길을 끌고, 뭉쳐서 던지고, 땅 위의 것을 치워요', edge: '강한 상대도 약한 상대도 없어요' },
     HUMAN_ARMIES: [
       { id: 'alley', tribe: 'human', name: '골목 정석', say: '골목대장이 버티고 뒤에서 던져요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['boss', 8], ['kid', 24], ['cocoa', 4], ['bigSling', 4], ['plow', 2]] },
@@ -189,7 +189,7 @@
   };
   T.of = (slots) => (slots && slots.length && root.SnowUnits.tribeOf(slots[0].unit || slots[0][0])) || 'snow'; // 부대의 진영은 병종이 말해 준다. 따로 저장하지 않는다
   const people = root.SnowUnits.all().filter((u) => u.tribe === 'human'), drafts = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /[?&]draft=1/.test(location.search);
-  T.human = people.length > 0 && (drafts || people.every((u) => !u.draft)); if (T.human) T.ARMIES.push(...T.HUMAN_ARMIES);
+  T.human = people.length > 0 && (drafts || people.some((u) => !u.draft)); if (T.human) T.ARMIES.push(...T.HUMAN_ARMIES);
   T.find = (id) => (id === 'human' ? T.HUMAN : T.LIST.find((t) => t.id === id)); // 고를 수 없는 종족(인간)까지 찾는다
   T.name = (id) => (T.find(id) || T.LIST[0]).name;
   T.ids = () => (T.open ? T.LIST.map((t) => t.id).concat(T.human ? 'human' : []) : ['snow']);

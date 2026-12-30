@@ -4,6 +4,9 @@
 // - 수치는 모두 RULES.tribe(core/units.js)나 병종 자료에 있다. 정수 사칙연산과 제곱근만 쓴다
 // - 병종 자료로 움직이는 장치(자료에 적기만 하면 된다): onHit.ember, leave(장판 남기기), root(뿌리내림), trail(지나간 자국), onFall, onKill, gauge, attack.healFlame, attack.buddy(짝이 곁에 있으면 빨리), attack.warm(고치며 방해 풀기), toss(달리며 던지기), clears(적의 장판과 벽 치우기). 장판 종류는 SnowTribes.addZoneKinds 로 자료로 더한다
 // - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비), { k: 'buddy', what: 'on'|'off', id }, { k: 'warm', id, to, ids }(치유와 함께 방해가 풀림), { k: 'plow', what: 'clear', id, x, y, zones, walls }
+// - 병종 자료로 움직이는 장치(자료에 적기만 하면 된다): onHit.ember, leave(장판 남기기), root(뿌리내림), trail(지나간 자국), onFall, onKill, gauge, attack.healFlame, thorn(가시 몸), whirl(돌릴수록 빨라지는 평타), onHit.fan, onHit.pierce. 장판 종류는 SnowTribes.addZoneKinds 로 자료로 더한다
+// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비),
+//   { k: 'thorn', id, to }(가시 몸을 때린 to 가 찔렸다), { k: 'pierce', id, from, dx, dy, r, ids }(평타가 from 뒤의 ids 까지 꿰뚫었다), { k: 'whirl', what: 'up'|'drop', id, n, why }(회전 단이 오르거나 끊겼다)
 // - 스크립트 순서: units.js, units-tribes.js, battle.js, tribes.js, (진영별 skills-*.js), 지휘
 (function (root) {
   'use strict';
@@ -34,7 +37,6 @@
     if (!T.enabled || v.tribe === undefined || src.tribe === undefined) return dmg;
     if (how === 'ember') return v.gk === 'grow' ? Math.floor(dmg * mult(T.grow.takeLow, T.grow.takeHigh, v.grow, T.grow.max) / 1000) : dmg;   // 불씨의 지속 피해: 닿음, 싸움 표시, 붙인 유닛의 배율은 없고 맞는 쪽 새싹의 받는 피해 배율만 곱한다
     // 상성의 피해 차등(edge: { beats, deal, take }): 우위인 진영이 먹이를 때리면 deal‰, 먹이가 우위를 때리면 take‰. 들어온 피해에 가장 먼저 곱한다(이 곱으로 0 이 되지는 않게 한다. 뒤의 게이지 배율은 그대로 내림한다)
-    // 상성의 피해 차등(edge: { beats, deal, take }): 우위인 진영이 먹이를 때리면 deal‰, 먹이가 우위를 때리면 take‰. 들어온 피해에 가장 먼저 곱한다(이 곱으로 0 이 되지는 않게 한다. 뒤의 게이지 배율은 그대로 내림한다)
     const E = T.edge;
     if (E && dmg > 0) { if (E.beats[src.tribe] === v.tribe) dmg = Math.floor(dmg * E.deal / 1000); else if (E.beats[v.tribe] === src.tribe) dmg = Math.max(1, Math.floor(dmg * E.take / 1000)); }
     if (dmg > 0 && !v.guide && !src.guide) { touch(b, src, v); touch(b, v, src); src.fought = v.fought = b.now; }
@@ -60,6 +62,13 @@
       if (v.rootCold <= 0) b.ev({ k: 'root', what: 'cold', id: v.id, by: src.id });   // 화면용: 뿌리가 얼었다(얼어 있는 동안 다시 맞아도 한 번만)
       if (cold > v.rootCold) v.rootCold = cold;
     }
+    // 가시: 가시 몸(병종 자료 thorn: { damage, dtype })을 붙어서 때린 적은 때릴 때마다 찔린다. 불씨가 붙어 있는 동안은 가시가 타서 안 찔린다.
+    // 찔린 피해는 'thorn' 으로 들어가서 다시 가시를 부르지 않는다
+    const TH = v.def ? v.def.thorn : null;
+    if (TH && near && dmg > 0 && !(v.ember > 0) && src.alive && !src.guide) {
+      b.addDamage(src, b.harm(v, src, TH.damage, TH.dtype, 0, false, 1, 1), v, 'thorn', TH.damage);
+      if (b.now - v.thornT >= T.contactEvery) { v.thornT = b.now; b.ev({ k: 'thorn', id: v.id, to: src.id }); }   // 화면용(유닛마다 contactEvery 스텝에 한 번)
+    }
     return dmg;
   }
   function tickGauge(b) {
@@ -78,7 +87,7 @@
 
   // ───────── 걸이 ─────────
   function onPlayer(b, p) {
-    if (!b.patches) { b.patches = []; b.nextZone = 1; b.tribeOn = false; b.emberOn = false; b.rootOn = false; b.trailOn = false; b.lobOn = false; b.palOn = false; b.tossOn = false; b.clearsOn = false; }
+    if (!b.patches) { b.patches = []; b.nextZone = 1; b.tribeOn = false; b.emberOn = false; b.rootOn = false; b.trailOn = false; b.lobOn = false; b.palOn = false; b.tossOn = false; b.clearsOn = false; b.whirlOn = false; }
     if ((p.tribe === 'fire' || p.tribe === 'sprout') && b.R.tribe && b.R.tribe.enabled) b.tribeOn = true;   // 게이지가 있는 종족이 있을 때만 켠다
   }
   function onUnit(b, u, player, def) {
@@ -91,10 +100,13 @@
     if (def.attack && def.attack.buddy) b.palOn = true;
     if (def.toss) b.tossOn = true;
     if (def.clears) b.clearsOn = true;
+    u.thornT = NEVER;   // 가시에 찔린 사건을 마지막으로 낸 스텝(화면용)
+    u.whirl = 0; u.whirlCd = 0; u.whirlAt = NEVER;   // 회전 단, 지난 스텝의 평타 쿨타임(평타가 나간 순간을 알아내려고), 마지막으로 친 스텝
+    if (def.whirl) b.whirlOn = true;
     if (def.root) b.rootOn = true;
     if (def.attack && def.attack.kind === 'lob' && def.attack.lockSteps > 0) b.stingOn = true;
     if (def.trail) b.trailOn = true;
-    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoLob || k.p.autoCover); })) b.lobOn = true;
+    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoLob || k.p.autoCover || k.p.autoHeave); })) b.lobOn = true;
     const T = b.R.tribe;
     if (T && T.enabled && u.slot >= 0) {   // 길잡이(slot -1)는 게이지가 없다
       if (player.tribe === 'fire') { u.gk = 'flame'; u.flame = T.flame.start; } else if (player.tribe === 'sprout') { u.gk = 'grow'; u.grow = T.grow.start; }
@@ -116,6 +128,7 @@
     if (b.emberOn) tickEmber(b);
     if (b.lobOn) tickLob(b);
     if (b.stingOn) tickSting(b);
+    if (b.whirlOn) tickWhirl(b);
   }
   function onHit(b, v, dmg, src, how) { return b.tribeOn && src.team !== v.team ? tribeHit(b, v, dmg, src, how) : dmg; }
   function onSpeed(b, u, v) {
@@ -167,12 +180,35 @@
     if (b.tossOn) for (const u of b.units) add(u.tossCd);
     if (b.emberOn) for (const u of b.units) { add(u.ember); add(u.emberT); add(u.emberBy); add(u.emberSpreadT); }
     if (b.auraOn) for (const u of b.units) { add(u.coverT); add(u.coverP); add(u.hasteT); add(u.hasteP); add(u.wetT); }
+    if (b.whirlOn) for (const u of b.units) { add(u.whirl); add(u.whirlCd); add(u.whirlAt); }
   }
   // 엔진이 제 뒷일 낱말(밀림, 멈칫, 느려짐 ...)을 처리한 뒤: 새 낱말 ember
   function onEffects(b, v, h, by) {
     if (!by || by.team === v.team) return;   // 같은 편에게는 안 붙는다
     if (h.ember > 0) b.addEmber(v, by, h.ember);
     if (h.fan > 0) fanEmber(b, v, h.fan);   // 부채 바람: 붙어 있던 불씨를 곁으로 옮긴다(방금 붙인 것 포함)
+    if (h.pierce) pierce(b, v, h.pierce, by);
+  }
+  // 꿰뚫기(평타의 뒷일 pierce: { reach, half, permille, ember }): 맞은 적 뒤로(쏜 쪽에서 맞은 쪽으로 이은 줄) reach 칸, 반너비 half 안의 적도
+  // 평타 피해의 permille‰ 와 불씨 ember 겹을 받는다. 가까운 순으로 max 명까지(없으면 모두). 평타와 같은 길('atk')로 들어가서 재 구름과 녹는 눈덩이가 똑같이 듣는다
+  function pierce(b, v, P, by) {
+    const d = len(v.x - by.x, v.y - by.y);
+    if (d < 0.001 || !by.atk) return;
+    const dx = (v.x - by.x) / d, dy = (v.y - by.y) / d, hits = [];
+    for (const e of b.live) {
+      if (e === v || e.team === by.team || e.air || e.guide) continue;
+      const x = e.x - v.x, y = e.y - v.y, along = x * dx + y * dy, side = y * dx - x * dy;
+      if (along <= 0 || along > P.reach + e.r || (side < 0 ? -side : side) > P.half + e.r) continue;
+      hits.push({ e: e, a: along });
+    }
+    hits.sort(function (p, q) { return p.a - q.a || p.e.id - q.e.id; });
+    const ids = [];
+    for (const q of P.max > 0 ? hits.slice(0, P.max) : hits) {
+      b.addDamage(q.e, b.harm(by, q.e, by.atk.damage * P.permille / 1000, by.atk.dtype, b.dmgBuff(by), false, 1, 1), by, 'atk', by.atk.damage);
+      if (P.ember > 0) b.addEmber(q.e, by, P.ember);
+      ids.push(q.e.id);
+    }
+    if (ids.length) b.ev({ k: 'pierce', id: by.id, from: v.id, dx: dx, dy: dy, r: P.reach, ids: ids });
   }
   // 곡사 포탄이 떨어졌다: s.leave = { zone, radius, dur } 이면 그 자리에 쏜 사람의 장판을 남긴다
   function onLand(b, s) {
@@ -258,6 +294,7 @@
     o.tribe = u.tribe;
     if (u.gk) o[u.gk] = u[u.gk];
     if (u.wetT >= b.now) o.wet = u.wetT - b.now;   // 젖은 채로 남은 스텝(화면용)
+    if (u.def.whirl) o.whirl = u.whirl;
   }
 
   // ───────── 장판 ─────────
@@ -307,6 +344,11 @@
     if (!b.players[id]) throw new Error('없는 사람입니다: ' + id);
     return id;
   }
+  // hash 에 넣는 장판 종류 번호: 등록한 차례다. 뒤에 더하는 종류는 자료에 kno 를 적는다(그러면 앞서 있던 종류의 번호가 밀리지 않아 기존 판의 hash 가 그대로다)
+  function kindNo(kind) {
+    const K = zoneKinds[kind];
+    return K.kno !== undefined ? K.kno : Object.keys(zoneKinds).filter(function (n) { return zoneKinds[n].kno === undefined; }).indexOf(kind);
+  }
   function addZone(kind, ownerPlayer, x, y, p) {
     const K = kindOf(kind), id = zoneOwner(this, ownerPlayer), r = p.r === undefined ? K.r : p.r, dur = p.dur === undefined ? K.dur : p.dur;
     if (!(r > 0) || !(dur > 0)) throw new Error('장판의 반지름 r 과 지속 dur 가 필요합니다: ' + kind);
@@ -316,7 +358,7 @@
       const mine = this.patches.filter(function (z) { return z.kind === kind && z.owner === id && (!perUnit || z.by === by); });
       for (let i = 0; i < mine.length - K.cap + 1; i++) this.removeZone(mine[i], 'cap');
     }
-    const z = { id: this.nextZone++, kind: kind, kno: Object.keys(zoneKinds).indexOf(kind), owner: id, by: by, team: this.players[id].team, x: x, y: y, r: r, born: this.now, until: this.now + dur, p: p };
+    const z = { id: this.nextZone++, kind: kind, kno: kindNo(kind), owner: id, by: by, team: this.players[id].team, x: x, y: y, r: r, born: this.now, until: this.now + dur, p: p };
     this.patches.push(z);
     this.ev({ k: 'zone', what: 'on', id: z.id, kind: kind, player: id, team: z.team, x: x, y: y, r: r, dur: dur });
     if (K.burnsZones) burnOthers(this, z);   // 생길 때도 겹치는 적 장판을 지운다
@@ -335,7 +377,14 @@
     this.patches.splice(i, 1);
     this.ev({ k: 'zone', what: 'end', id: z.id, kind: z.kind, why: why, team: z.team, x: z.x, y: z.y, r: z.r });   // 끝난 그때의 자리(따라다니는 장판은 생긴 자리와 다르다)
     if (z.rise) endRise(this, z, why);
+    if (why === 'burn' && zoneKinds[z.kind].burst) burst(this, z, zoneKinds[z.kind].burst);
     return true;
+  }
+  // 불이 닿아 터지는 장판(burst: { damage }): 안의 모든 병사(편을 가리지 않는다, 길잡이 제외)가 damage(내부 정수, 방어를 따지지 않는다)만큼 다친다. 누구의 공도 아니다
+  function burst(b, z, B) {
+    const ids = [];
+    for (const u of b.zoneInside(z)) if (!u.guide) { u.pd += B.damage; ids.push(u.id); }
+    b.ev({ k: 'zoneBurst', id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, ids: ids });
   }
   // 몸이 조금이라도 걸치면 안이다. id 순
   function zoneInside(z) {
@@ -354,6 +403,8 @@
 
   // ───────── 자료로 정하는 장판 종류 ─────────
   // K = { every, cap, capPer, burn, clear, burnsZones, washes(적의 wash 장판을 씻어 낸다), wash, start: { clearEmber, wet, warm }(생기는 순간 안의 아군에게 한 번), allies: { healPermille, grow, flame, clearEmber, warm, rest, cover, coverPermille, haste, hastePermille, hasteSkip, wet }, foes: { ember, emberEvery, slow, slowDur, chill, hurt, fan, fanEvery }, walls, burnWalls }
+  // (foes 의 stun, reveal 은 재채기. burst: { damage } 는 불에 지워질 때 터지는 장판)
+  // K = { every, cap, capPer, burn, clear, burnsZones, washes(적의 wash 장판을 씻어 낸다), wash, start: { clearEmber, wet }(생기는 순간 안의 아군에게 한 번), allies: { healPermille, grow, flame, clearEmber, rest, cover, coverPermille, haste, hastePermille, wet }, foes: { ember, emberEvery, slow, slowDur, chill, hurt, hurtMove, fan, fanEvery }, walls, burnWalls }
   // every 스텝마다 원 안의 유닛(길잡이 제외)에게 한 번씩 적용한다. 같은 편은 장판 주인과 같은 team
   function dataTick(K) {
     return function (b, z, inside) {
@@ -366,6 +417,8 @@
         if (F.slow > 0) b.addEffects(u, { slow: F.slow, slowDur: F.slowDur }, 0, 0, null);
         if (F.chill > 0) b.addEffects(u, { chill: F.chill }, 0, 0, null);   // 치유 막힘(찬바람과 같은 낱말)
         if (F.hurt > 0 && !u.guide) { if (who) b.addDamage(u, F.hurt, who, 'zone'); else { u.pd += F.hurt; u.pBy = -1; } }   // 작은 피해(내부 정수, 방어를 따지지 않는다)
+        if (F.hurtMove > 0 && !u.guide && len(u.vx, u.vy) > b.R.move.stopSpeed) { if (who) b.addDamage(u, F.hurtMove, who, 'zone'); else { u.pd += F.hurtMove; u.pBy = -1; } }   // 움직이는 적만 찔린다(가시밭)
+        if (F.stun > 0 || F.reveal > 0) b.addEffects(u, { stun: F.stun || 0, reveal: F.reveal || 0 }, 0, 0, null);   // 재채기(꽃가루): 멈칫과 드러남. 멈칫 뒤의 면역은 엔진의 것을 따른다
         if (F.fan > 0 && (!(F.fanEvery > 0) || n % F.fanEvery === 0)) fanEmber(b, u, F.fan);
       }
       if (K.burnWalls > 0) for (const w of b.walls.slice()) if (w.team !== z.team && w.burns && boxDist(w, z.x, z.y) <= z.r) b.damageWall(w, K.burnWalls);   // 타는 벽(죽순 벽)만 태운다. 눈벽은 못 녹인다
@@ -447,8 +500,8 @@
       if (u.stun > 0 || u.forced || u.fuse >= 0 || u.act === 'windup' || u.order.type === 'move' || u.order.type === 'follow') continue;
       for (let i = 0; i < u.skills.length; i++) {
         const sk = u.skills[i];
-        if (!sk.auto || !(sk.p.autoLob || sk.p.autoCover) || u.cds[i] > 0 || !b.autoOn(u.owner, u.slot, sk.id) || b.saved(u, i)) continue;   // saved: 사람이 지휘하는 부대는 손으로 쓸 한 명 몫을 남긴다(엔진의 저절로 쓰기와 같은 규칙)
-        if (sk.p.autoLob ? autoLob(b, u, i) : autoCover(b, u, i)) break;
+        if (!sk.auto || !(sk.p.autoLob || sk.p.autoCover || sk.p.autoHeave) || u.cds[i] > 0 || !b.autoOn(u.owner, u.slot, sk.id) || b.saved(u, i)) continue;   // saved: 사람이 지휘하는 부대는 손으로 쓸 한 명 몫을 남긴다(엔진의 저절로 쓰기와 같은 규칙)
+        if (sk.p.autoLob ? autoLob(b, u, i) : sk.p.autoCover ? autoCover(b, u, i) : autoHeave(b, u, i)) break;
       }
     }
   }
@@ -503,6 +556,58 @@
     u.job = { x: best.x, y: best.y, target: -1 }; u.castI = i;
     return true;
   }
+
+  // 함께 드는 스킬(영차)에 지금 손을 보탤 수 있는 같은 사람의 병사들: t 의 몸 가장자리에서 p.reach 칸 안, 그 스킬이 준비됐고, 멈칫하거나 다른 스킬을 쓰는 중이 아닌 같은 병종
+  function heavers(b, u, t, sk) {
+    const out = [];
+    for (const o of b.live) {
+      if (o.owner !== u.owner || o.type !== u.type || o.stun > 0 || o.forced) continue;
+      if (o !== u && (o.job || (o.act === 'windup' && o.actKind === 'skill'))) continue;
+      const i = o.skills.findIndex(function (k) { return k.id === sk.id; });
+      if (i < 0 || (o !== u && o.cds[i] > 0)) continue;
+      if (len(o.x - t.x, o.y - t.y) - o.r - t.r <= sk.p.reach) out.push(o);
+    }
+    return out;
+  }
+  // 들 수 있는 적인가: 길잡이와 공중의 적은 못 들고, 불길이 hot % 넘게 남은 불꽃 병사는 뜨거워서 못 든다
+  function canHeave(b, t, p) {
+    if (!t || !t.alive || t.guide || t.air) return false;
+    return !(t.gk === 'flame' && p.hot > 0 && t.flame * 100 >= b.R.tribe.flame.max * p.hot);
+  }
+  // 영차의 저절로 쓰기: 스킬 p.autoHeave = { count, price }. 손 닿는 곳의 들 수 있는 적 가운데 값이 price 이상이고, 손을 보탤 병사가 count 명 넘게 모인 적(값이 큰 쪽, 같으면 번호가 작은 쪽)
+  function autoHeave(b, u, i) {
+    const sk = u.skills[i], p = sk.p, A = p.autoHeave;
+    let best = null;
+    for (const e of b.bodies) {
+      if (e.team === u.team || e.price < A.price || !b.visible(u.team, e) || !canHeave(b, e, p)) continue;
+      if (len(e.x - u.x, e.y - u.y) - u.r - e.r > sk.range) continue;
+      if (b.autoAt[b.autoKey(u, sk, e.id)] > b.now) continue;
+      if (heavers(b, u, e, sk).length < A.count) continue;
+      if (!best || e.price > best.price) best = e;
+    }
+    if (!best) return false;
+    b.autoAt[b.autoKey(u, sk, best.id)] = b.now + sk.windup + 30;
+    u.job = { x: best.x, y: best.y, target: best.id }; u.castI = i;
+    return true;
+  }
+
+  // ───────── 돌릴수록 빨라지는 평타 ─────────
+  // 병종 자료 whirl: { per, max, rest }. 평타를 한 번 칠 때마다 회전 단이 하나 오르고(max 까지), 단마다 다음 평타가 per 스텝 빨리 나온다.
+  // 멈칫하거나 떠밀리면(밀침, 끌려감) 0 단으로 돌아간다. rest 스텝 동안 치지 않아도 0 단이 된다
+  function tickWhirl(b) {
+    for (const u of b.live) {
+      const W = u.def.whirl;
+      if (!W || u.guide) continue;
+      if (u.stun > 0 || u.forced) { if (u.whirl > 0) dropWhirl(b, u, u.stun > 0 ? 'stun' : 'knock'); u.whirlCd = u.cd; continue; }
+      if (u.cd > u.whirlCd) {   // 평타가 방금 나갔다(쿨타임이 다시 찼다)
+        if (u.whirl < W.max) { u.whirl++; b.ev({ k: 'whirl', what: 'up', id: u.id, n: u.whirl }); }
+        u.cd = Math.max(1, u.cd - W.per * u.whirl);
+        u.whirlAt = b.now;
+      } else if (u.whirl > 0 && b.now - u.whirlAt > W.rest) dropWhirl(b, u, 'rest');
+      u.whirlCd = u.cd;
+    }
+  }
+  function dropWhirl(b, u, why) { b.ev({ k: 'whirl', what: 'drop', id: u.id, n: u.whirl, why: why }); u.whirl = 0; }
 
   // ───────── 뿌리내림 ─────────
   // 병종 자료 root: { after, weightMult, regenEvery, regenPermille, uproot, zone: { kind, radius } }
@@ -666,11 +771,13 @@
       inFight: function (u) { return this.now - u.fought <= this.R.tribe.combatWindow; },
       strikeLine: strikeLine,
       addZone: addZone, removeZone: removeZone, zoneInside: zoneInside, burnZonesAt: burnZonesAt, clearZonesAt: clearZonesAt,
-      addEmber: addEmber, clearEmber: clearEmber, plantSeed: plantSeed, fanEmber: function (v, n) { return fanEmber(this, v, n); }, shareSkill: function (u, id, steps) { shareSkill(this, u, id, steps); }
+      addEmber: addEmber, clearEmber: clearEmber, plantSeed: plantSeed, fanEmber: function (v, n) { return fanEmber(this, v, n); }, shareSkill: function (u, id, steps) { shareSkill(this, u, id, steps); },
+      heavers: function (u, t, sk) { return heavers(this, u, t, sk); }, canHeave: function (t, p) { return canHeave(this, t, p); },
+      dropWhirl: function (u, why) { if (u.whirl > 0) dropWhirl(this, u, why); }
     }
   });
 
-  const api = { zoneKinds: zoneKinds, addZoneKinds: addZoneKinds, mult: mult };
+  const api = { zoneKinds: zoneKinds, addZoneKinds: addZoneKinds, mult: mult, boxDist: boxDist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.SnowTribes = api;
 })(typeof window !== 'undefined' ? window : null);

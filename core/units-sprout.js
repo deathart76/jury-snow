@@ -1,4 +1,4 @@
-// Jury Snow! 새싹 진영 병종 자료: 첫 여섯 병종(docs/rts/roster-sprout.md 의 수치 그대로)과 장판 종류 자료.
+// Jury Snow! 새싹 진영 병종 자료: 첫 여섯 병종과 둘째~넷째 묶음(docs/rts/roster-sprout.md 의 수치 그대로)과 장판 종류 자료.
 // - 브라우저: <script src="core/units-tribes.js"> 다음에 이 파일 → SnowUnits.addUnits('sprout', ...) 로 더한다. node: require('./units-sprout.js')
 // - 스크립트 순서: units.js, units-tribes.js, units-sprout.js, battle.js, tribes.js, skills-sprout.js, ...
 // - 장판 종류(봄비 rain, 꽃밭 meadow, 나무 그늘 grove)의 자료는 SnowUnits.TRIBE_ZONES.sprout 에 둔다. 등록(SnowTribes.addZoneKinds)은 core/skills-sprout.js 가 tribes.js 뒤에서 한다
@@ -18,7 +18,11 @@
     // 나무 그늘: 어미 나무가 뿌리내리면 따라붙는 장판. 안의 아군이 싸우는 중에도 초마다 4‰ 낫고 자람 +1500(찬바람을 맞으면 안 낫는다). 뿌리 장판이라 cap 을 두지 않는다
     grove: { every: 30, allies: { healPermille: 4, grow: 1500 } },
     // 벌 떼: 꿀벌지기의 벌 떼 풀기가 남긴다. 안의 적은 치유를 못 받고(찬바람) 조금씩 쏘인다(hurt 는 내부 정수, 보이는 값 0.5. 벌 떼의 몫은 피해가 아니라 치유를 끊는 것이다). 불이 닿으면 사라진다. 한 사람에 하나(새로 풀면 앞의 것이 사라진다)
-    bees: { every: 15, cap: 1, burn: true, clear: false, foes: { chill: 20, hurt: 12 } }
+    bees: { every: 15, cap: 1, burn: true, clear: false, foes: { chill: 20, hurt: 12 } },
+    // 가시밭: 찔레지기의 가시밭 깔기가 남긴다. 안의 적은 느려지고, 움직이는 동안 찔린다(hurtMove 는 내부 정수, 보이는 값 2). 서 있으면 안 찔린다. 불이 닿으면 타고 삽으로 치운다. 병사 하나에 하나
+    thorns: { kno: 101, every: 10, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { slow: 35, slowDur: 15, hurtMove: 50 } },
+    // 꽃가루 구름: 꽃가루꾼이 남긴다. 안의 적은 every 스텝마다 재채기한다(멈칫과 드러남). 불이 닿으면 터져 안의 모든 병사(편을 가리지 않는다)가 다친다(burst.damage 는 내부 정수, 보이는 값 6). 병사 하나에 하나
+    pollen: { kno: 100, every: 45, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { stun: 5, reveal: 60 }, burst: { damage: 60 } }
   };
   BASE.TRIBE_ZONES = BASE.TRIBE_ZONES || {};
   BASE.TRIBE_ZONES.sprout = ZONES;
@@ -34,7 +38,10 @@
       // 1초 서 있으면 뿌리내린다: 무게 ×8, 초당 최대 체력의 1% 회복. 움직이려면 뽑는 데 1초
       root: { after: 30, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 30 },
       skillSlots: 1, equipped: ['rootSpread'],
-      runes: [],
+      runes: [
+        { id: 'deepRoot', draft: true, name: '깊은 뿌리', use: '뿌리내리고 뽑는 데 오래 걸린다. 뿌리내린 동안 두 배로 낫는다', good: '자리 지키는 싸움, 길목', bad: '계속 옮겨야 하는 판, 눈폭풍, 포격', set: { 'root.after': 75, 'root.uproot': 60, 'root.regenPermille': 14 } },
+        { id: 'shallowRoot', draft: true, name: '얕은 뿌리', use: '금방 뿌리내리고 금방 뽑는다. 뿌리내린 동안 덜 낫는다', good: '계속 옮겨야 하는 판, 달아나는 적 쫓기, 눈폭풍', bad: '한자리에서 버티는 싸움', set: { 'root.after': 10, 'root.uproot': 10, 'root.regenPermille': 6 } }
+      ],
       packs: [{ name: '말뚝 박기', skills: ['rootSpread'], runes: [null] }, { name: '줄 끊기', skills: ['rootLine'], runes: [null] }],
       skills: [
         { id: 'rootSpread', name: '뿌리 뻗기', use: '둘레의 적을 느리게 한다. 둘러싸였을 때', cast: 'instant', who: 'all', windup: 12, cooldown: 450, auto: true, autoWhen: 'crowd',
@@ -51,7 +58,10 @@
       attack: { kind: 'direct', dtype: 'snow', damage: 3.05, range: 4.5, cooldown: 15, windup: 2, backswing: 3,
         projSpeed: 16, acquire: 5.5, prefer: 'near', onHit: {}, kite: 3.5 },
       skillSlots: 1, equipped: ['podBurst'],
-      runes: [],
+      runes: [
+        { id: 'longPod', draft: true, name: '긴 콩깍지', use: '더 멀리 쏘고 더 뜸하게 쏜다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 5.5, 'attack.acquire': 6.5, 'attack.cooldown': 17 } },
+        { id: 'stickyPea', draft: true, name: '끈끈한 콩', use: '맞은 적이 느려진다. 피해는 준다', good: '달려드는 근접, 달아나는 적', bad: '체력 싸움', set: { 'attack.onHit.slow': 20, 'attack.onHit.slowDur': 30, 'attack.damage': ['x', 0.93] } }
+      ],
       packs: [{ name: '콩알 퍼붓기', skills: ['podBurst'], runes: [null] }, { name: '줄 꿰기', skills: ['peaLance'], runes: [null] }],
       skills: [
         // 앞 부채꼴(삽꾼의 눈 끼얹기와 같은 틀)
@@ -71,7 +81,10 @@
       alt: { kind: 'direct', dtype: 'snow', damage: 2.2, range: 4, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: {} },
       skillSlots: 1, equipped: ['springRain'],
-      runes: [],
+      runes: [
+        { id: 'bigCan', draft: true, name: '큰 물뿌리개', use: '더 멀리서 고치고 더 뜸하게 고친다', good: '넓게 선 부대, 앞줄이 멀리 나간 싸움', bad: '한 명을 살려야 할 때', set: { 'attack.range': 6, 'attack.acquire': 8, 'attack.cooldown': 34 } },
+        { id: 'drizzle', draft: true, name: '가랑비', use: '봄비가 넓게 내리고 금방 그친다', good: '넓게 선 부대, 불씨가 여럿에게 붙었을 때', bad: '뭉쳐 버티는 싸움', set: { 'skill.springRain.p.radius': 5.5, 'skill.springRain.p.dur': 120 } }
+      ],
       packs: [{ name: '봄비 내리기', skills: ['springRain'], runes: [null] }],
       skills: [
         // 지점에 봄비 장판(rain). 5초 동안 안의 아군이 15% 낫고 자람이 15% 오르고 불씨가 꺼진다. 적의 눈벽은 녹는다. 저절로는 눈붙이의 함박눈과 같은 조건
@@ -87,7 +100,10 @@
         flight: 48, rIn: 1.0, rOut: 2.2, acquire: 11, prefer: 'cluster', reveal: 60, onHit: { slow: 30, slowDur: 45 }, kite: 5,
         leave: { zone: 'meadow', radius: 2.3, dur: 144 } },
       skillSlots: 1, equipped: ['bigSpore'],
-      runes: [],
+      runes: [
+        { id: 'fastSpore', draft: true, name: '빠른 홀씨', use: '홀씨가 빨리 떨어진다. 좁게 터지고 꽃밭이 금방 진다', good: '빠른 적, 움직이는 무리', bad: '자리 지키는 싸움(꽃밭이 없다)', set: { 'attack.flight': 36, 'attack.rOut': 1.9, 'attack.leave.dur': 60 } },
+        { id: 'wideMeadow', draft: true, name: '넓은 꽃밭', use: '꽃밭이 넓고 오래 간다. 덜 아프다', good: '길목, 버티는 싸움', bad: '불꽃(꽃밭이 탄다), 빠른 적', set: { 'attack.damage': ['x', 0.85], 'attack.leave.radius': 3.0, 'attack.leave.dur': 180 } }
+      ],
       packs: [{ name: '꽃밭 깔기', skills: ['bigSpore'], runes: [null] }],
       skills: [
         // 큰 곡사(눈대포의 큰 눈뭉치와 같은 틀). 떨어진 자리에 큰 꽃밭
@@ -103,7 +119,10 @@
       attack: { kind: 'melee', dtype: 'impact', damage: 12.3, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 7, prefer: 'back', onHit: { knock: 0.3, stun: 4 } },
       skillSlots: 1, equipped: ['leap'],
-      runes: [],
+      runes: [
+        { id: 'springLegs', draft: true, name: '용수철 다리', use: '더 멀리 뛰고 더 뜸하게 뛴다', good: '깊이 숨은 뒷줄', bad: '여러 번 뛰어야 하는 싸움', set: { 'skill.leap.p.dist': 7, 'skill.leap.p.autoMax': 7, 'skill.leap.cooldown': 360 } },
+        { id: 'heavyLanding', draft: true, name: '묵직한 착지', use: '가까이 뛰어 넓게 밀치고 오래 멈칫시킨다', good: '달라붙은 근접 떼', bad: '멀리 선 뒷줄', set: { 'skill.leap.p.dist': 3.5, 'skill.leap.p.autoMax': 3.5, 'skill.leap.p.radius': 1.8, 'skill.leap.p.stun': 12 } }
+      ],
       packs: [{ name: '뒷줄 덮치기', skills: ['leap'], runes: [null] }, { name: '골라 뛰기', skills: ['leapTo'], runes: [null] }],
       skills: [
         { id: 'leap', name: '폴짝', use: '눈벽과 병사를 뛰어넘어 내려앉으며 둘레를 밀친다. 뒷줄을 노릴 때', cast: 'instant', who: 'all', windup: 6, cooldown: 300, auto: true, autoWhen: 'near',
@@ -121,7 +140,10 @@
         radius: 1.4, acquire: 5, prefer: 'near', onHit: { knock: 0.8, stun: 8 } },
       root: { after: 45, weightMult: 8, regenEvery: 30, regenPermille: 6, uproot: 60, zone: { kind: 'grove', radius: 4 } },
       skillSlots: 1, equipped: ['branchSlam'],
-      runes: [],
+      runes: [
+        { id: 'wideShade', draft: true, name: '넓은 그늘', use: '나무 그늘이 넓다. 뿌리내리고 뽑는 데 오래 걸린다', good: '크게 뭉쳐 버티는 부대', bad: '계속 옮겨야 하는 판', set: { 'root.zone.radius': 5.5, 'root.after': 60, 'root.uproot': 75 } },
+        { id: 'walkingTree', draft: true, name: '걷는 나무', use: '뿌리를 내리지 않고 빨리 걷는다. 그늘과 회복이 없다', good: '밀고 나가는 부대, 눈폭풍', bad: '버티는 싸움', set: { 'root.after': 99999, 'body.speed': 2.8 } }
+      ],
       packs: [{ name: '작은 캠프', skills: ['branchSlam'], runes: [null] }, { name: '밀어내기', skills: ['branchSweep'], runes: [null] }],
       skills: [
         // 둘레 내려치기(대장의 발 구르기와 같은 틀)
@@ -165,6 +187,103 @@
         { id: 'bambooLine', name: '죽순 줄', use: '고른 자리에 가로로 죽순을 줄지어 솟게 해 적을 밀치고, 잠깐 대나무 벽으로 길을 막는다. 달려오는 적의 앞에, 적의 줄 한가운데에', cast: 'point', who: 'one', range: 7, windup: 20, cooldown: 660, bot: { every: 600, crowd: { radius: 2.4, reach: 7, least: 110 } },
           p: { minRange: 2.5, length: 6.4, width: 1.4, delay: 45, dtype: 'impact', damage: 12, knock: 1.1, stun: 12, backswing: 10,
             wall: { count: 3, length: 1.8, gap: 0.5, thick: 0.5, hp: 70, life: 180, cap: 6 } } }
+      ]
+    },
+    // ───────── 셋째 묶음 ─────────
+    // 앞줄: 가시 덤불 몸. 붙어서 때린 적이 때릴 때마다 찔린다(thorn). 불씨가 붙어 있는 동안은 가시가 타서 안 찔린다. 손 스킬로 가시밭을 깐다
+    {
+      id: 'bramble', no: 109, name: '찔레지기', tier: 1, price: 70, hand: 2, tribe: 'sprout', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'M', radius: 0.50, weight: 6, hp: 165, armor: 0, speed: 2.5, accel: 10, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 6, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
+        acquire: 5, prefer: 'near', onHit: { slow: 25, slowDur: 30 } },
+      thorn: { damage: 2.4, dtype: 'impact' },
+      skillSlots: 1, equipped: ['thornPatch'],
+      runes: [],
+      packs: [{ name: '가시밭 깔기', skills: ['thornPatch'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 자리에 가시밭 장판: 지나는 적이 느려지고 움직이는 동안 찔린다
+        { id: 'thornPatch', name: '가시밭 깔기', use: '고른 자리에 가시밭을 깔아 지나는 적을 늦추고 찌른다. 달려드는 적의 길목에', cast: 'point', who: 'one', range: 5, windup: 15, cooldown: 600, bot: { every: 240, crowd: { radius: 2.4, reach: 5, least: 120 } },
+          p: { zone: 'thorns', radius: 2.4, dur: 210, backswing: 8 } }
+      ]
+    },
+    // 기동: 작고 빠른 떼. 혼자서는 약하다. 스킬 영차로 곁의 개미들이 함께 적 하나를 들어 우리 캠프 쪽으로 옮긴다(손을 보탠 개미가 많을수록 멀리)
+    {
+      id: 'ant', no: 110, name: '개미 일꾼', tier: 1, price: 30, hand: 2, tribe: 'sprout', group: 'move', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.30, weight: 1, hp: 44, armor: 0, speed: 5.0, accel: 24, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 3.4, range: 0.4, cooldown: 18, windup: 3, backswing: 4,
+        acquire: 5.5, prefer: 'near' },
+      skillSlots: 1, equipped: ['heave'],
+      runes: [],
+      packs: [{ name: '영차', skills: ['heave'], runes: [null] }],
+      skills: [
+        // 고른 적 곁(reach 칸)의 준비된 개미가 모두 함께 든다: 한 마리마다 per 칸, max 칸까지 우리 캠프 쪽으로 옮기고 그동안 멈칫. 보탠 개미는 모두 쿨타임을 쓴다.
+        // 무거운 적(heavyWeight 초과)은 heavyPermille‰ 만, 불길이 hot % 넘게 남은 불꽃 병사는 뜨거워서 못 든다. 저절로는 값 price 이상의 적 곁에 count 마리가 모였을 때
+        { id: 'heave', name: '영차', use: '곁의 개미들이 함께 적 하나를 들어 우리 쪽으로 옮긴다. 개미가 많이 모였을 때, 적의 뒷줄을 끌어낼 때', cast: 'target', who: 'one', range: 1.0, windup: 8, cooldown: 540, auto: true,
+          p: { reach: 2.0, per: 1.1, max: 5.5, steps: 36, stun: 40, dtype: 'impact', damage: 2, heavyWeight: 6, heavyPermille: 400, hot: 50, autoHeave: { count: 3, price: 60 }, backswing: 6 } }
+      ]
+    },
+    // ───────── 넷째 묶음 ─────────
+    // 앞줄: 적 병사를 쓰러뜨릴 때마다 창에 마디가 하나 늘어 창이 길어지고 세진다(grows). 처음에는 값보다 약하고 마디 2 가 제값이다. 그루터기지기 뒤에서 찌른다
+    {
+      id: 'spearman', no: 111, name: '대나무 창꾼', tier: 1, price: 55, hand: 1, tribe: 'sprout', group: 'front', draft: true,   // 아직 공개 전
+      body: { size: 'M', radius: 0.45, weight: 4, hp: 120, armor: 0, speed: 2.8, accel: 12, sight: 7, line: 1, slides: false },
+      // 평타는 마디 0 의 값이다(사거리 reach[0], 피해 grows.damage × dmgPermille[0] ÷ 1000). 되살아나면 엔진이 이 값으로 돌려놓는다
+      attack: { kind: 'melee', dtype: 'impact', damage: 5.28, range: 0.8, cooldown: 28, windup: 5, backswing: 6,
+        acquire: 5, prefer: 'near', onHit: {} },
+      grows: { by: 'kill', max: 4, damage: 6, reach: [0.8, 1.15, 1.5, 1.85, 2.2], dmgPermille: [880, 940, 1000, 1060, 1120] },
+      skillSlots: 1, equipped: ['thrustAll'],
+      runes: [],
+      packs: [{ name: '일제히 찌르기', skills: ['thrustAll'], runes: [null] }],
+      skills: [
+        { id: 'thrustAll', name: '일제히 찌르기', use: '창이 닿는 적을 한꺼번에 세게 찌르고 멈칫시킨다. 적이 벽에 붙었을 때, 쓰러뜨릴 적이 코앞일 때', cast: 'instant', who: 'all', windup: 6, cooldown: 330, auto: true,
+          p: { reachPlus: 0.8, damagePermille: 1500, stun: 6, dtype: 'impact', backswing: 8, autoThrust: 3 } }
+      ]
+    },
+    // 지원: 꽃가루를 뿜어 재채기시킨다. 평타에 맞은 적은 드러난다
+    {
+      id: 'pollener', no: 112, name: '꽃가루꾼', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'help', draft: true,   // 아직 공개 전
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 80, armor: 0, speed: 2.8, accel: 16, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 2, range: 4.5, cooldown: 36, windup: 4, backswing: 6,
+        projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { reveal: 90 }, kite: 3.5 },
+      skillSlots: 1, equipped: ['pollenCloud'],
+      runes: [],
+      packs: [{ name: '꽃가루 뿜기', skills: ['pollenCloud'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음)
+        { id: 'pollenCloud', name: '꽃가루 구름', use: '고른 자리에 꽃가루를 뿜어 그 안의 적이 재채기하게 한다. 쏘려는 적과 숨은 적에게. 불이 닿으면 터진다', cast: 'point', who: 'one', range: 6, windup: 12, cooldown: 660, bot: { every: 360, crowd: { radius: 2.6, reach: 6, least: 140 } },
+          p: { zone: 'pollen', radius: 2.6, dur: 150, backswing: 8 } }
+      ]
+    },
+    // 사수: 큰 몸 잡이. 같은 적에게 가시가 박힐수록 더 아프다(barb)
+    {
+      id: 'roser', no: 113, name: '가시 장미꾼', tier: 1, price: 90, hand: 2, tribe: 'sprout', group: 'shot', draft: true,   // 아직 공개 전
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 55, armor: 0, speed: 2.7, accel: 14, sight: 9, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'ice', damage: 6, range: 5.5, cooldown: 30, windup: 6, backswing: 6,
+        projSpeed: 18, acquire: 7.5, prefer: 'big', onHit: { barb: 1 }, kite: 4 },
+      // 맞을 때마다 한 겹(max 까지). 겹마다 이 병종의 평타가 permille‰ 더 아프다. dur 스텝 안에 다시 안 박히면 모두 빠진다. 겹은 적에게 붙어서 여러 장미꾼이 함께 쌓는다
+      barb: { max: 4, dur: 120, permille: 150 },
+      skillSlots: 1, equipped: ['deepThorn'],
+      runes: [],
+      packs: [{ name: '깊이 박기', skills: ['deepThorn'], runes: [null] }],
+      skills: [
+        // 적을 겨눠 쓴다. 저절로는 큰 고드름과 같은 고르기(큰 몸과 비싼 적)
+        { id: 'deepThorn', name: '가시 깊이 박기', use: '고른 적에게 큰 가시를 박아 가시를 가득 쌓는다. 다른 장미꾼이 쏘는 큰 적에게', cast: 'target', who: 'one', range: 8, windup: 20, cooldown: 600, auto: true, autoWhen: 'prize',
+          p: { dtype: 'ice', damage: 16, barb: 4, stun: 6, backswing: 10 } }
+      ]
+    },
+    // 지원: 거름을 뿌려 둘레 아군을 바로 한 단계 자라게 한다. 평타는 약하다
+    {
+      id: 'manurer', no: 114, name: '거름꾼', tier: 1, price: 55, hand: 2, tribe: 'sprout', group: 'help', draft: true,   // 아직 공개 전
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 85, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 2.4, range: 4.5, cooldown: 30, windup: 4, backswing: 6,
+        projSpeed: 15, acquire: 5.5, prefer: 'near', onHit: {}, kite: 3.5 },
+      skillSlots: 1, equipped: ['manure'],
+      runes: [],
+      packs: [{ name: '거름 뿌리기', skills: ['manure'], runes: [null] }],
+      skills: [
+        // grow 34000 = 자람 한 단계(화면의 떡잎 → 잎 → 꽃 은 가득의 3분의 1마다 바뀐다. view/battle-tribe.js)
+        { id: 'manure', name: '거름 뿌리기', use: '고른 자리에 거름을 뿌려 둘레 아군을 바로 한 단계 자라게 한다. 싸우기 앞서 뭉쳐 있을 때', cast: 'point', who: 'one', range: 6, windup: 15, cooldown: 750, auto: true,
+          p: { radius: 3, grow: 34000, autoGrow: 5, backswing: 8 } }
       ]
     }
   ];

@@ -1,4 +1,4 @@
-// Jury Snow! 불꽃 진영의 첫 여섯 병종 자료(docs/rts/roster-fire.md). 수치는 2026-12-26 의 맞춤 값이다(측정 경과는 docs/rts/tribes.md 6.5절).
+// Jury Snow! 불꽃 진영의 병종 자료(docs/rts/roster-fire.md). 첫 여섯에 둘째·셋째·넷째 묶음을 더했다. 수치는 2026-12-26 의 맞춤 값이다(측정 경과는 docs/rts/tribes.md 6.5절).
 // - 브라우저: <script src="core/units-tribes.js"> 다음에 이 파일 → SnowUnits.addUnits('fire', ...) 로 더한다. node: require('./units-fire.js')
 // - 스킬 코드와 장판 종류(bonfire, firebed, trail)는 core/skills-fire.js 에 있다(core/tribes.js 다음에 읽는다)
 // - 자료로 움직이는 장치는 core/tribes.js 머리말을 본다: onHit.ember, attack.leave, trail, onFall, onKill, gauge, attack.healFlame
@@ -17,7 +17,10 @@
         acquire: 6, prefer: 'near', onHit: { ember: 1 } },
       onFall: { flame: 25000, radius: 2.5, count: 2 },   // 쓰러질 때 가까운 아군 둘의 불길이 25% 오른다
       skillSlots: 1, equipped: ['rush'],
-      runes: [],
+      runes: [
+        { id: 'thickEmber', draft: true, name: '짙은 불씨', use: '한 번에 불씨 두 겹을 붙인다. 덜 아프게 때린다', good: '큰 몸, 오래 버티는 적, 새싹', bad: '금방 쓰러지는 작은 무리, 눈사람(찬 몸)', set: { 'attack.onHit.ember': 2, 'attack.damage': ['x', 0.8] } },
+        { id: 'ankleBite', draft: true, name: '발목 잡기', use: '불씨를 붙이지 않고 맞은 적을 느리게 한다', good: '달아나며 쏘는 적, 빠른 적 붙잡기', bad: '오래 태워야 하는 큰 몸, 새싹', set: { 'attack.onHit.ember': 0, 'attack.onHit.slow': 30, 'attack.onHit.slowDur': 30 } }
+      ],
       packs: [{ name: '와락 달라붙기', skills: ['rush'], runes: [null] }, { name: '줄 가로지르기', skills: ['sparkDash'], runes: [null] }],
       skills: [
         // 삽 타고 미끄러지기와 같은 틀: 가까운 적에게 달려들어 한 번 치고 불씨를 붙인다
@@ -35,7 +38,10 @@
       attack: { kind: 'direct', dtype: 'snow', damage: 3.25, range: 4, cooldown: 22, windup: 3, backswing: 4,
         projSpeed: 16, acquire: 5, prefer: 'near', onHit: { ember: 1 }, kite: 3 },
       skillSlots: 1, equipped: ['matchbox'],
-      runes: [],
+      runes: [
+        { id: 'longMatch', draft: true, name: '긴 성냥', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 4.8, 'attack.acquire': 5.8, 'attack.cooldown': 28 } },
+        { id: 'sulfurMatch', draft: true, name: '유황 성냥', use: '불씨를 붙이지 않는 대신 한 발이 아프다', good: '눈사람(불씨가 약하게 탄다), 봄비를 쓰는 새싹, 작은 몸', bad: '큰 몸, 오래 끄는 싸움', set: { 'attack.onHit.ember': 0, 'attack.damage': ['x', 1.45] } }
+      ],
       packs: [{ name: '불씨 겹겹이', skills: ['matchbox'], runes: [null] }, { name: '불 울타리', skills: ['fireLine'], runes: [null] }],
       skills: [
         // 튕기는 눈덩이와 같은 틀: 맞은 적과 그 옆의 둘에게 불씨 두 겹
@@ -55,7 +61,10 @@
       alt: { kind: 'direct', dtype: 'snow', damage: 3.1, range: 4, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['bonfire'],
-      runes: [],
+      runes: [
+        { id: 'quickFire', draft: true, name: '잦은 모닥불', use: '작은 모닥불을 자주 피운다', good: '옮겨 다니는 싸움, 밀고 나가는 부대', bad: '크게 뭉쳐 자리 잡은 싸움', set: { 'skill.bonfire.p.dur': 150, 'skill.bonfire.p.radius': 2.4, 'skill.bonfire.cooldown': 450 } },
+        { id: 'longFire', draft: true, name: '오래 타는 모닥불', use: '모닥불이 오래 탄다. 다시 피우는 데 오래 걸린다', good: '자리 잡고 싸우기', bad: '옮겨 다니는 싸움', set: { 'skill.bonfire.p.dur': 360, 'skill.bonfire.cooldown': 1050 } }
+      ],
       packs: [{ name: '둘레 고치기', skills: ['bonfire'], runes: [null] }],
       skills: [
         // 함박눈과 같은 틀(저절로 쓰는 조건도 같다): 8초 동안 안의 아군은 불길이 오르고 조금 낫는다. 안에 들어온 적은 불씨가 붙는다
@@ -72,7 +81,10 @@
         flight: 105, rIn: 1.0, rOut: 2.0, acquire: 14, prefer: 'cluster', reveal: 60, kite: 5,
         leave: { zone: 'firebed', radius: 2.0, dur: 120 } },
       skillSlots: 1, equipped: ['bigLantern'],
-      runes: [],
+      runes: [
+        { id: 'lowLantern', draft: true, name: '낮은 풍등', use: '풍등이 빨리 닿는다. 멀리 못 간다', good: '움직이는 적, 달려드는 병종', bad: '멀리 자리 잡은 포격', set: { 'attack.flight': 70, 'attack.range': 9, 'attack.acquire': 9 } },
+        { id: 'oilLantern', draft: true, name: '기름 풍등', use: '불밭이 넓고 오래 간다. 터질 때는 덜 아프다', good: '길목, 뿌리내린 새싹', bad: '빠른 적, 삽꾼(치운다)', set: { 'attack.damage': ['x', 0.7], 'attack.leave.radius': 2.6, 'attack.leave.dur': 210 } }
+      ],
       packs: [{ name: '큰 풍등', skills: ['bigLantern'], runes: [null] }],
       skills: [
         // 큰 눈뭉치와 같은 틀에 불밭을 더했다. 저절로 쓰기는 core/tribes.js 의 큰 곡사 길(autoLob)
@@ -88,7 +100,10 @@
         acquire: 7, prefer: 'back', onHit: { ember: 1 } },
       trail: { minSpeed: 4.0, every: 9, zone: 'trail', radius: 0.8, dur: 60 },   // 빠르게(4칸/초 이상) 달리면 자국이 남는다
       skillSlots: 1, equipped: ['foxLap'],
-      runes: [],
+      runes: [
+        { id: 'thickTrail', draft: true, name: '짙은 발자국', use: '불 자국이 촘촘하고 오래 남는다. 덜 아프게 문다', good: '느리고 뭉친 무리', bad: '맞붙어 싸우기', set: { 'trail.dur': 120, 'trail.every': 6, 'attack.damage': ['x', 0.9] } },
+        { id: 'huntFox', draft: true, name: '사냥 여우', use: '불 자국을 남기지 않는 대신 더 아프게 문다', good: '뒷줄의 사수와 치유 병종', bad: '뭉친 근접 무리', set: { 'trail.minSpeed': 99, 'attack.damage': ['x', 1.12] } }
+      ],
       packs: [{ name: '불 울타리', skills: ['foxLap'], runes: [null] }],
       skills: [
         // 썰매개 기수의 한 바퀴와 같은 틀(저절로도 쓴다: 노리는 적까지 4~12칸일 때)
@@ -105,7 +120,10 @@
       gauge: { decayPermille: 600 },   // 불길이 남보다 천천히 준다
       onKill: { flame: 100000 },       // 적을 쓰러뜨리면 불길이 가득 찬다
       skillSlots: 1, equipped: ['wrestle'],
-      runes: [],
+      runes: [
+        { id: 'bigClub', draft: true, name: '큰 방망이', use: '더 넓게 휩쓸고 더 뜸하게 휘두른다', good: '작은 몸 떼', bad: '큰 몸 하나', set: { 'attack.radius': 1.8, 'attack.cooldown': 50 } },
+        { id: 'slam', draft: true, name: '내려찍기', use: '좁게 세게 내려찍어 오래 멈칫하게 한다. 큰 적부터 노린다', good: '큰 몸, 영웅, 방패', bad: '작은 몸 떼', set: { 'attack.radius': 0.9, 'attack.damage': ['x', 1.25], 'attack.onHit.stun': 12, 'attack.prefer': 'big' } }
+      ],
       packs: [{ name: '끌어내기', skills: ['wrestle'], runes: [null] }, { name: '줄 세워 치기', skills: ['quake'], runes: [null] }],
       skills: [
         // 뒷발차기와 같은 틀. 가장 가까운 적 하나를 잡아 제 캠프 쪽으로 던진다(던질 자리는 스킬이 정한다)
@@ -148,6 +166,100 @@
         // 쓰는 순간 줄 위의 적은 부는 쪽으로 knock 칸 밀리고 stun 스텝 멈칫한다
         { id: 'fanWind', name: '부채질', use: '고른 쪽으로 바람길을 내어 아군을 빠르게 하고 적의 불씨를 번지게 한다. 달려들 때', cast: 'dir', who: 'one', windup: 10, cooldown: 600, bot: { every: 450, line: { reach: 7, half: 1.2, least: 100 } },
           p: { count: 4, gap: 1.7, zone: 'wind', radius: 1.5, dur: 105, spread: 1, knock: 1.2, stun: 8, backswing: 8 } }
+      ]
+    },
+    // ───────── 셋째 묶음 ─────────
+    // 사수: 맞은 적 뒤로 한 줄을 꿰뚫는다(뒤의 적 max 명까지 피해의 permille‰ 와 불씨). 손 스킬로 길게 꿰뚫는 큰 불꽃을 쏘고 반동으로 물러난다
+    {
+      id: 'rocketeer', no: 209, name: '불꽃 쏘기꾼', tier: 1, price: 75, hand: 2, tribe: 'fire', group: 'shot', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 52, armor: 0, speed: 3.3, accel: 16, sight: 8, line: 1, slides: false },
+      attack: { kind: 'direct', dtype: 'impact', damage: 8.5, range: 5.5, cooldown: 60, windup: 10, backswing: 8,
+        projSpeed: 16, acquire: 6.5, prefer: 'near', onHit: { ember: 1, pierce: { reach: 2.6, half: 0.45, permille: 600, ember: 1, max: 3 } }, kite: 4 },
+      skillSlots: 1, equipped: ['bigRocket'],
+      runes: [],
+      packs: [{ name: '큰 불꽃', skills: ['bigRocket'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽 range 칸의 줄 위 모두에게 피해와 불씨 ember 겹, 짧은 멈칫. 적의 벽에 닿으면 거기서 터지고(그 뒤로는 안 간다) 벽이 wall 만큼 깎인다. 쏜 뒤 recoil 칸 물러난다
+        { id: 'bigRocket', name: '큰 불꽃', use: '고른 쪽으로 길게 꿰뚫는 불꽃을 쏜다. 줄지어 선 적에게, 뿌리내린 줄에', cast: 'dir', who: 'one', windup: 18, cooldown: 600, bot: { every: 300, line: { reach: 9, half: 0.6, least: 150 } },
+          p: { range: 9, width: 1.1, dtype: 'impact', damage: 15, ember: 2, stun: 6, wall: 300, recoil: 1.2, recoilSpeed: 9, backswing: 12 } }
+      ]
+    },
+    // 기동: 불 깡통을 돌리며 둘레를 계속 친다. 쉬지 않고 칠수록 빨라지고(whirl: 회전 단), 멈칫하거나 떠밀리면 처음부터다. 손 스킬로 그동안의 단만큼 큰 불 고리를 터뜨린다
+    {
+      id: 'whirler', no: 210, name: '쥐불꾼', tier: 1, price: 80, hand: 2, tribe: 'fire', group: 'move', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'M', radius: 0.46, weight: 4, hp: 105, armor: 0, speed: 4.0, accel: 14, sight: 7, line: 0, slides: false },
+      attack: { kind: 'sweep', dtype: 'impact', damage: 4.0, range: 0.5, cooldown: 36, windup: 6, backswing: 6,
+        radius: 1.2, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
+      whirl: { per: 3, max: 6, rest: 75 },   // 평타를 칠 때마다 한 단(여섯 단까지), 단마다 다음 평타가 3스텝 빨리 나온다(36 → 18스텝). 2.5초 동안 못 치면 0 단
+      skillSlots: 1, equipped: ['fireRing'],
+      runes: [],
+      packs: [{ name: '불 고리', skills: ['fireRing'], runes: [null] }],
+      skills: [
+        // 때를 맞춰 쓴다: 둘레 radius 칸에 피해 damage + per × 회전 단, 불씨 ember 겹(단이 emberAt 이상이면 한 겹 더), 밀침과 짧은 멈칫. 쓰고 나면 0 단. 저절로는 둘레에 적 autoCount 명이 모이면(단을 기다리지 않는다)
+        { id: 'fireRing', name: '불 고리', use: '그동안 돌린 만큼 큰 불 고리를 터뜨린다. 한참 돌린 뒤, 적 한가운데에서', cast: 'instant', who: 'all', windup: 6, cooldown: 450, auto: true, autoWhen: 'crowd',
+          p: { radius: 2.2, dtype: 'impact', damage: 5, per: 2.5, ember: 1, emberAt: 3, knock: 0.5, stun: 4, autoCount: 4, autoRange: 1.8, backswing: 8 } }
+      ]
+    },
+    // ───────── 넷째 묶음 ─────────
+    // 앞줄(성장형): 처음에는 값보다 약하다. 적 병사를 쓰러뜨릴 때마다 달아올라(streak) 평타가 빨라지고 걸음이 는다. 얼마 동안 못 쓰러뜨리면 모두 식는다
+    {
+      id: 'torcher', no: 211, name: '횃불싸움꾼', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'M', radius: 0.48, weight: 4, hp: 130, armor: 0, speed: 3.9, accel: 16, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 8.5, range: 0.5, cooldown: 24, windup: 5, backswing: 5,
+        acquire: 5, prefer: 'near', onHit: { ember: 1 } },
+      streak: { max: 4, dur: 300, cooldownPermille: 850, speedPermille: 1060 },   // 겹마다 평타 재사용 ×0.85, 걸음 ×1.06(곱). 10초 안에 또 쓰러뜨려야 이어진다
+      skillSlots: 1, equipped: ['torchSwing'],
+      runes: [],
+      packs: [{ name: '횃불 휘두르기', skills: ['torchSwing'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 고른 쪽 부채꼴(앞 range 칸, 좌우 45도)의 적에게 피해와 불씨. 이것으로 쓰러뜨려도 겹이 오른다
+        { id: 'torchSwing', name: '횃불 휘두르기', use: '고른 쪽으로 횃불을 크게 휘둘러 불씨를 붙인다. 쓰러질 듯한 적이 모인 쪽에 쓰면 더 달아오른다', cast: 'dir', who: 'one', windup: 8, cooldown: 480, bot: { every: 240, crowd: { radius: 1.5, reach: 2.6, least: 60 } },
+          p: { dtype: 'impact', damage: 12, range: 2.2, ember: 2, backswing: 8 } }
+      ]
+    },
+    // 사수: 맞은 적이 고구마를 들고 곁의 적에게 떠넘긴다(onHit.pass). 뭉친 적일수록 끝까지 넘어간다
+    {
+      id: 'potatoSeller', no: 212, name: '군고구마 장수', tier: 1, price: 55, hand: 2, tribe: 'fire', group: 'shot', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 62, armor: 0, speed: 3.2, accel: 20, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'impact', damage: 5.0, range: 5, cooldown: 45, windup: 5, backswing: 6,
+        projSpeed: 13, acquire: 6, prefer: 'cluster', kite: 3, onHit: { ember: 1, pass: { n: 3, r: 1.8, steps: 20, permille: 700, body: { snow: 1 } } } },
+      skillSlots: 1, equipped: ['bigPotato'],
+      runes: [],
+      packs: [{ name: '왕고구마', skills: ['bigPotato'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다. 떨어진 자리의 적이 맞고, 그 가운데 split 명까지 저마다 고구마를 든다
+        { id: 'bigPotato', name: '왕고구마', use: '고른 자리에 큰 고구마를 던져 여럿에게 뜨거운 고구마를 안긴다. 적이 뭉친 한가운데에', cast: 'point', who: 'one', range: 6, windup: 14, cooldown: 600, bot: { every: 360, crowd: { radius: 2.0, reach: 6, least: 120 } },
+          p: { dtype: 'impact', damage: 9, flight: 30, rOut: 1.6, ember: 1, split: 4, backswing: 8, pass: { n: 2, r: 1.8, steps: 20, permille: 700, body: { snow: 1 } } } }
+      ]
+    },
+    // 포격: 느린 수레. 평타는 작은 곡사(불씨), 손 스킬과 저절로 쓰기로 여덟 발을 흩뿌린다
+    {
+      id: 'fireworkCart', no: 213, name: '불꽃놀이 수레', tier: 1, price: 120, hand: 2, tribe: 'fire', group: 'siege', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'L', radius: 0.70, weight: 9, hp: 150, armor: 0, speed: 2.0, accel: 6, sight: 8, line: 2, slides: false },
+      // 곡사의 폭발은 엔진이 때린 쪽을 넘기지 않아 뒷일의 ember 가 안 듣는다. core/skills-fire.js 의 land 걸이가 폭발 원 안의 적에게 붙인다
+      attack: { kind: 'lob', dtype: 'impact', damage: 6, range: 9, minRange: 4, cooldown: 110, windup: 30, backswing: 12,
+        flight: 45, rIn: 0.6, rOut: 1.4, acquire: 9, prefer: 'cluster', reveal: 60, onHit: { ember: 1 } },
+      skillSlots: 1, equipped: ['barrage'],
+      runes: [],
+      packs: [{ name: '여덟 발', skills: ['barrage'], runes: [null] }],
+      skills: [
+        { id: 'barrage', name: '여덟 발', use: '고른 자리 둘레에 불꽃 여덟 발을 흩뿌린다. 쏘는 동안 수레는 못 움직인다. 적이 두껍게 모인 곳에', cast: 'point', who: 'one', range: 10, windup: 45, cooldown: 900, auto: true,
+          p: { autoLob: true, autoCount: 4, minRange: 4, count: 8, every: 8, spread: 3.5, dtype: 'impact', damage: 7, flight: 40, rIn: 0.5, rOut: 1.2, ember: 1, friendlyNum: 1, friendlyDen: 2, backswing: 12 } }
+      ]
+    },
+    // 지원: 봉화를 올려 고른 곳을 밝힌다. 드러난 적은 불꽃의 곡사와 던지기에 더 아프게 맞는다. 평타는 약한 던지기
+    {
+      id: 'beaconKeeper', no: 214, name: '봉화지기', tier: 1, price: 65, hand: 2, tribe: 'fire', group: 'help', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 68, armor: 0, speed: 3.0, accel: 15, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.1, range: 4, cooldown: 30, windup: 4, backswing: 6,
+        projSpeed: 15, acquire: 5, prefer: 'near', kite: 3, onHit: { ember: 1 } },
+      skillSlots: 1, equipped: ['signalFire'],
+      runes: [],
+      packs: [{ name: '봉화 올리기', skills: ['signalFire'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다(저절로 없음). 사람마다 하나. boomPermille: 드러난 적이 불꽃의 폭발(곡사)에 맞는 배율, hitPermille: 불꽃이 던져 맞힌 것의 배율
+        { id: 'signalFire', name: '봉화 올리기', use: '고른 곳에 봉화를 올려 환히 밝힌다. 그 안의 적은 숨지 못하고 불꽃의 공격에 더 아프게 맞는다. 풍등과 불꽃을 쏟기 전에', cast: 'point', who: 'one', range: 10, windup: 20, cooldown: 720, bot: { every: 360, crowd: { radius: 3.0, reach: 10, least: 150 } },
+          p: { radius: 4, dur: 180, linger: 15, boomPermille: 1350, hitPermille: 1150, backswing: 8 } }
       ]
     }
   ];

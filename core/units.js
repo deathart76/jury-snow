@@ -380,21 +380,21 @@
     // ── 1차 ──
     {
       id: 'thrower', no: 1, name: '던지기꾼', tier: 1, price: 40, hand: 1,
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 50, armor: 0, speed: 3.0, accel: 30, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 6, range: 5, cooldown: 30, windup: 4, backswing: 6,
-        projSpeed: 15, acquire: 6, prefer: 'near', onHit: { pile: 1 } },
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 44, armor: 0, speed: 3.0, accel: 30, sight: 8, line: 1, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 6, range: 5.425, cooldown: 30, windup: 4, backswing: 6,
+        projSpeed: 15, acquire: 6.425, prefer: 'near', onHit: { pile: 1 } },
       skillSlots: 1, equipped: ['packed'],
       runes: [
-        { id: 'longArm', name: '긴 팔', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접과 영웅 상대', bad: '달라붙는 늑대와 썰매, 맞서서 쏘는 싸움', set: { 'attack.range': 6.5, 'attack.acquire': 7.5, 'attack.cooldown': 41 } },
+        { id: 'longArm', name: '긴 팔', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접과 영웅 상대', bad: '달라붙는 늑대와 썰매, 맞서서 쏘는 싸움', set: { 'attack.range': 7.053, 'attack.acquire': 8.053, 'attack.cooldown': 41 } },
         { id: 'snowCaker', name: '눈 범벅꾼', use: '눈이 두 배로 쌓여 적을 빨리 멈칫시킨다', good: '눈대포·저격수·투석기의 동작 끊기', bad: '체력 싸움, 큰 몸', set: { 'attack.onHit.pile': 2 } }
       ],
       packs: [{ name: '멀리서 퍼붓기', skills: ['packed'], runes: ['longArm'] }, { name: '범벅 만들기', skills: ['packed'], runes: ['snowCaker'] }],
       skills: [
         { id: 'packed', name: '꽉 뭉쳐 던지기', cast: 'instant', who: 'all', windup: 30, cooldown: 360, auto: true, autoWhen: 'big',
-          p: { dtype: 'impact', damage: 14, range: 7, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8, autoWeight: 4 } },
+          p: { dtype: 'impact', damage: 14, range: 7.425, projSpeed: 12, width: 0.5, backswing: 10, wallMult: 2, knock: 0.8, stun: 8, autoWeight: 4 } },
         // 처음 맞은 적의 둘레 hopRadius 안의 다른 적 hops 명에게 튄다. 튄 눈덩이의 피해는 falloff(‰)
         { id: 'bounce', name: '튕기는 눈덩이', use: '맞은 적 옆의 둘에게도 튄다. 뭉친 작은 적을 상대할 때', cast: 'instant', who: 'all', windup: 20, cooldown: 330, auto: true, autoWhen: 'flock',
-          p: { dtype: 'snow', damage: 15, range: 7, projSpeed: 13, hops: 2, hopRadius: 2.5, falloff: 700, backswing: 8, pile: 1, autoCount: 2 } },
+          p: { dtype: 'snow', damage: 15, range: 7.425, projSpeed: 13, hops: 2, hopRadius: 2.5, falloff: 700, backswing: 8, pile: 1, autoCount: 2 } },
         // 가장 가까운 근접 적의 반대쪽으로 dist 칸 뛰며 그 적에게 평타 한 발을 던진다
         { id: 'backHop', name: '뒤로 폴짝', use: '달라붙은 적에게서 뒤로 뛰며 한 발 던진다. 근접 떼를 상대할 때', cast: 'instant', who: 'all', windup: 4, cooldown: 360, auto: true, autoWhen: 'crowded',
           p: { dist: 2.5, speed: 9, autoNear: 1.5 } }
@@ -444,29 +444,29 @@
     {
       id: 'cannon', no: 4, name: '눈대포', tier: 1, price: 100, hand: 2,
       body: { size: 'M', radius: 0.50, weight: 4, hp: 70, armor: 0, speed: 2.1, accel: 6, sight: 8, line: 2, slides: false },
-      attack: { kind: 'lob', dtype: 'impact', damage: 28, range: 10, minRange: 3.5, cooldown: 95, windup: 30, backswing: 12,
-        flight: 30, rIn: 0.5, rOut: 1.2, acquire: 10, prefer: 'cluster', reveal: 60, onHit: { knock: 1.0, stun: 10 } },
+      attack: { kind: 'lob', dtype: 'impact', damage: 28, range: 10.85, minRange: 3.5, cooldown: 95, windup: 30, backswing: 12,
+        flight: 30, rIn: 0.5, rOut: 1.2, acquire: 10.85, prefer: 'cluster', reveal: 60, onHit: { knock: 1.0, stun: 10 } },
       skillSlots: 1, equipped: ['bigBall'],
       runes: [
         { id: 'directShot', name: '직격탄', use: '넓게 터지지 않는 대신 한가운데가 훨씬 아프다', good: '큰 몸, 영웅, 자리 잡은 투석기', bad: '뭉친 작은 무리', set: { 'attack.rOut': 0.5, 'attack.damage': ['x', 1.3] } }
       ],
       packs: [{ name: '큰 놈 맞히기', skills: ['bigBall'], runes: ['directShot'] }],
       skills: [
-        { id: 'bigBall', name: '큰 눈뭉치', cast: 'point', who: 'one', range: 10, windup: 45, cooldown: 600,
+        { id: 'bigBall', name: '큰 눈뭉치', cast: 'point', who: 'one', range: 10.85, windup: 45, cooldown: 600,
           p: { dtype: 'impact', damage: 40, flight: 45, rIn: 1.0, rOut: 2.4, knock: 1.5, stun: 12, friendlyNum: 1, friendlyDen: 2 } },
         // 포신을 내려 바로 앞 부채꼴(양옆 40도)에 터뜨리고 저도 selfKnock 칸 밀린다
         { id: 'pointBlank', name: '코앞 뻥', use: '코앞의 적을 날려 보낸다. 뒷줄로 뛰어드는 상대를 상대할 때', cast: 'instant', who: 'all', windup: 10, cooldown: 540, auto: true, autoWhen: 'inside',
           p: { range: 3, side: 0.76, dtype: 'impact', damage: 12, knock: 2, stun: 10, selfKnock: 0.8, autoRange: 2.2 } },
         // 고른 자리를 가운데로, 쏘는 쪽으로 늘어선 원 shells 개. 가까운 것부터 every 스텝마다 떨어진다
-        { id: 'tripleShot', name: '작은 포탄 세 발', use: '작은 포탄 셋을 한 줄로 쏜다. 달아나는 줄을 상대할 때', cast: 'point', who: 'one', range: 10, windup: 36, cooldown: 540,
+        { id: 'tripleShot', name: '작은 포탄 세 발', use: '작은 포탄 셋을 한 줄로 쏜다. 달아나는 줄을 상대할 때', cast: 'point', who: 'one', range: 10.85, windup: 36, cooldown: 540,
           p: { dtype: 'impact', damage: 18, flight: 30, every: 8, shells: 3, gap: 2, rIn: 0.5, rOut: 1.0, knock: 0.6, stun: 8 } }
       ]
     },
     {
       id: 'sniper', no: 5, name: '고드름 저격수', tier: 1, price: 110, hand: 2,
       body: { size: 'S', radius: 0.38, weight: 2, hp: 40, armor: 0, speed: 2.7, accel: 12, sight: 10, line: 2, slides: false },
-      attack: { kind: 'direct', dtype: 'ice', damage: 30, range: 8, cooldown: 98, windup: 10, backswing: 8,
-        projSpeed: 0, acquire: 9, prefer: 'big', reveal: 60, aimLine: true, onHit: { stun: 6 } },
+      attack: { kind: 'direct', dtype: 'ice', damage: 30, range: 8.68, cooldown: 98, windup: 10, backswing: 8,
+        projSpeed: 0, acquire: 9.68, prefer: 'big', reveal: 60, aimLine: true, onHit: { stun: 6 } },
       skillSlots: 2, equipped: ['bigIcicle'],
       runes: [
         { id: 'steadyAim', name: '숨 고르기', use: '2초 동안 가만히 있으면 더 멀리 쏜다', good: '자리 지키는 싸움, 투석기 잡기', bad: '계속 옮겨야 하는 판, 눈폭풍', p: { still: 60, range: 0.8 } },
@@ -474,22 +474,22 @@
       ],
       packs: [{ name: '영웅 사냥', skills: ['weakIcicle', 'bigIcicle'], runes: ['steadyAim'] }, { name: '한 줄 꿰기', skills: ['pierce', 'bigIcicle'], runes: ['footFreeze'] }],
       skills: [
-        { id: 'bigIcicle', name: '큰 고드름', cast: 'target', who: 'one', range: 11, windup: 45, cooldown: 600, auto: true, autoWhen: 'prize',
+        { id: 'bigIcicle', name: '큰 고드름', cast: 'target', who: 'one', range: 11.68, windup: 45, cooldown: 600, auto: true, autoWhen: 'prize',
           p: { dtype: 'ice', damage: 45, backswing: 15, stun: 12 } },
         // 기본은 큰 고드름이고 이것은 골라 다는 스킬이다(부대 칸의 skill: 'pierce'). 수치는 새로 정한 시작값
         { id: 'pierce', name: '꿰뚫는 고드름', cast: 'dir', who: 'one', windup: 30, cooldown: 600,
-          p: { dtype: 'ice', damage: 30, range: 11, projSpeed: 24, width: 0.5, backswing: 15, stun: 8 } },
+          p: { dtype: 'ice', damage: 30, range: 11.68, projSpeed: 24, width: 0.5, backswing: 15, stun: 8 } },
         // 영웅을 잡는 스킬(brief.md "영웅은 모두 사도 좋다"). heroPermille = 영웅이면 최대 체력의 이만큼을 더 준다, heroLock = 같은 영웅이 다시 더 받기까지
-        { id: 'weakIcicle', name: '약점 고드름', cast: 'target', who: 'one', range: 9, windup: 50, cooldown: 600,
+        { id: 'weakIcicle', name: '약점 고드름', cast: 'target', who: 'one', range: 9.68, windup: 50, cooldown: 600,
           p: { dtype: 'ice', damage: 60, heroPermille: 100, heroLock: 30, backswing: 15 } }
       ]
     },
     {
       id: 'healer', no: 6, name: '눈붙이', tier: 1, price: 65, hand: 1,
       body: { size: 'S', radius: 0.42, weight: 3, hp: 80, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 2, slides: false },
-      attack: { kind: 'heal', amount: 5, range: 4, cooldown: 30, windup: 3, backswing: 3,
-        acquire: 6, prefer: 'hurtAlly', cleanse: true },
-      alt: { kind: 'direct', dtype: 'snow', damage: 3, range: 4, cooldown: 30, windup: 4, backswing: 6,
+      attack: { kind: 'heal', amount: 5, range: 4.34, cooldown: 30, windup: 3, backswing: 3,
+        acquire: 6.34, prefer: 'hurtAlly', cleanse: true },
+      alt: { kind: 'direct', dtype: 'snow', damage: 3, range: 4.34, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: { pile: 1 } },
       skillSlots: 2, equipped: ['sprinkle', 'iceArmor'],
       runes: [],
@@ -585,30 +585,30 @@
     {
       id: 'blower', no: 10, name: '눈보라꾼', tier: 1, price: 85, hand: 1,
       body: { size: 'M', radius: 0.50, weight: 5, hp: 120, armor: 0, speed: 2.7, accel: 9, sight: 7, line: 0, slides: false },
-      attack: { kind: 'spray', dtype: 'snow', damage: 3, range: 3.5, cooldown: 15, windup: 6, backswing: 0,
-        width: 2.0, selfSlow: 50, acquire: 5, prefer: 'near', onHit: { slow: 30, slowDur: 20, chill: 15 } }, // chill: 바람을 맞는 동안만 치유가 끊긴다(15스텝마다 뿜는다). 10 아래로 줄이면 눈붙이를 잡는 힘이 사라진다
+      attack: { kind: 'spray', dtype: 'snow', damage: 3, range: 4.2, cooldown: 15, windup: 6, backswing: 0,
+        width: 2.4, selfSlow: 50, acquire: 5.7, prefer: 'near', onHit: { slow: 30, slowDur: 20, chill: 15 } }, // chill: 바람을 맞는 동안만 치유가 끊긴다(15스텝마다 뿜는다). 10 아래로 줄이면 눈붙이를 잡는 힘이 사라진다
       skillSlots: 2, equipped: ['blizzard', 'tailwind'],
       runes: [
-        { id: 'walkBlizzard', name: '눈보라 걷기', use: '뿜으면서도 느려지지 않는다. 바람은 가늘어진다', good: '쫓아가며 뿌리기', bad: '넓게 선 적', set: { 'attack.selfSlow': 0, 'attack.width': 1.4 } }
+        { id: 'walkBlizzard', name: '눈보라 걷기', use: '뿜으면서도 느려지지 않는다. 바람은 가늘어진다', good: '쫓아가며 뿌리기', bad: '넓게 선 적', set: { 'attack.selfSlow': 0, 'attack.width': 1.7 } }
       ],
       packs: [{ name: '밀어 주는 바람', skills: ['blizzard', 'tailwind'], runes: ['walkBlizzard'] }],
       skills: [
         { id: 'blizzard', name: '눈보라', cast: 'instant', who: 'all', windup: 15, cooldown: 900, auto: true, autoWhen: 'crowd',
-          p: { dur: 120, range: 7, width: 5, autoCount: 3, autoRange: 5.5, dtype: 'snow', damage: 4, slow: 50, chill: 60 } },
+          p: { dur: 120, range: 10, width: 8, autoCount: 3, autoRange: 7.5, dtype: 'snow', damage: 4, slow: 50, chill: 60 } },
         // 고른 쪽으로 부는 네모(길이 range, 폭 width) 안의 아군이 빨라지고 느려짐이 풀리며 그동안 다시 느려지지 않는다
         { id: 'tailwind', name: '등바람', use: '앞으로 부는 바람을 받은 아군이 빨라진다. 함께 달려들 때', cast: 'dir', who: 'one', windup: 15, cooldown: 750,
-          p: { range: 9, width: 6, dur: 120, speedPermille: 1350 } },
+          p: { range: 12, width: 9, dur: 120, speedPermille: 1350 } },
         // 앞쪽 부채꼴(양옆 60도)의 적을 밀어낸다. 저절로는 붙어서 때리는 적이 autoRange 안에 autoCount 이상일 때
         { id: 'headwind', name: '맞바람', use: '다가온 근접 적을 밀어낸다. 뒷줄을 지킬 때', cast: 'instant', who: 'all', windup: 8, cooldown: 450, auto: true, autoWhen: 'pressed',
-          p: { range: 3.5, knock: 2, stun: 9, autoRange: 2, autoCount: 3 } }
+          p: { range: 5, knock: 2, stun: 9, autoRange: 2.5, autoCount: 3 } }
       ]
     },
     // ── 2차 ──
     {
       id: 'trapper', no: 11, name: '덫꾼', tier: 2, price: 50, hand: 2,
       body: { size: 'S', radius: 0.40, weight: 2, hp: 90, armor: 0, speed: 3.0, accel: 20, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 5.5, range: 4, cooldown: 30, windup: 4, backswing: 6,
-        projSpeed: 15, acquire: 5, prefer: 'near', onHit: { reveal: 30, pile: 1 } },
+      attack: { kind: 'direct', dtype: 'snow', damage: 5.5, range: 4.34, cooldown: 30, windup: 4, backswing: 6,
+        projSpeed: 15, acquire: 5.34, prefer: 'near', onHit: { reveal: 30, pile: 1 } },
       skillSlots: 1, equipped: ['pit'],
       runes: [
         { id: 'denseTrap', name: '촘촘한 덫', use: '덫을 더 많이, 더 촘촘히 깐다. 묶는 시간은 짧다', good: '떼로 달려드는 작은 근접', bad: '큰 몸 한둘, 삽꾼', set: { 'skill.pit.p.cap': 9, 'skill.pit.p.gap': 1.2, 'skill.pit.p.stun': 15 } },
@@ -651,8 +651,8 @@
     {
       id: 'fisher', no: 13, name: '얼음낚시꾼', tier: 2, price: 70, hand: 2,
       body: { size: 'M', radius: 0.45, weight: 4, hp: 110, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 1, slides: false },
-      attack: { kind: 'hook', dtype: 'impact', damage: 10, range: 4.5, cooldown: 90, windup: 12, backswing: 10,
-        projSpeed: 12, width: 0.5, pull: 1.5, pullSteps: 10, pullMaxWeight: 4, acquire: 6, prefer: 'near', onHit: { stun: 8 } },
+      attack: { kind: 'hook', dtype: 'impact', damage: 10, range: 4.883, cooldown: 90, windup: 12, backswing: 10,
+        projSpeed: 12, width: 0.5, pull: 1.5, pullSteps: 10, pullMaxWeight: 4, acquire: 6.383, prefer: 'near', onHit: { stun: 8 } },
       skillSlots: 1, equipped: ['longLine'],
       runes: [
         { id: 'thickLine', name: '굵은 줄', use: '무거운 적도 끌어오고 더 아프다. 조금 뜸하게 던진다', good: '투석기와 방패지기 뽑아내기', bad: '작은 몸 떼', set: { 'attack.pullMaxWeight': 10, 'attack.cooldown': 100, 'attack.damage': ['x', 1.2], 'attack.onHit.stun': 14, 'skill.longLine.p.pullMaxWeight': 10 } }
@@ -701,8 +701,8 @@
     {
       id: 'dogRider', no: 15, name: '썰매개 기수', tier: 3, price: 80, hand: 3,
       body: { size: 'M', radius: 0.50, weight: 2, hp: 88, armor: 0, speed: 4.2, accel: 6, sight: 8, line: 1, slides: true },
-      attack: { kind: 'direct', dtype: 'snow', damage: 9, range: 5, cooldown: 30, windup: 2, backswing: 2,
-        projSpeed: 15, moving: true, afterShotSpeed: 3.6, afterShotSteps: 20, acquire: 6.5, prefer: 'near', onHit: { pile: 1 },
+      attack: { kind: 'direct', dtype: 'snow', damage: 9, range: 5.425, cooldown: 30, windup: 2, backswing: 2,
+        projSpeed: 15, moving: true, afterShotSpeed: 3.6, afterShotSteps: 20, acquire: 6.925, prefer: 'near', onHit: { pile: 1 },
         // 어택땅으로 싸우는 동안 대상 둘레를 저절로 돈다. inside: 사거리 끝에서 안쪽으로 이만큼에서, away: 다른 적이 이만큼 가까우면 벌린다, front: 대상에게 이만큼 가까이 맞붙은 아군 앞줄이 있어야 돈다, step: 한 번에 보는 앞길(칸)
         circle: { inside: 0.5, away: 2.5, step: 1.5, front: 2 } },
       skillSlots: 1, equipped: ['lap'],
@@ -773,8 +773,8 @@
     {
       id: 'rabbitHero', no: 18, name: '눈토끼 영웅', tier: 3, price: 1300, hand: 3, hero: true,
       body: { size: 'L', radius: 0.70, weight: 4, hp: 700, armor: 2, speed: 3.6, accel: 24, sight: 9, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 36, range: 6, cooldown: 24, windup: 6, backswing: 6,
-        projSpeed: 15, acquire: 7, prefer: 'near', onHit: { pile: 1 }, splash: { radius: 1, num: 1, den: 2 } },
+      attack: { kind: 'direct', dtype: 'snow', damage: 36, range: 6.51, cooldown: 24, windup: 6, backswing: 6,
+        projSpeed: 15, acquire: 7.51, prefer: 'near', onHit: { pile: 1 }, splash: { radius: 1, num: 1, den: 2 } },
       detect: 5,   // 쫑긋 귀: 이 거리 안의 숨은 스파이와 눈구덩이를 찾아낸다
       skillSlots: 3, equipped: ['hopSlam'],
       runes: [

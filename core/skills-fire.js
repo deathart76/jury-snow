@@ -1,4 +1,5 @@
-// Jury Snow! 불꽃 진영의 스킬 여섯과 장판 종류 셋(docs/rts/roster-fire.md). 수치는 core/units-fire.js 의 자료에 있다
+// Jury Snow! 불꽃 진영의 스킬과 장판 종류, 넷째 묶음의 장치(달아오름, 뜨거운 고구마, 여덟 발, 봉화)(docs/rts/roster-fire.md). 수치는 core/units-fire.js 의 자료에 있다
+// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'heat', what: 'up'|'end', id, n }, { k: 'potato', from, to, n }, { k: 'swing', kind, id, team, x, y, dx, dy, r, ids }, { k: 'beacon', what: 'on'|'end', team, x, y, r }(on 에는 id, dur). 관찰: heat, heatT, potato, lit, volley
 // - 브라우저: <script src="core/tribes.js"> 다음에 이 파일. node: require('./skills-fire.js')
 // - 스킬은 눈사람 스킬의 틀을 따른다(rush=shovelSlide, matchbox=bounce, bonfire=sprinkle, bigLantern=bigBall, foxLap=lap, wrestle=hindKick). 엔진 안쪽의 SKILLS 는 밖에서 못 부르므로 같은 일을 이 파일에서 다시 적었다
 // - 저절로 쓰기는 엔진의 autoWhen 조건(near, flock)과 함수 없는 자동(함박눈 길)을 그대로 쓴다
@@ -98,6 +99,38 @@
         b.ev({ k: 'line', kind: 'fanWind', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: reach, w: p.radius, ids: ids });   // w 는 반너비
       }
     },
+    // 큰 불꽃(손): 고른 쪽으로 길게 꿰뚫는다. 줄 위의 모두에게 피해와 불씨, 짧은 멈칫. 적의 눈벽에 닿으면 거기서 터져 그 뒤로는 안 가고 벽이 깎인다(탄이 지나가는 죽순 벽은 지나간다). 쏜 뒤 반동으로 물러난다
+    bigRocket: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.face(u, job.x, job.y);
+        let reach = p.range, wall = null;
+        for (let a = 0.5; a <= p.range && !wall; a += 0.25) {   // 줄을 따라가며 적의 벽에 닿는 첫 자리(가짜 눈사람은 벽이 아니다)
+          const x = u.x + u.fx * a, y = u.y + u.fy * a;
+          for (const w of b.walls) if (w.team !== u.team && !w.look && !w.open && ST.boxDist(w, x, y) <= 0.05) { wall = w; reach = a; break; }   // 탄이 지나가는 벽(죽순 벽)은 큰 불꽃도 지나간다
+        }
+        b.strikeLine(u, job.x, job.y, Object.assign({}, p, { range: reach }), 'bigRocket', { ember: p.ember, stun: p.stun });
+        if (wall && p.wall > 0) b.damageWall(wall, p.wall, u.id);
+        if (p.recoil > 0) b.dash(u, -u.fx, -u.fy, { dist: p.recoil, speed: p.recoilSpeed }, 'recoil', true);
+      }
+    },
+    // 불 고리(때를 맞춘다): 둘레의 적 모두에게 피해(damage + per × 회전 단)와 불씨, 밀침과 짧은 멈칫. 쓰고 나면 회전이 0 단으로 돌아간다
+    fireRing: {
+      fire(b, u, job, p) {
+        const n = u.whirl, dmg = p.damage + p.per * n, ember = p.ember + (n >= p.emberAt ? 1 : 0), ids = [];
+        b.expose(u);
+        b.from = 'fireRing';
+        for (const e of b.live) {
+          if (e.team === u.team || e.air || edge(u, e) > p.radius) continue;
+          b.addDamage(e, b.harm(u, e, dmg, p.dtype, b.dmgBuff(u), false, 1, 1), u, 'skill', dmg);
+          b.addEffects(e, { knock: p.knock, stun: p.stun, ember: ember }, e.x - u.x, e.y - u.y, u);
+          ids.push(e.id);
+        }
+        b.from = '';
+        b.ev({ k: 'ring', kind: 'fireRing', id: u.id, team: u.team, x: u.x, y: u.y, r: p.radius + u.r, n: n, ids: ids });   // n: 터뜨릴 때의 회전 단
+        b.dropWhirl(u, 'ring');
+      }
+    },
     // 방망이 내려치기(손): 고른 쪽으로 땅을 울려 한 줄의 적을 멈춰 세우고 불씨를 붙인다
     quake: {
       warn: true,
@@ -151,16 +184,228 @@
         b.face(u, t.x, t.y);
         b.strike(u, t, p.damage, p.dtype, { stun: p.stun, pull: { dist: t.w > p.heavyWeight ? p.heavyDist : p.dist, steps: p.steps, dx: dx, dy: dy, bump: { base: 0, stun: p.stun, src: u } } }, false, 1, 1);
       }
+    },
+    // 횃불 휘두르기(손): 고른 쪽 부채꼴(앞 range 칸, 좌우 45도)의 적에게 피해와 불씨. 피해가 'skill' 로 들어가 이것으로 쓰러뜨려도 달아오른다
+    torchSwing: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.face(u, job.x, job.y);
+        const ids = [];
+        b.expose(u);
+        b.from = 'torchSwing';
+        for (const e of b.live) {
+          if (e.team === u.team || e.air || edge(u, e) > p.range) continue;
+          const x = e.x - u.x, y = e.y - u.y, along = x * u.fx + y * u.fy, off = Math.abs(x * u.fy - y * u.fx);
+          if (along <= 0 || off > along + e.r) continue;
+          b.addDamage(e, b.harm(u, e, p.damage, p.dtype, b.dmgBuff(u), false, 1, 1), u, 'skill', p.damage);
+          b.addEffects(e, { ember: p.ember }, u.fx, u.fy, u);
+          ids.push(e.id);
+        }
+        b.from = '';
+        b.ev({ k: 'swing', kind: 'torchSwing', id: u.id, team: u.team, x: u.x, y: u.y, dx: u.fx, dy: u.fy, r: p.range + u.r, ids: ids });
+      }
+    },
+    // 왕고구마(손): 고른 자리에 던지는 곡사. 떨어진 뒤의 일(불씨, 고구마 안기기)은 land 걸이가 한다
+    bigPotato: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.shells.push({ id: b.nextShot++, kind: 'bigPotato', x: job.x, y: job.y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rOut, rOut: p.rOut,
+          owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
+          hit: null, lock: LOCK.bigBall, fn: 0, fd: 1, wallMult: 1, pot: p });
+        b.expose(u);
+        b.ev({ k: 'lob', id: u.id, x: job.x, y: job.y });
+      }
+    },
+    // 여덟 발: 여기서는 쏘기를 걸어 두기만 한다. 한 발씩 내보내는 일은 tick 걸이가 한다(수레가 쓰러지면 남은 발은 안 나간다)
+    barrage: {
+      warn: true,
+      canStart(b, u, job, p) { return len(job.x - u.x, job.y - u.y) >= p.minRange; },
+      fire(b, u, job, p) {
+        b.face(u, job.x, job.y);
+        u.volley = p.count; u.volleyWait = 0; u.volleyX = job.x; u.volleyY = job.y; u.volleyP = p; u.volleySeed = (b.now * 1009 + u.id * 9176) | 0;
+        u.vx = u.vy = 0;
+        b.expose(u);
+      }
+    },
+    // 봉화 올리기(손): 고른 곳을 그 편의 시야로 밝히고(엔진의 b.flares. 숨은 적도 보인다) 봉화를 둔다. 사람마다 하나
+    signalFire: {
+      fire(b, u, job, p) {
+        for (let i = b.beacons.length - 1; i >= 0; i--) if (b.beacons[i].owner === u.owner) endBeacon(b, i);
+        const flare = { x: job.x, y: job.y, r: p.radius, team: u.team, until: b.now + p.dur };
+        b.flares.push(flare);
+        b.beacons.push({ x: job.x, y: job.y, r: p.radius, team: u.team, owner: u.owner, until: flare.until, p: p, flare: flare });
+        b.expose(u);
+        b.ev({ k: 'beacon', what: 'on', id: u.id, team: u.team, x: job.x, y: job.y, r: p.radius, dur: p.dur });
+      }
     }
   };
 
+  // ───────── 달아오름(병종 자료 streak: { max, dur, cooldownPermille, speedPermille }) ─────────
+  // 적 병사(길잡이 제외)를 쓰러뜨릴 때마다 한 겹, 남은 시간은 dur 로 다시 찬다. 다 되면 겹이 모두 사라진다.
+  // 평타 재사용은 u.atk 를 갈아 치우지 않고, 평타가 방금 나간 스텝에 남은 재사용을 줄인다(쥐불꾼의 회전과 같은 길). 엔진이 u.atk 를 되돌려도 겹이 남는다
+  function scaled(v, permille, n) { for (let i = 0; i < n; i++) v = v * permille / 1000; return v; }
+  function coolDown(b, u) {
+    if (u.heat > 0) { u.heat = 0; u.heatT = 0; b.ev({ k: 'heat', what: 'end', id: u.id, n: 0 }); }
+  }
+  function tickStreak(b) {
+    for (const u of b.live) {
+      const S = u.def.streak;
+      if (!S) continue;
+      if (u.stun <= 0 && !u.forced && u.heat > 0 && u.cd > u.heatCd) u.cd = Math.max(1, Math.floor(scaled(u.cd + 1, S.cooldownPermille, u.heat)) - 1);   // 평타가 나간 뒤 한 스텝이 지났으므로 온 값(cd + 1)을 줄인다
+      u.heatCd = u.cd;
+      if (u.heat > 0 && --u.heatT <= 0) coolDown(b, u);
+    }
+  }
+
+  // ───────── 뜨거운 고구마(평타의 뒷일 pass: { n, r, steps, permille, body }) ─────────
+  // b.potatoes: { at 지금 든 병사, t 넘기기까지 남은 스텝, n 더 넘어갈 수 있는 횟수, by 던진 병사, had 이 고구마를 들었던 병사들, p }
+  const holding = (b, u) => b.potatoes.find((q) => q.at === u.id);
+  // 식는 몸(body): 그 진영의 병사가 들면 남은 횟수가 거기까지로 줄어든다
+  const passesOn = (P, u, n) => (P.body && P.body[u.tribe] !== undefined ? Math.min(n, P.body[u.tribe]) : n);
+  function givePotato(b, v, by, P) {
+    if (!v.alive || v.guide || holding(b, v)) return false;
+    b.potatoes.push({ at: v.id, t: P.steps, n: passesOn(P, v, P.n), by: by.id, had: [v.id], p: P });
+    return true;
+  }
+  function tickPotatoes(b) {
+    for (let i = 0; i < b.potatoes.length; i++) {
+      const q = b.potatoes[i], u = b.units[q.at];
+      if (u.alive && --q.t > 0) continue;
+      let to = null, best = q.p.r;
+      if (u.alive && q.n > 0) {
+        for (const o of b.bodies) {   // 같은 편 가운데 이 고구마를 든 적이 없고 지금 빈손인 가장 가까운 하나(같으면 번호가 작은 쪽)
+          if (o === u || !o.alive || o.air || o.team !== u.team || q.had.indexOf(o.id) >= 0 || holding(b, o)) continue;
+          const d = len(o.x - u.x, o.y - u.y);
+          if (d <= best && (!to || d < best)) { to = o; best = d; }
+        }
+      }
+      if (to) {
+        const src = b.units[q.by], base = src.def.attack.damage;
+        b.addDamage(to, b.harm(src, to, base * q.p.permille / 1000, src.def.attack.dtype, b.dmgBuff(src), false, 1, 1), src, 'atk', base);
+        b.addEmber(to, src, 1);
+        q.at = to.id; q.had.push(to.id); q.t = q.p.steps; q.n = passesOn(q.p, to, q.n - 1);
+        b.ev({ k: 'potato', from: u.id, to: to.id, n: q.had.length - 1 });
+        if (q.n > 0) continue;
+      }
+      b.potatoes.splice(i--, 1);
+    }
+  }
+
+  // ───────── 여덟 발 ─────────
+  // 흩어지는 자리는 쓴 때와 쓴 병사로 정한 난수(같은 판은 같은 자리). 원 안에 고르게: 네모에서 뽑아 원 밖이면 버린다
+  function scatterSpot(seed, i, r) {
+    const rand = SB.util.mulberry32((seed + i * 7919) | 0);
+    for (;;) {
+      const x = rand() * 2 - 1, y = rand() * 2 - 1;
+      if (x * x + y * y <= 1) return [x * r, y * r];
+    }
+  }
+  function tickVolley(b) {
+    for (const u of b.live) {
+      if (!(u.volley > 0)) continue;
+      const p = u.volleyP, left = (u.volley - 1) * p.every;
+      if (u.cd < left) u.cd = left;   // 다 쏠 때까지 평타도 안 나간다
+      if (u.volleyWait > 0) { u.volleyWait--; continue; }
+      const d = scatterSpot(u.volleySeed, p.count - u.volley, p.spread), x = u.volleyX + d[0], y = u.volleyY + d[1];
+      b.shells.push({ id: b.nextShot++, kind: 'fireworks', x: x, y: y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rIn, rOut: p.rOut,
+        owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
+        hit: { ember: p.ember }, lock: LOCK.scatter, fn: p.friendlyNum, fd: p.friendlyDen, wallMult: 1 });
+      b.expose(u);
+      b.ev({ k: 'lob', id: u.id, x: x, y: y });
+      u.volley--; u.volleyWait = p.every - 1;
+    }
+  }
+
+  // ───────── 봉화 ─────────
+  function endBeacon(b, i) {
+    const q = b.beacons[i], j = b.flares.indexOf(q.flare);
+    if (j >= 0) b.flares.splice(j, 1);
+    b.beacons.splice(i, 1);
+    b.ev({ k: 'beacon', what: 'end', team: q.team, x: q.x, y: q.y, r: q.r });
+  }
+  function tickBeacons(b) {
+    for (let i = b.beacons.length - 1; i >= 0; i--) {
+      const q = b.beacons[i];
+      if (b.now >= q.until) { endBeacon(b, i); continue; }
+      for (const u of b.bodies) {
+        if (!u.alive || u.team === q.team || len(u.x - q.x, u.y - q.y) - u.r > q.r) continue;
+        u.litT = b.now + q.p.linger; u.litTeam = q.team; u.litBoom = q.p.boomPermille; u.litHit = q.p.hitPermille;
+      }
+    }
+  }
+
+  // ───────── 걸이(넷째 묶음). 그 병종이 없는 판에서는 아무 일도 하지 않는다 ─────────
+  function onUnit(b, u, player, def) {
+    u.heat = 0; u.heatT = 0; u.heatCd = 0; u.volley = 0; u.volleyWait = 0; u.volleyX = 0; u.volleyY = 0; u.volleyP = null; u.volleySeed = 0;
+    u.litT = -1; u.litTeam = -1; u.litBoom = 1000; u.litHit = 1000;
+    if (def.streak) b.streakOn = true;
+    if (def.attack && def.attack.onHit && def.attack.onHit.pass) { b.potatoOn = true; if (!b.potatoes) b.potatoes = []; }
+    if ((def.skills || []).some((k) => k.id === 'barrage')) b.volleyOn = true;
+    if ((def.skills || []).some((k) => k.id === 'signalFire')) { b.beaconOn = true; if (!b.beacons) b.beacons = []; }
+  }
+  function onTick(b) {
+    if (b.streakOn) tickStreak(b);
+    if (b.potatoOn) tickPotatoes(b);
+    if (b.volleyOn) tickVolley(b);
+    if (b.beaconOn) tickBeacons(b);
+  }
+  // 드러난 적: 봉화를 올린 편의 불꽃 병사가 낸 폭발과 던져 맞힌 것이 더 아프다(불씨의 지속 피해와 붙어서 때린 것은 그대로)
+  function onHit(b, v, dmg, src, how) {
+    if (!b.beaconOn || v.litT < b.now || src.team !== v.litTeam || src.tribe !== 'fire') return dmg;
+    if (how === 'boom') return Math.floor(dmg * v.litBoom / 1000);
+    if (how === 'atk' && !!src.atk && src.atk.kind === 'direct') return Math.floor(dmg * v.litHit / 1000);
+    return dmg;
+  }
+  function onSpeed(b, u, v) {
+    if (u.volley > 0) return 0;
+    return u.heat > 0 ? scaled(v, u.def.streak.speedPermille, u.heat) : v;
+  }
+  function onFall(b, u, by) {
+    if (b.streakOn) coolDown(b, u);
+    u.volley = 0;
+    const S = by && by.def.streak;
+    if (!S || !by.alive || by.team === u.team || u.guide) return;
+    by.heat = Math.min(S.max, by.heat + 1); by.heatT = S.dur;
+    b.ev({ k: 'heat', what: 'up', id: by.id, n: by.heat });
+  }
+  // 폭발이 끝난 뒤: 왕고구마는 원 안의 적에게 불씨를 붙이고 split 명에게 고구마를 안긴다. 뒷일에 ember 가 있는 불꽃의 곡사(불꽃놀이 수레)는 원 안의 적에게 불씨를 붙인다
+  function onLand(b, s) {
+    const P = s.pot, ember = P ? P.ember : (s.hit && s.hit.ember) || 0;
+    if (!P && !(ember > 0 && (s.kind === 'shell' || s.kind === 'fireworks'))) return;
+    const src = b.units[s.src], hits = [];
+    for (const v of b.live) {
+      if (v.team === s.team || v.air || v.guide) continue;
+      const d = len(v.x - s.x, v.y - s.y) - v.r;
+      if (d <= s.rOut) hits.push({ v: v, d: d });
+    }
+    hits.sort((a, c) => a.d - c.d || a.v.id - c.v.id);
+    let n = 0;
+    for (const q of hits) {
+      b.addEmber(q.v, src, ember);
+      if (P && n < P.split && givePotato(b, q.v, src, P.pass)) n++;
+    }
+  }
+  function onHash(b, add) {
+    if (b.streakOn) for (const u of b.units) { add(u.heat); add(u.heatT); add(u.heatCd); }
+    if (b.potatoOn) for (const q of b.potatoes) { add(q.at); add(q.t); add(q.n); add(q.by); add(q.had.length); }
+    if (b.volleyOn) for (const u of b.units) { add(u.volley); add(u.volleyWait); add(u.volleyX); add(u.volleyY); add(u.volleySeed); }
+    if (b.beaconOn) { for (const q of b.beacons) { add(q.x); add(q.y); add(q.team); add(q.until); } for (const u of b.units) { add(u.litT); add(u.litTeam); } }
+  }
+  function onObserve(b, u, o) {
+    if (u.def.streak) { o.heat = u.heat; o.heatT = u.heat > 0 ? u.heatT : 0; }
+    if (b.potatoOn) { const q = holding(b, u); if (q) o.potato = q.t; }
+    if (b.beaconOn && u.litT >= b.now) o.lit = u.litT - b.now;
+    if (u.volley > 0) o.volley = u.volley;
+  }
+
   // 와락의 불씨: 엔진의 미끄러지기 판정은 뒷일로 slow, stun 만 넘긴다. 그래서 미끄러지는 중인 유닛이 든 p.ember 를 이 걸이가 붙인다(b.from 이 slide 인 동안만)
   function onEffects(b, v, h, by) {
+    if (h.pass && b.potatoOn && by && by.team !== v.team) givePotato(b, v, by, h.pass);   // 뜨거운 고구마(군고구마 장수의 평타)
     if (b.from !== 'slide' || !by || by.team === v.team || !by.forced || !by.forced.p || !(by.forced.p.ember > 0)) return;
     b.addEmber(v, by, by.forced.p.ember);
   }
 
-  SB.extend({ skills: SKILLS, hooks: { effects: onEffects } });
+  SB.extend({ skills: SKILLS, hooks: { unit: onUnit, tick: onTick, hit: onHit, speed: onSpeed, fall: onFall, hash: onHash, observe: onObserve, effects: onEffects, land: onLand } });
 
   const api = { skills: SKILLS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

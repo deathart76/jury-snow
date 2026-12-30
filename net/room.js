@@ -57,8 +57,8 @@
     const free = picks.filter(function (t) { return taken.indexOf(t) < 0; });
     return free.length ? free : humanOpen() ? ['human'] : all;   // 셋이 다 찼으면 인간
   }
-  // 인간은 고르는 목록에 없고 랜덤으로만 나온다. 병종이 모두 공개된 뒤에 열린다
-  function humanOpen() { const l = window.SnowUnits.all().filter(function (u) { return u.tribe === 'human'; }); return l.length > 0 && l.every(function (u) { return !u.draft; }); }
+  // 인간은 고르는 목록에 없고 랜덤으로만 나온다. 공개된 병종이 하나라도 있으면 열린다
+  function humanOpen() { const l = window.SnowUnits.all().filter(function (u) { return u.tribe === 'human'; }); return l.some(function (u) { return !u.draft; }); }
   function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.hide = R.hide === true; R.picking = Array.isArray(R.picking) ? R.picking.map(String) : []; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); R.kin = [0, 1, 2].map(function (i) { const v = Array.isArray(R.kin) && R.kin[i]; return KIN.indexOf(v) >= 0 ? v : 'any'; }); for (const s of R.seats) { s.team = s.team === 1 ? 1 : 0; s.kin = KIN.indexOf(s.kin) >= 0 ? s.kin : 'snow'; } return R; }   // 받은 방 정보
   // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
   function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
@@ -94,6 +94,7 @@
   function armyTrouble(a) {
     if (!a || !a.slots.length) return '부대를 받지 못했어요';
     if (a.slots.some(function (s) { const u = window.SnowUnits.all().find(function (q) { return q.id === s.unit; }); return u && u.draft; })) return '아직 나오지 않은 병종이 있어요';
+    if (a.slots.some(function (s) { const u = window.SnowUnits.all().find(function (q) { return q.id === s.unit; }); return u && (u.runes || []).some(function (r) { return r.draft && (s.runes || []).indexOf(r.id) >= 0; }); })) return '아직 나오지 않은 룬이 있어요';
     try { const why = window.SnowBattle.checkArmy(a); if (!why) window.SnowBattle.create({ players: [a, a], events: false }); return why; } catch (e) { return '부대를 읽지 못했어요'; }
   }
 

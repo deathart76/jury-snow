@@ -338,4 +338,159 @@
       for (let i = 0; i < 4; i++) puffs(fx, t, 0.7 + i * 0.07, 0.98 + i * 0.07, 1.0 + i * 0.42, 0.04, 0.3 + ((i % 2) - 0.5) * 0.2, 3, 0.16, 0.07 - i * 0.008, '#a0683c');
     },
   });
+
+  // ───────── 여기부터 넷째 묶음의 모형. 눈은 공을 얹지 않고 머리 곡면을 따라가는 한 겹의 면으로 한다(models.js 의 눈토끼 영웅 film 과 같은 식) ─────────
+  // c 머리 가운데, r 반지름, sy 세로 비율, az·el 가운데(도), w·h 반 너비·반 높이(칸). kind 1 이면 눈(반사광을 그린다)
+  const film = (k, paint, c, r, sy, az, el, w, h, kind = 0, puff = 0.004) => {
+    const n = k.near ? 24 : 12, rows = 3, P = [], N = [], U = [], I = [];
+    for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) {
+      const q = i / rows, t = j / n * PI * 2, u = Math.cos(t) * q, v = Math.sin(t) * q, e = el * RAD + v * h / r, a = az * RAD + u * w / r / Math.cos(el * RAD), d = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)], up = 0.007 + puff * (1 - q * q);
+      P.push(c[0] + d[0] * (r + up), c[1] + d[1] * (r * sy + up), c[2] + d[2] * (r + up)); N.push(...d); U.push(u, v, kind); if (i < rows) { const x = i * n + j, y = i * n + (j + 1) % n; I.push(x, y, x + n, y, y + n, x + n); }
+    }
+    const g = new T.BufferGeometry(); for (const [name, list] of [['position', P], ['normal', N], ['eye', U]]) g.setAttribute(name, new T.Float32BufferAttribute(list, 3)); g.setIndex(I); return k.add(g, paint);
+  };
+  // 얼굴: 눈(E 마디, 깜빡인다)과 볼. 끝난 뒤의 마디는 H
+  const flatFace = (k, c, r, sy, w = 0.042, h = 0.056) => {
+    k.rig.E = [c[0] + r * 0.9, c[1] + Math.sin(8 * RAD) * r * sy, c[2]];
+    for (const s of [-1, 1]) { k.on('E'); film(k, 'ink', c, r, sy, s * 28, 8, w, h, 1); k.on('H'); film(k, 'cheek', c, r, sy, s * 47, -10, w * 0.9, h * 0.6, 0, 0.002); }
+    return k.on('H');
+  };
+  // 가시 하나: 밑이 at, 끝이 dir 쪽
+  const spike = (k, at, dir, len, rad, paint) => {
+    const d = new T.Vector3(...dir).normalize(), g = k.cone(rad, len, 6).translate(0, len / 2, 0);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d));
+    return k.add(g, paint, at);
+  };
+
+  // ───────── 찔레지기: 넓고 낮은 가시 덤불. 둘레가 온통 뾰족하고, 덤불 위를 부대 색 덮개가 넓게 덮는다 ─────────
+  M.define('bramble', {
+    name: '찔레지기', job: '때린 적을 찌르고 가시밭을 깐다', line: '가시 덤불 말뚝', look: '넓고 낮은 가시 덤불, 위를 덮는 부대 색 덮개, 앞으로 감아 뻗은 가시 덩굴 팔과 부대 색 열매', skillName: '가시밭 깔기',
+    r: 0.58, top: 1.14, period: 0.55, hop: 0.05, lean: 3, dust: 0.3,
+    rig: { H: [0.3, 0.55, 0], A: [0.08, 0.45, 0.4], L: [0.08, 0.45, -0.4] }, dur: { attack: 0.4, skill: 0.9 },
+    build(k) {
+      const C = [-0.07, 0.39, 0], R = [0.48, 0.36, 0.5], THICKET = '#3f9446';
+      k.on('B').add(k.ball(1, R, 16), THICKET, C);
+      for (const [x, y, z, r] of [[-0.42, 0.26, 0.2, 0.2], [-0.4, 0.3, -0.24, 0.22], [0.04, 0.22, 0.42, 0.19], [0.04, 0.22, -0.42, 0.19]]) k.add(k.ball(r, [1, 0.85, 1], 9), DEEP, [x, y, z]);
+      // 둘레의 가시: 옆 두 단과 위 한 단. 얼굴이 나오는 앞쪽은 비운다
+      for (const [el, n, from, len] of [[2, 11, 0, 0.21], [27, 9, 18, 0.19], [52, 6, 0, 0.16]]) for (let i = 0; i < n; i++) {
+        const az = from + i / n * 360, a = az * RAD, e = el * RAD;
+        if (Math.cos(a) > 0.72 && el < 40) continue;
+        const d = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
+        spike(k, [C[0] + d[0] * R[0] * 0.95, C[1] + d[1] * R[1] * 0.95, C[2] + d[2] * R[2] * 0.95], d, len, 0.055, CUT);
+      }
+      // 부대 색 덮개: 덤불 위쪽을 넓게 덮고 가장자리가 톱니처럼 늘어진다
+      k.add(k.dome(0.41, [1.02, 0.66, 1.08], 18), 'P', [-0.09, 0.57, 0]);
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2 + PI / 9; if (Math.cos(a) > 0.8) continue; k.add(k.ball(0.09, [1, 0.6, 1], 7), 'P', [-0.09 + Math.cos(a) * 0.4, 0.58, Math.sin(a) * 0.43]); }
+      for (const [x, z] of [[-0.3, 0], [-0.04, 0.24], [-0.04, -0.24]]) spike(k, [x, 0.76, z], [x + 0.09, 0.5, z], 0.13, 0.045, CUT);
+      // 뿌리 발
+      for (const a of [45, -45, 135, -135]) k.add(k.sweep([[0.3, 0.16, 0], [0.46, 0.07, 0], [0.6, 0.015, 0]], [0.09, 0.065, 0.04], { steps: 6, round: 7 }), ROOT, [C[0], 0, 0], [0, a, 0]);
+      // 덤불 앞으로 내민 머리
+      const h = [0.34, 0.53, 0];
+      k.on('H').add(k.ball(0.23, [1, 0.94, 1], 16), MOSS, h);
+      flatFace(k, h, 0.23, 0.94);
+      film(k, 'ink', h, 0.23, 0.94, 0, -22, 0.045, 0.012, 0, 0.002); // 꾹 다문 입
+      for (const s of [-1, 1]) film(k, 'ink', h, 0.23, 0.94, s * 28, 25, 0.058, 0.014);
+      // 가시 덩굴 팔: 옆에서 앞으로 감아 나온다. 끝은 부대 색 찔레 열매
+      for (const [bone, s] of [['A', 1], ['L', -1]]) {
+        k.on(bone).add(k.sweep([[0.02, 0.45, s * 0.4], [0.24, 0.34, s * 0.6], [0.52, 0.33, s * 0.56], [0.66, 0.42, s * 0.42]], [0.085, 0.07, 0.06, 0.05], { steps: 9, round: 8 }), ROOT);
+        spike(k, [0.24, 0.39, s * 0.61], [0, 1, s * 0.6], 0.14, 0.045, CUT); spike(k, [0.5, 0.36, s * 0.59], [0.3, 0.7, s], 0.13, 0.04, CUT); spike(k, [0.36, 0.3, s * 0.63], [0, -0.1, s], 0.13, 0.04, CUT);
+        k.add(k.ball(0.11, [1, 0.95, 1], 9), 'P', [0.67, 0.43, s * 0.4]);
+      }
+    },
+    move(p, time, s, fx) { // 덤불째 들썩이며 기어간다
+      const w = time / 0.55, k = w - Math.floor(w), side = Math.floor(w) % 2 ? 1 : -1, up = Math.sin(k * PI);
+      p.B.rx = side * up * 6; p.B.y = up * 0.045; p.B.rz = -3; squash(p.B, k < 0.16 ? 0.93 + k * 0.45 : 1); p.H.rx = -side * up * 3;
+      p.A.ry = side * up * 9; p.L.ry = side * up * 9;
+      if (k < 0.3) for (const z of [-1, 1]) fx('puff', -0.35, 0.04 + k * 0.1, z * (0.35 + k * 0.4), (0.3 - k) * 0.3);
+    },
+    attack(p, t, s, fx) { // 두 덩굴 팔을 벌렸다가 앞에서 맞부딪친다. 맞는 때는 0.2초(선딜 6스텝)
+      const arm = key(t, [[0, 0], [0.13, -32, 'out'], [0.2, 26, 'in'], [0.4, 0]]); p.A.ry += arm; p.L.ry -= arm;
+      p.B.x += key(t, [[0, 0], [0.13, -0.06], [0.2, 0.14, 'in'], [0.4, 0]]); p.B.rz += key(t, [[0, 0], [0.13, 6], [0.2, -9, 'in'], [0.4, 0]]); squash(p.B, key(t, [[0, 1], [0.13, 1.04], [0.2, 0.94, 'in'], [0.4, 1]]));
+      if (t > 0.19 && t < 0.38) { const k = span(t, 0.19, 0.38); for (let i = 0; i < 5; i++) fx('puff', 0.75 + k * 0.2, 0.3 + i * 0.07, (i - 2) * 0.13, 0.09 * (1 - k)); }
+    },
+    skill(p, t, s, fx) { // 가시밭 깔기: 웅크렸다가 0.5초(선딜 15스텝)에 몸을 털며 펴진다. 장판은 게임이 그린다
+      squash(p.B, key(t, [[0, 1], [0.4, 0.8, 'out'], [0.5, 1.14, 'in'], [0.66, 0.97], [0.9, 1]])); p.H.y += key(t, [[0, 0], [0.4, -0.06, 'out'], [0.5, 0.05, 'in'], [0.9, 0]]);
+      if (t < 0.45) p.B.rx += Math.sin(t * 45) * 4 * span(t, 0.1, 0.4);
+      const arm = key(t, [[0, 0], [0.4, 40, 'out'], [0.5, -35, 'in'], [0.9, 0]]); p.A.rz += arm; p.L.rz += arm;
+      puffs(fx, t, 0.5, 0.82, 0, 0.35, 0, 10, 0.75, 0.09, CUT);
+    },
+  });
+
+  // ───────── 개미 일꾼: 낮고 긴 세 마디. 뒤의 큰 배 위를 부대 색이 덮고, 가는 다리 여섯과 더듬이 둘 ─────────
+  M.define('ant', {
+    name: '개미 일꾼', job: '떼로 달려들고 함께 들어 옮긴다', line: '낮고 긴 세 마디 일꾼', look: '낮고 긴 세 마디 몸, 가는 다리 여섯, 더듬이와 턱, 배를 덮는 부대 색 껍질과 부대 색 머리덮개', skillName: '영차',
+    r: 0.34, long: 1.3, top: 0.84, period: 0.22, hop: 0.03, lean: 4, dust: 0.1,
+    rig: { H: [0.14, 0.36, 0], A: [0, 0.26, 0], L: [0, 0.26, 0] }, dur: { attack: 0.3, skill: 0.7 },
+    build(k) {
+      // 배와 가슴
+      k.on('B').add(k.ball(0.2, [1.35, 1, 1.1], 14), ROOT, [-0.3, 0.36, 0]).add(k.dome(0.215, [1.34, 1.08, 1.12], 16), 'P', [-0.3, 0.37, 0]);
+      k.add(k.ball(0.115, [1.25, 0.95, 1], 10), BARK, [0, 0.3, 0]).add(k.ball(0.06, [1, 1, 1], 6), ROOT, [-0.11, 0.31, 0]);
+      // 머리: 큰 둥근 머리, 부대 색 머리덮개, 더듬이, 턱
+      const h = [0.24, 0.41, 0];
+      k.on('H').add(k.ball(0.18, [1, 0.94, 1], 14), BARK, h).add(k.dome(0.19, [1, 0.55, 1], 14), 'P', [0.22, 0.49, 0]);
+      flatFace(k, h, 0.18, 0.94, 0.034, 0.046);
+      for (const s of [-1, 1]) {
+        k.add(k.sweep([[0.27, 0.56, s * 0.07], [0.3, 0.73, s * 0.14], [0.47, 0.73, s * 0.21]], [0.019, 0.017, 0.015], { steps: 8, round: 6 }), ROOT).add(k.ball(0.036, [1, 1, 1], 6), 'P', [0.48, 0.73, s * 0.215]);
+        k.add(k.sweep([[0.36, 0.33, s * 0.09], [0.47, 0.3, s * 0.085], [0.5, 0.3, s * 0.02]], [0.03, 0.024, 0.012], { steps: 6, round: 6 }), CUT);
+      }
+      // 다리 여섯: 세 개씩 엇갈려 딛는다(A = 오른앞·왼가운데·오른뒤, L = 나머지)
+      for (const [i, x, reach] of [[0, 0.07, 0.24], [1, 0, 0.02], [2, -0.07, -0.24]]) for (const s of [-1, 1]) {
+        k.on((i % 2 === 0) === (s > 0) ? 'A' : 'L').add(k.sweep([[x, 0.27, s * 0.07], [x + reach * 0.5, 0.33, s * 0.25], [x + reach * 0.85, 0.16, s * 0.33], [x + reach, 0.015, s * 0.37]], [0.032, 0.028, 0.022, 0.018], { steps: 8, round: 6 }), ROOT);
+      }
+    },
+    move(p, time, s, fx) { // 다리 셋씩 번갈아 잰걸음
+      const a = time / 0.22 * PI * 2;
+      p.A.x = Math.sin(a) * 0.07; p.L.x = -p.A.x; p.A.y = Math.max(0, Math.cos(a)) * 0.05; p.L.y = Math.max(0, -Math.cos(a)) * 0.05;
+      p.B.y = Math.abs(Math.sin(a)) * 0.02; p.H.ry = Math.sin(a) * 6;
+      if (Math.sin(a) > 0.8) fx('puff', -0.45, 0.04, 0, 0.05);
+    },
+    attack(p, t, s, fx) { // 달려들어 턱으로 문다. 맞는 때는 0.1초(선딜 3스텝)
+      const go = key(t, [[0, 0], [0.06, -0.05, 'out'], [0.1, 0.17, 'in'], [0.3, 0]]); p.B.x += go; p.A.x -= go * 0.6; p.L.x -= go * 0.6;
+      p.H.rz += key(t, [[0, 0], [0.06, 16, 'out'], [0.1, -18, 'in'], [0.3, 0]]); squash(p.H, key(t, [[0, 1], [0.1, 0.92, 'in'], [0.3, 1]]));
+      puffs(fx, t, 0.1, 0.24, 0.55, 0.3, 0, 4, 0.12, 0.05, '#ffffff');
+    },
+    skill(p, t, s, fx) { // 영차: 앞을 낮춰 받치고(0.27초, 선딜 8스텝) 번쩍 들어 올린다
+      const up = key(t, [[0, 0], [0.2, -12, 'out'], [0.27, -14], [0.4, 26, 'back'], [0.55, 20], [0.7, 0]]); p.B.rz += up; p.B.y += key(t, [[0, 0], [0.2, -0.03], [0.4, 0.12, 'out'], [0.7, 0]]); p.A.rz -= up * 0.8; p.L.rz -= up * 0.8;
+      p.H.rz += key(t, [[0, 0], [0.27, -10], [0.4, 24, 'out'], [0.7, 0]]);
+      puffs(fx, t, 0.3, 0.55, 0.3, 0.06, 0, 6, 0.3, 0.08, '#ffffff');
+    },
+  });
+
+  // ───────── 꽃가루꾼: 등에 진 큰 꽃 한 송이. 꽃잎이 부대 색이고, 뿜을 때 꽃이 앞으로 숙는다 ─────────
+  M.define('pollener', {
+    name: '꽃가루꾼', job: '꽃가루를 뿜어 재채기시킨다', line: '큰 꽃을 진 알뿌리', look: '화분의 작은 알뿌리, 등에 진 큰 꽃 한 송이(부대 색 꽃잎 여섯, 노란 꽃술), 부대 색 화분 테와 손', skillName: '꽃가루 구름',
+    r: 0.4, top: 1.26, period: 0.42, hop: 0.08, lean: 4, dust: 0.18, xParent: 'B',
+    rig: { H: [0.04, 0.5, 0], A: [0.1, 0.42, 0.3], L: [0.1, 0.42, -0.3], X: [-0.28, 0.9, 0] }, dur: { attack: 0.34, skill: 0.85 },
+    build(k) {
+      pot(k.on('B'), 0.31, 0.18, 0.065);
+      k.add(k.ball(0.25, [1, 0.92, 1], 14), MOSS, [0.02, 0.36, 0]);
+      const h = [0.08, 0.68, 0];
+      k.on('H').add(k.ball(0.22, [1, 0.95, 1], 16), MOSS, h);
+      flatFace(k, h, 0.22, 0.95);
+      film(k, 'mouth', h, 0.22, 0.95, 0, -18, 0.028, 0.03, 0, 0.002); // 오므린 입. 고리를 얹으면 옆에서 튀어나와 면으로 한다
+      // 꽃대와 큰 꽃: 앞 위를 보게 20도 기울었다
+      k.on('B').add(k.sweep([[-0.16, 0.36, 0], [-0.34, 0.6, 0], [-0.34, 0.95, 0]], [0.065, 0.055, 0.05], { steps: 8, round: 8 }), LEAF);
+      const F = [-0.34, 1.0, 0], tilt = -20 * RAD, at = (x, y, z) => [F[0] + x * Math.cos(tilt) - y * Math.sin(tilt), F[1] + x * Math.sin(tilt) + y * Math.cos(tilt), z];
+      k.on('X');
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * PI * 2;
+        k.add(k.ball(0.17, [1.3, 0.24, 0.98], 10).translate(0.24, 0, 0).rotateY(a).rotateZ(tilt), 'P', F);
+        if (k.near) k.add(k.ball(0.07, [1.5, 0.3, 0.45], 7).translate(0.19, 0.035, 0).rotateY(a).rotateZ(tilt), 'Pdark', F);
+      }
+      k.add(k.dome(0.16, [1, 0.72, 1], 14).rotateZ(tilt), '#ffd84a', at(0, 0.02, 0));
+      for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, q = i ? 0.09 : 0; k.add(k.ball(0.035, [1, 1, 1], 6), CREAM, at(Math.cos(a) * q, 0.13 + (i % 2) * 0.012, Math.sin(a) * q)); }
+      // 손
+      for (const [bone, s] of [['A', 1], ['L', -1]]) k.on(bone).add(k.ball(0.095, [1.1, 0.95, 0.95], 9), 'P', [0.16, 0.42, s * 0.3]);
+    },
+    always(p, time) { p.X.rz += Math.sin(time * 2.1) * 3; },
+    attack(p, t, s, fx) { // 꽃을 까딱 숙여 한 줌 뿜는다. 맞는 때는 0.13초(선딜 4스텝)
+      p.X.rz += key(t, [[0, 0], [0.08, 10, 'out'], [0.13, -28, 'in'], [0.34, 0]]); p.B.rz += key(t, [[0, 0], [0.13, -8, 'in'], [0.34, 0]]); squash(p.B, key(t, [[0, 1], [0.08, 1.04], [0.13, 0.95, 'in'], [0.34, 1]]));
+      if (t > 0.12 && t < 0.32) { const k = span(t, 0.12, 0.32); for (let i = 0; i < 6; i++) fx('ball', 0.25 + k * 0.45, 0.95 + Math.sin(i * 2.1) * 0.12 * k - k * 0.1, Math.cos(i * 2.1) * 0.18 * k, 0.04 * (1 - k), '#ffd84a'); }
+    },
+    skill(p, t, s, fx) { // 꽃가루 구름: 꽃을 뒤로 젖혔다가 0.4초(선딜 12스텝)에 앞으로 푹 숙여 뿜는다
+      p.X.rz += key(t, [[0, 0], [0.32, 22, 'out'], [0.4, -62, 'in'], [0.65, -54], [0.85, 0]]); p.X.x += key(t, [[0, 0], [0.4, 0.12, 'in'], [0.85, 0]]);
+      p.B.rz += key(t, [[0, 0], [0.32, 8], [0.4, -14, 'in'], [0.85, 0]]); squash(p.B, key(t, [[0, 1], [0.32, 0.9, 'out'], [0.42, 1.07], [0.85, 1]]));
+      if (t > 0.4 && t < 0.8) { const k = span(t, 0.4, 0.8); for (let i = 0; i < 12; i++) { const a = (i / 11 - 0.5) * 1.6; fx(i % 3 ? 'ball' : 'puff', 0.3 + k * 0.85 * (0.7 + 0.3 * Math.cos(i * 1.7)), 0.95 + Math.sin(i * 1.3) * 0.25 * k - k * 0.2, Math.sin(a) * k * 0.7, (i % 3 ? 0.05 : 0.11) * (1 - k), '#ffd84a'); } }
+    },
+  });
 })();

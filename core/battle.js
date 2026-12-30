@@ -429,7 +429,7 @@
     if (!def) throw new Error('없는 병종입니다: ' + id);
     const show = function (kind) { return function (r) { return { id: r.id, name: r.name, use: r.use, kind: kind, group: r.group || '', color: r.color || '', good: r.good, bad: r.bad }; }; };
     return {
-      unit: id, skillSlots: def.skillSlots, packs: def.packs || [], own: (def.runes || []).map(show('own')), common: [],
+      unit: id, skillSlots: def.skillSlots, packs: def.packs || [], own: (def.runes || []).filter(function (r) { return !r.draft; }).map(show('own')), common: [],
       skills: def.skills.filter(function (k) { return !k.planned && SKILLS[k.id]; }).map(function (k) { return { id: k.id, name: k.name, use: k.use || '', cast: k.cast, auto: !!k.auto, cooldown: k.cooldown }; })
     };
   }
