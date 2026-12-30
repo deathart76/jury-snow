@@ -1096,6 +1096,7 @@
       this.flagHolder = -1;
       const rand = cfg.jitter === undefined || cfg.jitter === null ? null : mulberry32(cfg.jitter);
       this.setupPlayers(cfg, rand);
+      for (const u of this.units) u.told = new Int32Array(this.teams);   // 편마다 언제까지 드러나나. 편 수는 사람을 다 앉힌 뒤에야 안다
       this.items = []; this.snowmen = []; this.starT = [0, 0, 0, 0]; this.warm = [];
       if (this.opt.items) this.planItems(cfg.jitter || 0);
       this.gauge = new Array(this.teams).fill(0);
@@ -1216,7 +1217,7 @@
         stun: 0, stunLen: 0, immune: 0, slow: 0, slowT: 0, reveal: 0, chill: 0, healLock: 0, sprinkleLock: 0, pile: 0, pileT: 0, pileRest: 0,
         locks: new Int32Array(4 * LOCK.count), forced: null, lastHurt: -9999, lastAct: -9999,
         // 한 스텝 동안 모아 두는 것
-        pd: 0, inst: 0, ph: 0, pBy: -1, healBy: null, pStun: 0, pKnock: 0, pkx: 0, pky: 0, pSlow: 0, pSlowT: 0, pChill: 0, pReveal: 0, told: new Int32Array(this.teams), showT: 0, pPile: 0,
+        pd: 0, inst: 0, ph: 0, pBy: -1, healBy: null, pStun: 0, pKnock: 0, pkx: 0, pky: 0, pSlow: 0, pSlowT: 0, pChill: 0, pReveal: 0, told: null, showT: 0, pPile: 0,
         ox: 0, oy: 0, ovx: 0, ovy: 0,
         // 이동
         go: false, gx: 0, gy: 0, gstop: true, cap: 0, bnx: 0, bny: 0, bnT: -9, pgx: 0, pgy: 0, pgT: 0, ring: 0, stillT: 0, flask: null,
