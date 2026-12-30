@@ -7,7 +7,7 @@
 //   const b = SnowBattle.create({
 //     players: [                                   // 최대 4명, 한 사람 최대 50개체(칸 5개)
 //       { team: 0, slots: [{ unit: 'thrower', count: 12, skills: ['고른 스킬 id', ...] (안 적으면 기본 장착. 병종의 skillSlots 개까지. 하나면 skill: 'id' 로도 된다), auto: ['저절로 쓸 스킬 id', ...](안 적으면 저절로 쓰는 스킬 전부), runes: [고유 룬 id 또는 null, 공통 룬 id 또는 null] }, ...], buff: { kind: 'strong'|'tough'|'both', tier: 1 } },
-//       { team: 1, slots: [...] }
+//       { team: 1, slots: [...], persona: 'uju' }   // persona: 기본 영웅(hatHero) 칸을 이름 영웅으로 바꿔 앉힌다(core/units-heroes.js). 모르는 값이면 기본 영웅
 //     ],
 //     field: 'open' | 'choke' | { w, h, camps: [[x,y]...], flag: [x,y], rocks: [{x0,y0,x1,y1}] },
 //     rules: { storm, flag, guide, reserve, autoReserve, fog, pile, hill, lastStand, matchSteps, items },  // 켜고 끄기. 안 적으면 units.js 의 기본값
@@ -15,6 +15,7 @@
 //     jitter: 시드(정수),       // 시작 자리를 조금 흔든다(시험용). 없으면 안 흔든다
 //     data: { RULES, UNITS },   // 수치를 바꿔 시험할 때만
 //     anyArmy: true,            // 시험·측정용: 부대 검사(돈, 개체 수, 칸, 중복)를 건너뛴다. 게임에서는 쓰지 않는다
+//     drafts: true,             // 시험용: 공개 전(draft)인 이름 영웅도 players[].persona 로 앉힌다. 게임에서는 쓰지 않는다
 //     events: true              // false 면 사건을 모으지 않는다(많이 돌릴 때)
 //   });
 //   부대가 규칙에 어긋나면(시드머니 초과, 개체 초과, 칸 초과, 영웅 둘, 없는 스킬이나 룬, 잘못된 수) 한국어 예외가 난다. 버프 값도 돈에 넣는다.
@@ -168,7 +169,7 @@
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
   const TRIBES = ['snow', 'fire', 'sprout', 'human'];
   // 걸이(hook): 진영 같은 바깥 모듈이 엔진 흐름에 끼는 자리. SnowBattle.extend 로 등록한다. 등록이 없으면 아무 일도 없다
-  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [], effects: [], land: [], heal: [], prey: [] };
+  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [], effects: [], land: [], heal: [], prey: [], launch: [], walk: [] };
   const MODULES = {};   // 진영 모듈이 맡겠다고 알린 종족
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
@@ -207,6 +208,20 @@
     return Math.round(a.flight + (a.flightFar - a.flight) * Math.max(0, Math.min(1, (d - min) / (max - min))));
   }
   function edge(a, b) { return len(a.x - b.x, a.y - b.y) - a.r - b.r; }
+  // 몸과 눈벽 위를 넘는 중인가. u.air 없이 넘는 뛰기(삭숭이)는 뜬 동안에도 맞는다
+  function aloft(u) { return u.air || (u.forced !== null && u.forced.over === true); }
+  // 이름 영웅 앉히기: 칸의 병종(자료의 seat)을 그 사람의 persona 병종으로 바꾼 칸들. 공개 전(draft)이면 drafts 일 때만 바꾼다. 바꿀 것이 없으면 받은 배열 그대로
+  function seated(slots, persona, defs, drafts) {
+    if (!persona) return slots;
+    const def = Object.keys(defs).map(function (id) { return defs[id]; }).find(function (d) { return d.persona === persona; });
+    if (!def || (def.draft && !drafts) || !slots.some(function (s) { return s.unit === def.seat; })) return slots;
+    return slots.map(function (s) {
+      if (s.unit !== def.seat) return s;
+      const o = { unit: def.id, count: s.count };   // 고른 스킬과 룬은 기본 영웅의 것이라 버리고 이 병종의 기본 장착을 쓴다
+      if (s.reserve !== undefined) o.reserve = s.reserve;
+      return o;
+    });
+  }
 
   // 피해식(rules 9.1절). 돌려주는 값은 10배 정수
   function damage10(R, base, dtype, size, armor, buff, hill, num, den) {
@@ -384,6 +399,7 @@
     if (f === undefined || f === null) return '';
     if (typeof f !== 'object' || !Array.isArray(f.small)) return '진영은 { big, small } 이어야 합니다';
     if (f.big && !F.big.some(function (r) { return r.id === f.big; })) return '없는 진영 특성입니다: ' + f.big;
+    if (f.big) { const r = F.big.find(function (q) { return q.id === f.big; }); if (r.tribe && r.tribe !== (army.tribe || 'snow')) return '다른 종족의 진영 특성입니다: ' + r.name; }
     if (f.small.length > F.smallSlots) return '진영의 작은 룬은 ' + F.smallSlots + '개까지입니다(' + f.small.length + '개)';
     const colors = [];
     for (const id of f.small) {
@@ -414,7 +430,7 @@
   // 고르기 화면이 읽는 진영의 목록
   function factions(data) {
     const R = (data || BASE).RULES, show = function (r) { return { id: r.id, name: r.name, color: r.color, group: r.group, use: r.use, good: r.good, bad: r.bad }; };
-    return { big: R.faction.big.map(show), small: R.commonRunes.map(show), smallSlots: R.faction.smallSlots, defaults: { big: R.faction.defaults.big, small: R.faction.defaults.small.slice() } };
+    return { big: R.faction.big.map(function (r) { const o = show(r); if (r.tribe) o.tribe = r.tribe; return o; }), small: R.commonRunes.map(show), smallSlots: R.faction.smallSlots, defaults: { big: R.faction.defaults.big, small: R.faction.defaults.small.slice() } };
   }
   function badRunes(R, def, s) {
     if (s.runes === undefined) return '';
@@ -1054,7 +1070,7 @@
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
-  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1 };
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1, marble: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1 };
 
   class Battle {
     constructor(cfg) {
@@ -1076,7 +1092,7 @@
       this.army = armyLimits(R, cfg.army);
       this.defs = {}; this.autoAt = {};
       for (const d of unitTable(data)) this.defs[d.id] = d;
-      this.now = 0;
+      this.now = 0; this.seed = cfg.jitter | 0;   // seed: 치명타의 해시가 읽는 전투 시드(시드가 없는 판은 0)
       this.over = false; this.finale = -1;   // 마지막 결전이 시작된 스텝(-1: 아직)
       this.result = null;
       this.field = makeField(R, cfg.field, cfg.players.length);
@@ -1120,7 +1136,7 @@
       cfg.players.forEach(function (p, i) {
         const team = p.team === undefined ? i : p.team;
         if (team + 1 > self.teams) self.teams = team + 1;
-        const slots = p.slots || [];
+        const slots = seated(p.slots || [], p.persona, self.defs, cfg.drafts === true);
         if (slots.length > self.army.slots) throw new Error('칸은 ' + self.army.slots + '개까지입니다');
         const buff = { strong: 0, tough: 0 };
         if (p.buff && p.buff.tier > 0) {
@@ -3125,6 +3141,7 @@
     move(u) {
       if (u.forced) { this.slide(u); return; }
       if (u.stun > 0) { u.vx = u.vy = 0; return; }
+      for (const h of HOOKS.walk) if (h(this, u)) return;   // 걷기 대신 다른 움직임을 했다(삭숭이의 뛰기)
       const M = this.R.move, Q = this.R.ram;
       if (this.rocks.length) this.unjam(u);
       const gone = (u.x - u.mvx) * u.wdx + (u.y - u.mvy) * u.wdy;   // 지난 스텝에 가려던 쪽으로 나아간 거리
@@ -3659,10 +3676,10 @@
         let any = false;
         for (let i = 0; i < n; i++) {
           const a = L[i];
-          if (a.air) continue;
+          if (aloft(a)) continue;
           for (let j = i + 1; j < n; j++) {
             const b = L[j];
-            if (b.air) continue;
+            if (aloft(b)) continue;
             const dx = b.x - a.x;
             let rr = a.r + b.r;
             if (dx >= rr || dx <= -rr) continue;
@@ -3715,7 +3732,7 @@
     }
 
     keepInside(u) {
-      if (u.air) return;
+      if (aloft(u)) return;
       const F = this.field, r = u.r;
       if (u.x < r) { u.x = r; if (u.vx < 0) u.vx = 0; } else if (u.x > F.w - r) { u.x = F.w - r; if (u.vx > 0) u.vx = 0; }
       if (u.y < r) { u.y = r; if (u.vy < 0) u.vy = 0; } else if (u.y > F.h - r) { u.y = F.h - r; if (u.vy > 0) u.vy = 0; }
@@ -3772,6 +3789,7 @@
         this.noteRune(u, 'firstSnow', t && atk.damage ? d(up + u.hot) - d(up) : 0, 0, -1);
       }
       for (const r of u.runeSet) if (!RUNES[r.id] && r.id !== 'brightEye' && r.id !== 'thickFur') this.noteRune(u, r.id, 0, 0, -1);
+      for (const h of HOOKS.launch) u.hot += h(this, u, atk);   // 이번 한 대에만 얹는 덤(치명타)
       this.launch(u, atk);
       u.hot = 0;
     }
@@ -4159,10 +4177,19 @@
     halfFur(u) { const r = u.runeSet.find(function (o) { return o.id === 'thickFur'; }); return r ? r.p.half : 1000; }
     // 걸이를 부른다(등록된 것이 없으면 아무 일도 없다)
     callHooks(name, a, b, c) { const L = HOOKS[name]; for (let i = 0; i < L.length; i++) L[i](this, a, b, c); }
+    // 진영 '눈폭풍의 아이'가 지금 더하는 피해(‰). 화면도 읽는다
+    stormMight(player) {
+      const F = this.players[player].big.p;
+      if (!F.stormStep) return 0;
+      let more = F.stormBase;
+      for (const q of this.R.storm.stages) if (this.now >= q.from) more += F.stormStep;
+      return more;
+    }
     // 받는 피해 +, 받는 피해 -, 주는 피해 - 는 저마다 가장 센 것 하나만 듣는다(겹침 규칙 1). 비율 피해('weak')는 받는 피해 +로 커지지 않는다
     addDamage(v, dmg, src, how, base) {
       for (const h of HOOKS.hit) dmg = h(this, v, dmg, src, how);
       if (this.finale >= 0) dmg = Math.floor(dmg * this.R.finale.permille / 1000);
+      if (src && src.owner >= 0) { const more = this.stormMight(src.owner); if (more) dmg = Math.floor(dmg * (1000 + more) / 1000); }
       const raw = dmg;
       if (src.dread > 0) { dmg = Math.max(1, Math.floor(dmg * src.dreadP.givePermille / 1000)); if (src.team !== v.team) for (const o of src.dreads) this.credit(o.by, 'guard', (raw - dmg) / 10 / src.dreadN); }
       const weak = dmg;
@@ -4707,7 +4734,7 @@
       if (u.blizT > 0) { u.blizT = 0; this.windEv(u, 'end', { cut: true }); }
       if (u.fuse >= 0) this.blasts.push(this.bombOf(u));   // 불이 붙은 폭죽은 쓰러져도 터진다
       if (u.guide) u.respawn = this.now + this.R.guide.respawnSteps;
-      if (this.R.hero.respawn && u.hero) { u.respawn = this.now + this.R.hero.respawnSteps; u.canReturn = u.respawn < this.R.hero.respawnUntil; }
+      if (this.R.hero.respawn && u.hero && !u.def.noReturn) { u.respawn = this.now + this.R.hero.respawnSteps; u.canReturn = u.respawn < this.R.hero.respawnUntil; }
       if (u.hero) this.count(u.owner, u.type, 'fell', 1);
       this.regroup(u);
       this.callHooks('fall', u, by);
@@ -5069,7 +5096,7 @@
         if (u.team === team) { if (!u.guide) (u.owner === player ? own : allies).push(u); continue; }
         if (!this.visible(team, u)) continue;
         foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind,
-          guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
+          hero: !!u.hero, guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
           skills: u.skills.length, cast: u.act === 'windup' && u.actKind === 'skill' ? u.actT : 0, beat: u.beat, mute: u.muteBar > this.now });
         for (const h of HOOKS.observe) h(this, u, foes[foes.length - 1]);
       }

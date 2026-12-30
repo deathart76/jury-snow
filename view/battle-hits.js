@@ -21,6 +21,7 @@
       const s = b.shells.filter((q) => q.src === e.id).pop(); if (s) c.land = { x: s.x, y: s.y }; c.who = e.id; c.till = b.now + (SPAN[e.skill] || NORMAL); by.set(e.id, c); return;
     }
     if (e.k === 'line' && e.kind === 'fanWind') { const c = by.get(e.id); if (c && c.skill === 'fanWind') { for (const id of e.ids) if (!c.ids.has(id) && (G.noFog || b.visible(b.players[me].team, b.units[id]))) { c.ids.add(id); tally.hit++; } c.blown = c.fresh = true; } return; } // 부채질은 때리지 않고 민다
+    if (e.k === 'dash' && e.kind === 'kneeBump') { const u = b.units[e.id], c = u.owner === me && casts.find((q) => q.skill === 'kneeBump' && q.slot === u.slot && b.now - q.t < 3); if (c) by.set(e.id, c); return; } // 함께 뛴 닭싸움꾼이 맞힌 수도 한 번에 센다
     if (e.k === 'aimed') { const c = by.get(e.id); if (c) { c.cut = Math.max(c.cut, e.cut); c.fresh = true; } return; }
     if ((e.k === 'zone' || e.k === 'heap') && e.what === 'on') { // 손으로 쓴 바로 뒤에 내 쪽에 놓인 자리
       const c = casts.find((q) => SOOTHE[q.skill] && !q.spot && b.now - q.t < 3 && (e.k === 'zone' ? e.player === me : by.get(e.by) === q)); if (c) { c.spot = { x: e.x, y: e.y, r: e.r }; c.till = b.now + Math.min(e.dur, 300); } return;
@@ -38,7 +39,7 @@
     for (const c of casts) if (c.fresh) {
       c.fresh = false;
       if (c.spot && c.well.size > 1) { if (c.text) G.V.texts = G.V.texts.filter((q) => q !== c.text); G.V.say(c.spot.x, c.spot.y - 0.8, `${c.well.size}명 나아요!`, '#8dffb0', Math.min(36, 21 + c.well.size * 1.2), 1.5); c.text = G.V.texts[G.V.texts.length - 1]; continue; }
-      const n = c.ids.size, down = c.down.size; if (!n) continue;
+      const n = c.ids.size, down = c.down.size; if (!n || c.skill === 'combo') continue; // 격겜빙의는 콤보 수만 보인다(battle-heroes.js)
       const l = [...c.ids].map((id) => b.units[id]), x = l.reduce((s, u) => s + u.x, 0) / n, y = l.reduce((s, u) => s + u.y, 0) / n;
       const text = `${n}명 ${c.blown ? '날려 보냄' : c.hot ? '불붙음' : '맞음'}!${down ? ` ${down}명 쓰러짐` : ''}${c.cut >= SPS ? ` · ${Math.round(c.cut / SPS)}초 빨리 다시` : ''}`, size = n < 2 && !down && !c.hero ? 19 : Math.min(44, 24 + n * 2 + down * 2);
       if (n >= 2) for (const u of l.slice(c.shown, 12)) G.V.ring(u.x, u.y, u.r + 0.7, '#ffd23c', 0.45);   // 누가 맞았는지 금빛 고리로

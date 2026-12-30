@@ -85,7 +85,7 @@
     // 진영: 쉬움과 허수아비는 없음. 나머지는 큰 것 하나와 서로 다른 색의 작은 것 둘을 시드로 고른다
     if (L.id === 'easy' || L.id === 'idle') return { tribe: tribe, slots: slots, buff: buff, faction: { big: null, small: [] } };
     const first = any(F.small), second = any(F.small.filter(function (q) { return q.color !== first.color; }));
-    return { tribe: tribe, slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak'; })).id, small: [first.id, second.id] } };
+    return { tribe: tribe, slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak' && (!f.tribe || f.tribe === tribe); })).id, small: [first.id, second.id] } };
   }
   // lead: 짝이 된 같은 편 사람의 번호. 주면 그 사람의 부대와 함께 움직인다
   function commander(id, player, seed, lead) {

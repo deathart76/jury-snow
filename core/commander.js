@@ -16,7 +16,7 @@
 // hunt: 25초 동안 적을 못 보면 찾아 나선다. 끄면 한가운데에서 기다린다
 // 반응 지연: 적과 날아오는 것은 지금이 아니라 12~18스텝(400~600ms, 사람의 반응 시간) 전에 본 것으로 판단한다. 자기 유닛과 눈폭풍은 지금 것을 쓴다.
 //   판단할 때마다 opts.seed 의 난수로 고른다(엔진의 난수와 따로다). opts.delay: [최소, 최대] 스텝. 0 이면 지금 본 것으로 바로 판단한다
-// opts.heroAim: 상대 눈토끼 영웅을 다루는 법. 'avoid'(기본, 병사부터 잡고 약해지면 마무리) | 'only'(영웅부터, 비교 시험용)
+// opts.heroAim: 상대 영웅(자료의 hero)을 다루는 법. 'avoid'(기본, 병사부터 잡고 약해지면 마무리) | 'only'(영웅부터, 비교 시험용)
 // opts.off: ['skill','focus',...] 로 full 의 부분을 끌 수 있다(무엇이 값을 하는지 재려고)
 (function (root) {
   'use strict';
@@ -43,8 +43,11 @@
   function mid(list) { let x = 0, y = 0; for (const u of list) { x += u.x; y += u.y; } return { x: x / list.length, y: y / list.length }; }
   // 싸움에서의 값. 멀쩡한 영웅은 잡기 어렵고 다시 나오므로 낮게 보고, 약해지면 제값을 다 쳐서 마무리한다
   const HERO_WEAK = 0.3;
+  // 우리 영웅이 물러나는 체력(back)과 다시 나서는 체력(full). 부활하지 않는 영웅은 35~45% 에서 물러나면 자리를 비우는 손해가 더 커서(같은 부대끼리 140판에 56~62판) 늦게 물러나고 덜 찬 채로 나선다
+  const HERO_CARE = { back: 0.35, full: 0.9 }, ONCE_CARE = { back: 0.2, full: 0.6 };
+  const WON = 2.5, FEW = 3;   // 부활하지 않는 영웅이 물러나지 않는 때: 보이는 적보다 우리 값이 WON 배 넘게 많거나, 곁을 지킬 병사가 FEW 명도 안 남았거나(영웅만 남으면 진다)
   const DRUM_NEAR = 5;   // 북치기가 적과 두려는 거리(몸 가장자리에서)
-  function healthy(e) { return e.type === 'rabbitHero' && e.hp >= e.maxHp * HERO_WEAK; }
+  function healthy(e) { return e.hero && e.hp >= e.maxHp * HERO_WEAK; }
   function val(e) { return healthy(e) ? 100 : e.price; }   // 100: 병사 두셋 값
   function worth(list) { let v = 0; for (const u of list) v += u.price * u.hp / u.maxHp; return v; }
   function ids(list) { return list.map(function (u) { return u.id; }); }
@@ -300,7 +303,7 @@
     // ── 집중 공격: 쏠 준비가 된 원거리가 낭비 없이 하나씩 쓰러뜨린다 ──
     // 붙어 싸우는 병종이 멀쩡한 영웅을 붙들고 있으면 옆의 병사로 돌린다('only' 면 거꾸로)
     melee(v, foes, army) {
-      const only = this.heroAim === 'only', hero = foes.find(function (e) { return e.type === 'rabbitHero'; });
+      const only = this.heroAim === 'only', hero = foes.find(function (e) { return e.hero; });
       if (!hero) return;
       for (const u of army) {
         if (!CLOSE[u.atk.kind] || u.act !== '' || u.job || u.stun > 0 || !this.free(v, u) || u.order.type === 'move') continue;
@@ -314,7 +317,7 @@
     // 우리 영웅: 체력이 적으면 캠프로 물러나 고치고, 고칠 곳이 없으면 적에게서 떨어져 뒤에 선다
     careHero(v, foes, army) {
       for (const u of army) {
-        if (u.type !== 'rabbitHero' || u.job || (u.forced && u.forced.air)) continue;
+        if (!u.hero || u.job || (u.forced && u.forced.air)) continue;
         const near = foes.filter(function (e) { return dist(e, u) < 9; });
         // 약점 고드름이 겨누면, 다 겨누기 전에 사거리를 벗어날 수 있을 때만 물러난다
         const aim = v.aims.find(function (a) { return a.target === u.id && a.skill === 'weakIcicle'; });
@@ -329,9 +332,11 @@
           if (to) { this.say('move', [u], to); this.hold(v, u, 20); continue; }
         }
         const heal = v.pileLeft > 0 && (!v.storm.next ? v.storm.r > dist(v.camp, v.flag) + 2 : v.now < v.R.storm.stages[0].from - 300);
-        if (u.hp < u.maxHp * 0.35) this.heroBack[u.id] = true;
+        const care = u.def.noReturn ? ONCE_CARE : HERO_CARE;
+        if (u.hp < u.maxHp * care.back) this.heroBack[u.id] = true;
+        if (u.def.noReturn && (army.length <= FEW || (foes.length && worth(army) > worth(foes) * WON))) this.heroBack[u.id] = false;
         if (!this.heroBack[u.id]) continue;
-        if (u.hp >= u.maxHp * Math.min(0.9, v.R.camp.capPermille / 1000 - 0.02) || (!heal && !near.length)) { this.heroBack[u.id] = false; continue; }
+        if (u.hp >= u.maxHp * Math.min(care.full, v.R.camp.capPermille / 1000 - 0.02) || (!heal && !near.length)) { this.heroBack[u.id] = false; continue; }
         if (heal) { if (dist(u, v.camp) > 2 && u.order.type !== 'move') this.say('move', [u], { x: v.camp.x, y: v.camp.y }); this.hold(v, u, 6); continue; }
         const c = mid(near), d = dist(u, c) || 1;
         this.say('move', [u], { x: u.x + (u.x - c.x) / d * 4, y: u.y + (u.y - c.y) / d * 4 });
@@ -352,7 +357,7 @@
           if (gap(u, e) > u.atk.range) continue;
           const left = e.hp - (booked[e.id] || 0);
           if (left <= 0) continue;
-          const s = Math.min(dmg(u, e), left) / e.maxHp * (this.heroAim === 'only' ? (e.type === 'rabbitHero' ? 1e6 : e.price) : val(e)) * (1 + 2 * (1 - left / e.maxHp));
+          const s = Math.min(dmg(u, e), left) / e.maxHp * (this.heroAim === 'only' ? (e.hero ? 1e6 : e.price) : val(e)) * (1 + 2 * (1 - left / e.maxHp));
           if (s > bs + 1e-9) { bs = s; best = e; }
         }
         if (!best) { if (u.order.type === 'attack') { this.say('stop', [u]); } continue; }
@@ -483,7 +488,7 @@
         if (best) cast('bigIcicle', by.bigIcicle.filter(function (u) { return gap(u, best) < 11; }), { target: best.id });
       }
       // 영웅을 잡는 스킬은 영웅을 위해 아낀다. 영웅을 본 적이 없으면 큰 적에게 쓴다
-      const hero = foes.find(function (e) { return e.type === 'rabbitHero'; });
+      const hero = foes.find(function (e) { return e.hero; });
       if (hero) this.heroSeen = true;
       const prey = (list, reach) => {
         if (hero) return list.some(function (u) { return gap(u, hero) < reach; }) ? hero : null;
@@ -500,7 +505,7 @@
       if (by.dreadDrum && !(v.now - this.dreadAt < 40)) {
         const p = by.dreadDrum[0].skills.find(function (k) { return k.id === 'dreadDrum'; }).p;
         const drums = by.dreadDrum.filter(function (u) { return !(u.beat > 0); }).map(function (u) {
-          return { u: u, n: foes.reduce(function (n, e) { return n + (dist(e, u) - e.r > p.radius || e.dreadN >= p.max ? 0 : e.type === 'rabbitHero' ? 12 : 1); }, 0) };
+          return { u: u, n: foes.reduce(function (n, e) { return n + (dist(e, u) - e.r > p.radius || e.dreadN >= p.max ? 0 : e.hero ? 12 : 1); }, 0) };
         }).sort(function (a, b) { return b.n - a.n || a.u.id - b.u.id; });
         if (drums.length && drums[0].n >= 12) { cast('dreadDrum', [drums[0].u]); this.dreadAt = v.now; }
       }
@@ -607,7 +612,8 @@
         const p = guns.length ? this.crowdAt(foes, army, 3.2, guns, 30) : null;
         if (p && p.value >= 130) cast('bigBoulder', guns.filter(function (u) { const d = dist(u, p); return d > 10 && d < 30; }), { x: p.x, y: p.y });
       }
-      // 쓰는 법이 자료에 적힌 스킬(새 진영의 손 스킬). sk.bot = { line: { reach, half, least } }(한 줄로 가장 값진 쪽) 또는 { crowd: { radius, reach, least } }(가장 몰린 자리)
+      // 쓰는 법이 자료에 적힌 스킬(새 진영의 손 스킬). sk.bot = { line: { reach, half, least } }(한 줄로 가장 값진 쪽) 또는 { crowd: { radius, reach, least } }(가장 몰린 자리) 또는 { near: { reach, least } }(닿는 적 하나)
+      // crowd.pals 가 있으면 그 반지름(radius) 안에 우리 병사가 그 수만큼 있는 사람만 쓴다(둘레 아군을 돕는 스킬)
       // sk.bot.every 가 있으면 같은 스킬을 그 스텝에 한 번만 쓴다. 병사마다 따로 식는 스킬을 봇만 쉴 새 없이 쓰지 않게, 사람이 한 명씩 겨눠 쓰는 빠르기에 맞춘다
       const used = this.botCast || (this.botCast = {});
       for (const id in by) {
@@ -618,7 +624,12 @@
         if (hint.line) this.line(id, by[id], foes, hint.line.reach, hint.line.half, hint.line.least, null);
         else if (hint.crowd) {
           const c = hint.crowd, p = this.crowdAt(foes, [], c.radius, by[id], c.reach);
-          if (p && p.value >= c.least) cast(id, by[id].filter(function (u) { return dist(u, p) < c.reach; }), { x: p.x, y: p.y });
+          if (p && p.value >= c.least) cast(id, by[id].filter(function (u) { return dist(u, p) < c.reach && (!c.pals || army.filter(function (o) { return o !== u && dist(o, u) - o.r <= c.radius; }).length >= c.pals); }), { x: p.x, y: p.y });
+        }
+        else if (hint.near) {   // 곁의 적 하나를 찍는 스킬: 닿는 적 가운데 가장 값진 쪽
+          let who = null, prey = null;
+          for (const u of by[id]) for (const e of foes) if (!e.guide && gap(u, e) <= hint.near.reach && (!prey || val(e) > val(prey))) { who = u; prey = e; }
+          if (prey && val(prey) >= hint.near.least) cast(id, [who], { target: prey.id });
         }
         if (this.out.length > n0) used[id] = v.now;
       }

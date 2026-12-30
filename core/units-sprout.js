@@ -39,8 +39,8 @@
       root: { after: 30, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 30 },
       skillSlots: 1, equipped: ['rootSpread'],
       runes: [
-        { id: 'deepRoot', draft: true, name: '깊은 뿌리', use: '뿌리내리고 뽑는 데 오래 걸린다. 뿌리내린 동안 두 배로 낫는다', good: '자리 지키는 싸움, 길목', bad: '계속 옮겨야 하는 판, 눈폭풍, 포격', set: { 'root.after': 75, 'root.uproot': 60, 'root.regenPermille': 14 } },
-        { id: 'shallowRoot', draft: true, name: '얕은 뿌리', use: '금방 뿌리내리고 금방 뽑는다. 뿌리내린 동안 덜 낫는다', good: '계속 옮겨야 하는 판, 달아나는 적 쫓기, 눈폭풍', bad: '한자리에서 버티는 싸움', set: { 'root.after': 10, 'root.uproot': 10, 'root.regenPermille': 6 } }
+        { id: 'deepRoot', draft: true, name: '깊은 뿌리', use: '뿌리내리고 뽑는 데 오래 걸린다. 뿌리내린 동안 두 배로 낫는다', good: '자리 지키는 싸움, 길목', bad: '계속 옮겨야 하는 판, 눈폭풍, 포격', set: { 'root.after': 75, 'root.uproot': 60, 'root.regenPermille': 12 } },
+        { id: 'shallowRoot', draft: true, name: '얕은 뿌리', use: '금방 뿌리내리고 금방 뽑는다. 뿌리내린 동안 덜 낫는다', good: '계속 옮겨야 하는 판, 달아나는 적 쫓기, 눈폭풍', bad: '한자리에서 버티는 싸움', set: { 'root.after': 10, 'root.uproot': 10, 'root.regenPermille': 10 } }
       ],
       packs: [{ name: '말뚝 박기', skills: ['rootSpread'], runes: [null] }, { name: '줄 끊기', skills: ['rootLine'], runes: [null] }],
       skills: [
@@ -59,8 +59,8 @@
         projSpeed: 16, acquire: 5.5, prefer: 'near', onHit: {}, kite: 3.5 },
       skillSlots: 1, equipped: ['podBurst'],
       runes: [
-        { id: 'longPod', draft: true, name: '긴 콩깍지', use: '더 멀리 쏘고 더 뜸하게 쏜다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 5.5, 'attack.acquire': 6.5, 'attack.cooldown': 17 } },
-        { id: 'stickyPea', draft: true, name: '끈끈한 콩', use: '맞은 적이 느려진다. 피해는 준다', good: '달려드는 근접, 달아나는 적', bad: '체력 싸움', set: { 'attack.onHit.slow': 20, 'attack.onHit.slowDur': 30, 'attack.damage': ['x', 0.93] } }
+        { id: 'longPod', name: '긴 콩깍지', use: '더 멀리 쏘고 더 뜸하게 쏜다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 5.2, 'attack.acquire': 6.2, 'attack.cooldown': 17 } },
+        { id: 'stickyPea', name: '끈끈한 콩', use: '맞은 적이 느려진다. 피해는 준다', good: '달려드는 근접, 달아나는 적', bad: '체력 싸움', set: { 'attack.onHit.slow': 25, 'attack.onHit.slowDur': 30, 'attack.damage': ['x', 1] } }
       ],
       packs: [{ name: '콩알 퍼붓기', skills: ['podBurst'], runes: [null] }, { name: '줄 꿰기', skills: ['peaLance'], runes: [null] }],
       skills: [
@@ -82,8 +82,8 @@
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: {} },
       skillSlots: 1, equipped: ['springRain'],
       runes: [
-        { id: 'bigCan', draft: true, name: '큰 물뿌리개', use: '더 멀리서 고치고 더 뜸하게 고친다', good: '넓게 선 부대, 앞줄이 멀리 나간 싸움', bad: '한 명을 살려야 할 때', set: { 'attack.range': 6, 'attack.acquire': 8, 'attack.cooldown': 34 } },
-        { id: 'drizzle', draft: true, name: '가랑비', use: '봄비가 넓게 내리고 금방 그친다', good: '넓게 선 부대, 불씨가 여럿에게 붙었을 때', bad: '뭉쳐 버티는 싸움', set: { 'skill.springRain.p.radius': 5.5, 'skill.springRain.p.dur': 120 } }
+        { id: 'bigCan', name: '큰 물뿌리개', use: '더 멀리서 고치고 더 뜸하게 고친다', good: '넓게 선 부대, 앞줄이 멀리 나간 싸움', bad: '한 명을 살려야 할 때', set: { 'attack.range': 6, 'attack.acquire': 8, 'attack.cooldown': 32 } },
+        { id: 'drizzle', name: '가랑비', use: '봄비가 넓게 내리고 금방 그친다', good: '넓게 선 부대, 불씨가 여럿에게 붙었을 때', bad: '뭉쳐 버티는 싸움', set: { 'skill.springRain.p.radius': 5.5, 'skill.springRain.p.dur': 135 } }
       ],
       packs: [{ name: '봄비 내리기', skills: ['springRain'], runes: [null] }],
       skills: [
@@ -101,8 +101,8 @@
         leave: { zone: 'meadow', radius: 2.3, dur: 144 } },
       skillSlots: 1, equipped: ['bigSpore'],
       runes: [
-        { id: 'fastSpore', draft: true, name: '빠른 홀씨', use: '홀씨가 빨리 떨어진다. 좁게 터지고 꽃밭이 금방 진다', good: '빠른 적, 움직이는 무리', bad: '자리 지키는 싸움(꽃밭이 없다)', set: { 'attack.flight': 36, 'attack.rOut': 1.9, 'attack.leave.dur': 60 } },
-        { id: 'wideMeadow', draft: true, name: '넓은 꽃밭', use: '꽃밭이 넓고 오래 간다. 덜 아프다', good: '길목, 버티는 싸움', bad: '불꽃(꽃밭이 탄다), 빠른 적', set: { 'attack.damage': ['x', 0.85], 'attack.leave.radius': 3.0, 'attack.leave.dur': 180 } }
+        { id: 'fastSpore', name: '빠른 홀씨', use: '홀씨가 빨리 떨어진다. 좁게 터지고 꽃밭이 금방 진다', good: '빠른 적, 움직이는 무리', bad: '자리 지키는 싸움(꽃밭이 없다)', set: { 'attack.flight': 36, 'attack.rOut': 2.2, 'attack.leave.dur': 130 } },
+        { id: 'wideMeadow', name: '넓은 꽃밭', use: '꽃밭이 넓고 오래 간다. 덜 아프다', good: '길목, 버티는 싸움', bad: '불꽃(꽃밭이 탄다), 빠른 적', set: { 'attack.damage': ['x', 0.8], 'attack.leave.radius': 3.0, 'attack.leave.dur': 180 } }
       ],
       packs: [{ name: '꽃밭 깔기', skills: ['bigSpore'], runes: [null] }],
       skills: [
@@ -120,7 +120,7 @@
         acquire: 7, prefer: 'back', onHit: { knock: 0.3, stun: 4 } },
       skillSlots: 1, equipped: ['leap'],
       runes: [
-        { id: 'springLegs', draft: true, name: '용수철 다리', use: '더 멀리 뛰고 더 뜸하게 뛴다', good: '깊이 숨은 뒷줄', bad: '여러 번 뛰어야 하는 싸움', set: { 'skill.leap.p.dist': 7, 'skill.leap.p.autoMax': 7, 'skill.leap.cooldown': 360 } },
+        { id: 'springLegs', draft: true, name: '용수철 다리', use: '더 멀리 뛰고 더 뜸하게 뛴다', good: '깊이 숨은 뒷줄', bad: '여러 번 뛰어야 하는 싸움', set: { 'skill.leap.p.dist': 7, 'skill.leap.p.autoMax': 6, 'skill.leap.cooldown': 300 } },
         { id: 'heavyLanding', draft: true, name: '묵직한 착지', use: '가까이 뛰어 넓게 밀치고 오래 멈칫시킨다', good: '달라붙은 근접 떼', bad: '멀리 선 뒷줄', set: { 'skill.leap.p.dist': 3.5, 'skill.leap.p.autoMax': 3.5, 'skill.leap.p.radius': 1.8, 'skill.leap.p.stun': 12 } }
       ],
       packs: [{ name: '뒷줄 덮치기', skills: ['leap'], runes: [null] }, { name: '골라 뛰기', skills: ['leapTo'], runes: [null] }],
@@ -141,8 +141,8 @@
       root: { after: 45, weightMult: 8, regenEvery: 30, regenPermille: 6, uproot: 60, zone: { kind: 'grove', radius: 4 } },
       skillSlots: 1, equipped: ['branchSlam'],
       runes: [
-        { id: 'wideShade', draft: true, name: '넓은 그늘', use: '나무 그늘이 넓다. 뿌리내리고 뽑는 데 오래 걸린다', good: '크게 뭉쳐 버티는 부대', bad: '계속 옮겨야 하는 판', set: { 'root.zone.radius': 5.5, 'root.after': 60, 'root.uproot': 75 } },
-        { id: 'walkingTree', draft: true, name: '걷는 나무', use: '뿌리를 내리지 않고 빨리 걷는다. 그늘과 회복이 없다', good: '밀고 나가는 부대, 눈폭풍', bad: '버티는 싸움', set: { 'root.after': 99999, 'body.speed': 2.8 } }
+        { id: 'wideShade', draft: true, name: '넓은 그늘', use: '나무 그늘이 넓다. 뿌리내리고 뽑는 데 오래 걸린다', good: '크게 뭉쳐 버티는 부대', bad: '계속 옮겨야 하는 판', set: { 'root.zone.radius': 5.5, 'root.after': 60, 'root.uproot': 60 } },
+        { id: 'walkingTree', draft: true, name: '걷는 나무', use: '뿌리를 내리지 않고 빨리 걷는다. 그늘과 회복이 없다', good: '밀고 나가는 부대, 눈폭풍', bad: '버티는 싸움', set: { 'root.after': 99999, 'body.speed': 3.4 } }
       ],
       packs: [{ name: '작은 캠프', skills: ['branchSlam'], runes: [null] }, { name: '밀어내기', skills: ['branchSweep'], runes: [null] }],
       skills: [

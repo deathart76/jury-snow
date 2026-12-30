@@ -55,7 +55,7 @@
   }
   // 그 부대의 진영. 진영이 생기기 전에 저장한 부대는 칸마다 끼던 룬에서 많이 끼던 것을 올린다. 고른 적이 없으면 null(기본값)
   function flagOf(a) {
-    if (!G.Flag.on) return null; if (a.flag) return G.Flag.full(a.flag); if (!a.slots.some((s) => s[4] && s[4][1])) return null;
+    if (!G.Flag.on) return null; if (a.flag) return G.Flag.full(a.flag, window.SnowTribes.of(a.slots)); if (!a.slots.some((s) => s[4] && s[4][1])) return null;
     return G.Flag.full(window.SnowBattle.modernArmy({ slots: a.slots.map((s) => ({ unit: s[0], count: s[1], runes: s[4] || [] })) }).faction);
   }
   const summary = (a) => { const l = a.slots.map(([id, n]) => `${D.byId[id] ? D.byId[id].name : a.words[id] || '?'} ${n}`); return l.slice(0, 3).join(', ') + (l.length > 3 ? ` 외 ${l.length - 3}` : ''); };

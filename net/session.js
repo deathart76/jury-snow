@@ -208,7 +208,7 @@
       const pair = N.paired(this.room), players = this.room.seats.map((s) => Object.assign({ id: s.id, name: s.name, army: armies.get(s.id) }, pair ? { team: s.team } : null));
       const kin = this.room.kin.slice(0, this.room.size - players.length), taken = players.map((p) => p.army.tribe).concat(kin.filter((t) => t !== 'any'));
       for (let i = players.length, k = 1; i < this.room.size; i++, k++) players.push(Object.assign({ id: null, level: this.room.bots[k - 1], name: '봇' + (this.room.size - this.room.seats.length > 1 ? k : ''), army: N.cleanArmy(this.hooks.botArmy(rand(1e6), this.room.bots[k - 1], N.kinPool(kin[k - 1], taken, this.room.size))) }, pair ? { team: N.emptier(players) } : null)), taken.push(players[i].army.tribe);
-      players.forEach((p, i) => { p.seat = i; });   // 대기실에서 선 차례. 싸움터의 색을 대기실과 같게 하는 데만 쓴다
+      players.forEach((p, i) => { p.seat = i; const who = p.id === null ? '' : N.persona(p.name); if (who) p.persona = who; });   // 이름 영웅은 방장이 자리의 이름으로 정한다   // 대기실에서 선 차례. 싸움터의 색을 대기실과 같게 하는 데만 쓴다
       for (let i = players.length - 1; i > 0; i--) { const j = rand(i + 1), t = players[i]; players[i] = players[j]; players[j] = t; }   // 캠프 자리는 판마다 섞는다
       if (pair) { const left = rand(2); players.sort((a, b) => (a.team === left ? 0 : 1) - (b.team === left ? 0 : 1)); }   // 같은 편끼리 나란히(맵의 teams 가 [[0, 1], [2, 3]] 이다). 어느 편이 앞인지도 섞는다
       const cfg = { seed: 1 + rand(1e6), map: this.room.map, rules: Object.assign({}, this.o.rules, { items: this.room.items === true }), speed: this.o.speed || 1, players: players };

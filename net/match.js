@@ -13,7 +13,7 @@
   // 시작 정보 하나로 모두가 같은 전투를 만든다
   function battleOf(cfg) {
     return window.SnowBattle.create({
-      players: cfg.players.map(function (p, i) { return Object.assign({ team: cfg.pair ? p.team : i }, p.army, { hand: !p.level }); }),
+      players: cfg.players.map(function (p, i) { return Object.assign({ team: cfg.pair ? p.team : i }, p.army, { hand: !p.level, persona: p.persona }); }),   // persona 는 방장이 정한 것만 쓴다. 부대 자료의 것은 덮는다
       field: window.SnowMaps.byId(cfg.map).field,
       jitter: cfg.seed, rules: cfg.rules
     });

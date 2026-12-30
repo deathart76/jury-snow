@@ -18,8 +18,8 @@
       onFall: { flame: 25000, radius: 2.5, count: 2 },   // 쓰러질 때 가까운 아군 둘의 불길이 25% 오른다
       skillSlots: 1, equipped: ['rush'],
       runes: [
-        { id: 'thickEmber', draft: true, name: '짙은 불씨', use: '한 번에 불씨 두 겹을 붙인다. 덜 아프게 때린다', good: '큰 몸, 오래 버티는 적, 새싹', bad: '금방 쓰러지는 작은 무리, 눈사람(찬 몸)', set: { 'attack.onHit.ember': 2, 'attack.damage': ['x', 0.8] } },
-        { id: 'ankleBite', draft: true, name: '발목 잡기', use: '불씨를 붙이지 않고 맞은 적을 느리게 한다', good: '달아나며 쏘는 적, 빠른 적 붙잡기', bad: '오래 태워야 하는 큰 몸, 새싹', set: { 'attack.onHit.ember': 0, 'attack.onHit.slow': 30, 'attack.onHit.slowDur': 30 } }
+        { id: 'thickEmber', name: '짙은 불씨', use: '한 번에 불씨 두 겹을 붙인다. 덜 아프게 때린다', good: '큰 몸, 오래 버티는 적, 새싹', bad: '금방 쓰러지는 작은 무리, 눈사람(찬 몸)', set: { 'attack.onHit.ember': 2, 'attack.damage': ['x', 0.86] } },
+        { id: 'ankleBite', name: '발목 잡기', use: '불씨를 붙이지 않고 맞은 적을 느리게 한다', good: '달아나며 쏘는 적, 빠른 적 붙잡기', bad: '오래 태워야 하는 큰 몸, 새싹', set: { 'attack.onHit.ember': 0, 'attack.onHit.slow': 30, 'attack.onHit.slowDur': 40 } }
       ],
       packs: [{ name: '와락 달라붙기', skills: ['rush'], runes: [null] }, { name: '줄 가로지르기', skills: ['sparkDash'], runes: [null] }],
       skills: [
@@ -39,8 +39,8 @@
         projSpeed: 16, acquire: 5, prefer: 'near', onHit: { ember: 1 }, kite: 3 },
       skillSlots: 1, equipped: ['matchbox'],
       runes: [
-        { id: 'longMatch', draft: true, name: '긴 성냥', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 4.8, 'attack.acquire': 5.8, 'attack.cooldown': 28 } },
-        { id: 'sulfurMatch', draft: true, name: '유황 성냥', use: '불씨를 붙이지 않는 대신 한 발이 아프다', good: '눈사람(불씨가 약하게 탄다), 봄비를 쓰는 새싹, 작은 몸', bad: '큰 몸, 오래 끄는 싸움', set: { 'attack.onHit.ember': 0, 'attack.damage': ['x', 1.45] } }
+        { id: 'longMatch', name: '긴 성냥', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 4.8, 'attack.acquire': 5.8, 'attack.cooldown': 26 } },
+        { id: 'sulfurMatch', name: '유황 성냥', use: '불씨를 붙이지 않는 대신 한 발이 아프다', good: '눈사람(불씨가 약하게 탄다), 봄비를 쓰는 새싹, 작은 몸', bad: '큰 몸, 오래 끄는 싸움', set: { 'attack.onHit.ember': 0, 'attack.damage': ['x', 1.7] } }
       ],
       packs: [{ name: '불씨 겹겹이', skills: ['matchbox'], runes: [null] }, { name: '불 울타리', skills: ['fireLine'], runes: [null] }],
       skills: [
@@ -62,8 +62,8 @@
         projSpeed: 15, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['bonfire'],
       runes: [
-        { id: 'quickFire', draft: true, name: '잦은 모닥불', use: '작은 모닥불을 자주 피운다', good: '옮겨 다니는 싸움, 밀고 나가는 부대', bad: '크게 뭉쳐 자리 잡은 싸움', set: { 'skill.bonfire.p.dur': 150, 'skill.bonfire.p.radius': 2.4, 'skill.bonfire.cooldown': 450 } },
-        { id: 'longFire', draft: true, name: '오래 타는 모닥불', use: '모닥불이 오래 탄다. 다시 피우는 데 오래 걸린다', good: '자리 잡고 싸우기', bad: '옮겨 다니는 싸움', set: { 'skill.bonfire.p.dur': 360, 'skill.bonfire.cooldown': 1050 } }
+        { id: 'quickFire', name: '잦은 모닥불', use: '작은 모닥불을 자주 피운다', good: '옮겨 다니는 싸움, 밀고 나가는 부대', bad: '크게 뭉쳐 자리 잡은 싸움', set: { 'skill.bonfire.p.dur': 150, 'skill.bonfire.p.radius': 2.4, 'skill.bonfire.cooldown': 450 } },
+        { id: 'longFire', name: '오래 타는 모닥불', use: '모닥불이 오래 탄다. 다시 피우는 데 오래 걸린다', good: '자리 잡고 싸우기', bad: '옮겨 다니는 싸움', set: { 'skill.bonfire.p.dur': 360, 'skill.bonfire.cooldown': 1050 } }
       ],
       packs: [{ name: '둘레 고치기', skills: ['bonfire'], runes: [null] }],
       skills: [
@@ -82,8 +82,8 @@
         leave: { zone: 'firebed', radius: 2.0, dur: 120 } },
       skillSlots: 1, equipped: ['bigLantern'],
       runes: [
-        { id: 'lowLantern', draft: true, name: '낮은 풍등', use: '풍등이 빨리 닿는다. 멀리 못 간다', good: '움직이는 적, 달려드는 병종', bad: '멀리 자리 잡은 포격', set: { 'attack.flight': 70, 'attack.range': 9, 'attack.acquire': 9 } },
-        { id: 'oilLantern', draft: true, name: '기름 풍등', use: '불밭이 넓고 오래 간다. 터질 때는 덜 아프다', good: '길목, 뿌리내린 새싹', bad: '빠른 적, 삽꾼(치운다)', set: { 'attack.damage': ['x', 0.7], 'attack.leave.radius': 2.6, 'attack.leave.dur': 210 } }
+        { id: 'lowLantern', name: '낮은 풍등', use: '풍등이 빨리 닿는다. 멀리 못 간다', good: '움직이는 적, 달려드는 병종', bad: '멀리 자리 잡은 포격', set: { 'attack.flight': 70, 'attack.range': 9, 'attack.acquire': 9 } },
+        { id: 'oilLantern', name: '기름 풍등', use: '불밭이 넓고 오래 간다. 터질 때는 덜 아프다', good: '길목, 뿌리내린 새싹', bad: '빠른 적, 삽꾼(치운다)', set: { 'attack.damage': ['x', 0.55], 'attack.leave.radius': 2.4, 'attack.leave.dur': 170 } }
       ],
       packs: [{ name: '큰 풍등', skills: ['bigLantern'], runes: [null] }],
       skills: [
@@ -101,8 +101,8 @@
       trail: { minSpeed: 4.0, every: 9, zone: 'trail', radius: 0.8, dur: 60 },   // 빠르게(4칸/초 이상) 달리면 자국이 남는다
       skillSlots: 1, equipped: ['foxLap'],
       runes: [
-        { id: 'thickTrail', draft: true, name: '짙은 발자국', use: '불 자국이 촘촘하고 오래 남는다. 덜 아프게 문다', good: '느리고 뭉친 무리', bad: '맞붙어 싸우기', set: { 'trail.dur': 120, 'trail.every': 6, 'attack.damage': ['x', 0.9] } },
-        { id: 'huntFox', draft: true, name: '사냥 여우', use: '불 자국을 남기지 않는 대신 더 아프게 문다', good: '뒷줄의 사수와 치유 병종', bad: '뭉친 근접 무리', set: { 'trail.minSpeed': 99, 'attack.damage': ['x', 1.12] } }
+        { id: 'thickTrail', name: '짙은 발자국', use: '불 자국이 촘촘하고 오래 남는다. 덜 아프게 문다', good: '느리고 뭉친 무리', bad: '맞붙어 싸우기', set: { 'trail.dur': 120, 'trail.every': 6, 'attack.damage': ['x', 0.95] } },
+        { id: 'huntFox', name: '사냥 여우', use: '불 자국을 남기지 않는 대신 더 아프게 문다', good: '뒷줄의 사수와 치유 병종', bad: '뭉친 근접 무리', set: { 'trail.minSpeed': 99, 'attack.damage': ['x', 1.12] } }
       ],
       packs: [{ name: '불 울타리', skills: ['foxLap'], runes: [null] }],
       skills: [
@@ -121,8 +121,8 @@
       onKill: { flame: 100000 },       // 적을 쓰러뜨리면 불길이 가득 찬다
       skillSlots: 1, equipped: ['wrestle'],
       runes: [
-        { id: 'bigClub', draft: true, name: '큰 방망이', use: '더 넓게 휩쓸고 더 뜸하게 휘두른다', good: '작은 몸 떼', bad: '큰 몸 하나', set: { 'attack.radius': 1.8, 'attack.cooldown': 50 } },
-        { id: 'slam', draft: true, name: '내려찍기', use: '좁게 세게 내려찍어 오래 멈칫하게 한다. 큰 적부터 노린다', good: '큰 몸, 영웅, 방패', bad: '작은 몸 떼', set: { 'attack.radius': 0.9, 'attack.damage': ['x', 1.25], 'attack.onHit.stun': 12, 'attack.prefer': 'big' } }
+        { id: 'bigClub', name: '큰 방망이', use: '더 넓게 휩쓸고 더 뜸하게 휘두른다', good: '작은 몸 떼', bad: '큰 몸 하나', set: { 'attack.radius': 1.8, 'attack.cooldown': 43 } },
+        { id: 'slam', name: '내려찍기', use: '좁게 세게 내려찍어 오래 멈칫하게 한다. 큰 적부터 노린다', good: '큰 몸, 영웅, 방패', bad: '작은 몸 떼', set: { 'attack.radius': 0.9, 'attack.damage': ['x', 1.25], 'attack.onHit.stun': 12, 'attack.prefer': 'big' } }
       ],
       packs: [{ name: '끌어내기', skills: ['wrestle'], runes: [null] }, { name: '줄 세워 치기', skills: ['quake'], runes: [null] }],
       skills: [

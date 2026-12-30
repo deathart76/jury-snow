@@ -23,7 +23,7 @@
 
   V.doom = doom; V.hatch = (...a) => strip.lay(...a); // 상대 것이 떨어질 자리와 상대의 빗금 바닥. 다른 파일도 쓴다
 
-  V.start = (battle, player) => { b = battle; V.stormSaid = null; G.M.warm(b.units.map((u) => u.type).concat('scout')); /* 싸우다 처음 나온 병종 때문에 멈칫하지 않게 */ me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); if (G.Tribe) G.Tribe.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
+  V.start = (battle, player) => { b = battle; if (G.Heroes) G.Heroes.start(b, b.players[player].team); V.stormSaid = null; G.M.warm(b.units.map((u) => u.type).concat('scout')); /* 싸우다 처음 나온 병종 때문에 멈칫하지 않게 */ me = b.players[player].team; V.player = player; for (const m of [V.units, V.walls, V.pits, V.prints]) m.clear(); V.fx.length = V.texts.length = V.marks.length = V.pings.length = V.hits.length = V.lost.length = V.spots.length = 0; V.loss = V.arrive = V.king = null; planted.clear(); blew = null; met.clear(); arcs.clear(); V.focus = null; V.flare = null; said.clear(); V.waiting.clear(); V.come = null; G.RuneFx.start(b, me); G.Deeds.start(b); G.Hits.start(b, player); G.Sneak.start(b, player); G.Song.start(b, me); G.Moves.start(battle, me); G.Ruse.start(battle, me); G.Items.start(b, me); if (G.Tribe) G.Tribe.start(b, me); G.Human.start(b, me); for (const u of b.units) V.units.set(u.id, { ox: 0, oy: 0, x: u.x, y: u.y, px: u.x, py: u.y, yaw: Math.atan2(-u.fy, u.fx), seed: (u.id * 0.377) % 1, clip: 'idle', t0: 0, hop: -9, free: -9, drop: -9, landed: -9, leap: 0, find: -9, appear: -9, hit: -9, pop: -9, seen: false, dead: -1, hide: 0, bar: u.hp }); now = 0; V.view = b.observe(player); V.look(true); for (const p of b.players) if (p.slots.some((q) => G.D.byId[q.unit].hero)) G.M.heroOf(G.friends.lookOf(p.id)); }; // 차림새 모형은 미리 만들어, 영웅이 나오는 순간 멈칫하지 않게 한다
 
   // 시야를 다시 읽는다(엔진이 시야를 고치는 3스텝마다)
   V.look = (snap) => {
@@ -80,14 +80,16 @@
   // ───────── 한 스텝이 끝난 뒤: 자리 적기와 사건 읽기 ─────────
   // 상대 영웅을 처음 본 때 한 번만 알린다. 안개 속에 있는 동안은 알리지 않는다
   const met = new Set(); V.king = null;
-  function kings() { for (const o of b.heroes()) { const u = b.units[o.id]; if (o.team === me || !o.alive || met.has(o.id) || !b.visible(me, u)) continue; met.add(o.id); V.king = { u, t: wall }; const w = G.friends.sir(u.owner); G.UI.toast(`${w ? `${w}의` : '상대'} ${u.def.name}이 나타났어요!`, true); G.sound('foe'); } }
+  // 이름 뒤의 조사: 받침이 없으면 '가'("우주리이"가 되지 않게)
+  const iga = (w) => ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? '이' : '가');
+  function kings() { for (const o of b.heroes()) { const u = b.units[o.id]; if (o.team === me || !o.alive || met.has(o.id) || !b.visible(me, u)) continue; met.add(o.id); V.king = { u, t: wall }; const w = G.friends.sir(u.owner); G.UI.toast(`${w ? `${w}의` : '상대'} ${u.def.name}${iga(u.def.name)} 나타났어요!`, true); G.sound('foe'); } }
   let read = '';
   V.step = () => {
     now = b.now / SPS;
     for (const u of b.units) { const s = V.units.get(u.id); if (!u.alive) continue; s.px = s.x; s.py = s.y; s.x = u.x; s.y = u.y; if (Math.hypot(s.x - s.px, s.y - s.py) > 2) { s.px = s.x; s.py = s.y; } if (s.dead >= 0) { s.dead = -1; s.pop = now; } }
     if (b.now % 3 === 1 || b.now < 3) { V.view = b.observe(V.player); V.view.foes.push(...G.Ruse.list()); /* 상대의 미끼는 화면이 가짜인 줄 모르는 채 적으로 다룬다 */ V.look(); if (!G.watching) kings(); }
     const again = read === (read = `${b.now}:${b.over}`); // 판이 끝나면 엔진이 멈춰 마지막 사건이 그대로 남는다. 두 번 읽지 않는다
-    if (!again) for (const e of b.events) { event(e); G.RuneFx.event(e); G.Moves.event(e); G.Ruse.event(e); G.Items.event(e); if (G.Tribe) G.Tribe.event(e); if (e.k === 'die') G.UI.fell(e); G.Hits.event(e); } G.Hits.step(); G.RuneFx.step(); G.Ruse.step(); G.Sneak.step(); if (G.Tribe) G.Tribe.step(); G.Rocks.step(b, me);
+    if (!again) for (const e of b.events) { event(e); G.RuneFx.event(e); G.Moves.event(e); G.Ruse.event(e); G.Items.event(e); if (G.Tribe) G.Tribe.event(e); if (G.Heroes) G.Heroes.event(e); G.Human.event(e); if (e.k === 'die') G.UI.fell(e); G.Hits.event(e); } G.Hits.step(); G.RuneFx.step(); G.Ruse.step(); G.Sneak.step(); if (G.Tribe) G.Tribe.step(); if (G.Heroes) G.Heroes.step(); G.Rocks.step(b, me);
     if (V.waiting.size) { const own = b.bodies.filter((u) => u.owner === V.player); for (const id of V.waiting) { const u = b.units[id]; if (!u.alive || u.order.type !== 'idle' || u.target >= 0 || own.some((o) => !V.waiting.has(o.id) && Math.hypot(o.x - u.x, o.y - u.y) < 12)) V.waiting.delete(id); } }
     for (const s of b.shells) if (s.team !== me) arcs.set(`${s.x},${s.y}`, { sx: s.sx, sy: s.sy, r: s.rOut, till: b.now + s.t + 2 }); for (const [k, a] of arcs) if (b.now > a.till) arcs.delete(k);
     // 눈구덩이: 내 편에게 보이는 것만 적어 둔다. 드러나는 데 0.2초를 들인다
@@ -117,7 +119,7 @@
   // 일이 벌어진 자리(스페이스로 가 본다). 가까운 곳에서 이어지는 일은 하나로 친다. calm: 캠프에 온 일처럼 급하지 않은 것이라 싸우는 곳 다음에 보인다
   V.spots = []; V.note = (x, y, calm = false) => { const q = V.spots.find((o) => Math.hypot(o.x - x, o.y - y) < 8 && wall - o.t < 10); if (q) { q.t = wall; q.calm = q.calm && calm; return; } V.spots.push({ x, y, t: wall, calm }); if (V.spots.length > 6) V.spots.shift(); };
   const song = (id) => { const q = id === 'chargeDrum' || id === 'holdDrum' ? G.Input.deaf(id) : null; return q && (q.on ? `이미 가락을 듣고 있어요 (${q.sec}초 뒤)` : `방금 가락을 들었어요 (${q.sec}초 뒤)`); };
-  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요' }, NO = { empty: (id) => (id === 'offbeat' && G.Input.spent() ? '곁의 적은 벌써 막혔어요' : NONE[id]) || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: () => '다른 북치기가 치는 중이에요', far: () => '적이 더 가까워야 해요', lost: () => '노리던 적이 사라졌어요', cant: (id) => CANT[id] || '그 자리에는 쓸 수 없어요', late: () => '길이 막혀 쓰지 못했어요', down: (id, u) => { const n = G.D.byId[u.type].name; return `${n}${(n.charCodeAt(n.length - 1) - 0xAC00) % 28 > 0 ? '이' : '가'} 쓰러져서 못 썼어요`; } }, CANT = { tickBall: '그 자리에는 눈덩이를 묻을 수 없어요', pit: '지금은 덫을 놓을 수 없어요', bellTrap: '지금은 덫을 놓을 수 없어요', springPad: '지금은 덫을 놓을 수 없어요' };
+  const NONE = { drag: '물 수 있는 적이 곁에 없어요', dreadDrum: '닿는 적이 없어요. 더 다가가서 쳐요', offbeat: '스킬을 막을 적이 곁에 없어요', shareSnow: '그 자리에 다친 아군이 없어요', iceArmor: '갑옷을 입힐 아군이 없어요', tailwind: '바람 안에 아군이 없어요', yutRun: '그 자리에 아군이 없어요' }, NO = { empty: (id) => (id === 'offbeat' && G.Input.spent() ? '곁의 적은 벌써 막혔어요' : NONE[id]) || song(id) || '힘을 받을 아군이 곁에 없어요', cool: () => '아직 다시 쓸 수 없어요', busy: (id) => (id === 'redLight' ? '다른 술래가 외치는 중이에요' : '다른 북치기가 치는 중이에요'), far: () => '적이 더 가까워야 해요', lost: () => '노리던 적이 사라졌어요', cant: (id) => CANT[id] || '그 자리에는 쓸 수 없어요', late: () => '길이 막혀 쓰지 못했어요', down: (id, u) => { const n = G.D.byId[u.type].name; return `${n}${(n.charCodeAt(n.length - 1) - 0xAC00) % 28 > 0 ? '이' : '가'} 쓰러져서 못 썼어요`; } }, CANT = { tickBall: '그 자리에는 눈덩이를 묻을 수 없어요', pit: '지금은 덫을 놓을 수 없어요', bellTrap: '지금은 덫을 놓을 수 없어요', springPad: '지금은 덫을 놓을 수 없어요', hatWhirl: '모은 모자가 없어요', yutRun: '그 자리에 아군이 없어요' };
   // 스파이의 은신이 풀렸을 때 할 말. 맞았거나 던졌거나 코앞(5칸)에 적이 보이면 들킨 것이고, 묻고 빠져나왔으면 돌아온 것이다. 둘 다 아니면 말하지 않는다
   const back = (u, s) => (b.now - u.lastHurt < 3 || u.act || b.live.some((o) => o.team !== u.team && !o.guide && shown(o) && Math.hypot(o.x - u.x, o.y - u.y) < 5) ? '모습이 드러났다' : s.did ? '돌아왔다' : '');
   // 내가 심은 시한폭탄이 터졌다. 작은 지도의 반짝임은 늘, 한 줄은 화면 밖일 때만. 잇따라 터지면 하나로 합친다. 맞은 수(foes, pals)는 엔진이 줄 때만 쓴다
@@ -143,10 +145,10 @@
       case 'hit': {
         if (u.team === me) { alarm(u); if (!u.guide && u.owner === V.player) V.note(x, y); }
         if (!see) return; s.bar = Math.max(s.bar, u.hp + e.dmg);
-        if (e.ting) { V.puff(x, y, 0.7, 3, 0.35, 0.06, '#b9c8e2', 0.3); if (Math.random() < 0.2) tell(u, '팅!', '#dbe6f8', 12, 0.6); G.sound('ting', vol); }
+        if (e.ting) { if (G.Heroes.comboing(e.id)) return; V.puff(x, y, 0.7, 3, 0.35, 0.06, '#b9c8e2', 0.3); if (Math.random() < 0.2) tell(u, '팅!', '#dbe6f8', 12, 0.6); G.sound('ting', vol); }
         else if (e.how === 'weak') { V.puff(x, y, 1.1, 14, 1.3, 0.2, '#ffc21a', 0.6); V.fx.push({ k: 'ring', x, y, r: u.r + 1.6, hex: '#ffc21a', life: 0.5, t: now }); say(x, y - 0.5, `약점! ${Math.round(e.dmg / 10)}`, '#ffd23c', 26, 1.2); G.sound('ice', vol); G.sound('ram', vol); } // 약점 고드름이 영웅에게 더 준 피해
         else if (e.how === 'spike') { V.puff(x, y, 0.6, 5, 0.5, 0.1, '#86e2ff'); G.sound('ice', vol * 0.6); } // 가시 방패에 찔림
-        else { const big = e.dmg >= 180; V.puff(x, y, 0.65, big ? 9 : 5, big ? 0.75 : 0.45, big ? 0.17 : 0.11); if (big && e.how !== 'boom' && Math.random() < 0.3) tell(u, '퍽!', '#fff3c4', 17, 0.7); G.sound(e.how === 'ram' ? 'ram' : big ? 'thump' : 'hit', vol); }
+        else { const big = e.dmg >= 180; V.puff(x, y, 0.65, big ? 9 : 5, big ? 0.75 : 0.45, big ? 0.17 : 0.11); if (big && e.how !== 'boom' && !G.Heroes.comboing(e.id) && Math.random() < 0.3) tell(u, '퍽!', '#fff3c4', 17, 0.7); G.sound(e.how === 'ram' ? 'ram' : big ? 'thump' : 'hit', vol); }
         edgeHit(e, u, x, y); if (now - s.hit > 0.85) s.hit = now; return;
       }
       case 'die': {
@@ -168,7 +170,7 @@
       // 룬: 첫눈 공격과 얼음 껍질이 깨짐은 소리로만 알린다(battle-runefx.js 가 큰 몸의 것만 그린다)
       case 'hot': if (see) G.sound('thump', vol * 0.6); return;
       case 'shellBreak': if (see) G.sound('ice', vol * 0.5); return;
-      case 'appear': if (u.hero) s.drop = now; else if (see) s.appear = now; if (u.hero && u.owner === V.player) { G.UI.toast(`${u.def.name}이 캠프에 돌아왔어요!`); G.UI.herald(u.type, u.slot, '돌아왔어요!'); G.sound('hero'); V.arrive = { x, y, t: wall }; V.note(x, y, true); } return;
+      case 'appear': if (u.hero) s.drop = now; else if (see) s.appear = now; if (u.hero && u.owner === V.player) { G.UI.toast(`${u.def.name}${iga(u.def.name)} 캠프에 돌아왔어요!`); G.UI.herald(u.type, u.slot, '돌아왔어요!'); G.sound('hero'); V.arrive = { x, y, t: wall }; V.note(x, y, true); } return;
       case 'lead': G.UI.lead(e); return;
       case 'reserve': { // 예비대가 왔다. 상대 것은 숨은 정보라 알리지 않는다
         for (const id of e.ids) if (b.units[id].hero) V.units.get(id).drop = now; // 영웅은 하늘에서 뛰어내린다. 상대 영웅은 우리에게 보일 때만 그려진다
@@ -195,6 +197,7 @@
 
   // ───────── 유닛의 동작 고르기 ─────────
   function pose(u, s) {
+    const own = G.Heroes && G.Heroes.pose(u, s); if (own) return own; // 인간 영웅의 몸짓(battle-heroes.js)
     const song = u.stun > 8 ? undefined : G.Song.pose(u); if (song) { s.clip = 'song'; return song; }
     const def = G.M.UNITS[u.guide ? 'scout' : u.type], hit = G.HIT[u.guide ? 'scout' : u.type] || { attack: 0.25, skill: 0.5 }, speed = Math.hypot(u.vx, u.vy), out = {}, moving = speed > 0.35, set = (clip, t) => { out.clip = clip; out.t = t; return out; };
     const frac = V.alpha / SPS, st = u.siege ? u.siege.st : ''; if (st === 'set') out.deployed = true; s.deployed = st === 'set';
@@ -247,7 +250,7 @@
     if (LOOK.calm) crush(); loosen(alpha, real); crowd.begin(W.cam, W.h); floor.count = chosen.count = gust.count = strip.count = extent.count = 0; G.Paths.frame(b, floor, crowd, real, t);
     const targets = new Map(), holds = [], landed = [], lines = new Map(b.lines.map((l) => [l.src, l])); // 고른 부대가 노리는 적, 지키는 중인 내 유닛
     for (const u of b.units) {
-      const s = V.units.get(u.id), x = lerp(s.px, s.x, alpha) + s.ox + (s.fallX || 0), y = lerp(s.py, s.y, alpha) + s.oy + (s.fallY || 0); s.rx = x; s.ry = y;
+      const s = V.units.get(u.id); let x = lerp(s.px, s.x, alpha) + s.ox + (s.fallX || 0), y = lerp(s.py, s.y, alpha) + s.oy + (s.fallY || 0); const held = G.Tribe && u.alive && G.Tribe.carry(u.id, x, y); if (held) ({ x, y } = held); s.rx = x; s.ry = y;
       if (!u.alive) {
         if (s.dead < 0 || (u.inReserve && !u.again)) continue; const a = t - s.dead, type = u.guide ? 'scout' : u.type;
         if (s.deadSeen && u.type !== 'bomber' && a < G.M.UNITS[type].dur.die) crowd.add({ type, team: color(u), x, z: y, yaw: s.yaw, scale: LOOK.size * (u.hero ? HERO : 1), clip: 'die', t: Math.max(0, a), time: t, seed: s.seed, marks: false, deployed: s.deployed });
@@ -267,7 +270,7 @@
       { const o = u.pitIn >= 0 && V.pits.get(u.pitIn), to = !o || !o.o.open || o.o.fill > 0.6 ? 0 : u.stun > 0 ? 0.34 : 0.18, in_ = to > 0.3 ? 0.65 : 0, k = 1 - Math.exp(-dt * 14); s.sink = (s.sink || 0) + (to - (s.sink || 0)) * k; s.fallX = (s.fallX || 0) + ((in_ ? (o.o.x - u.x) * in_ : 0) - (s.fallX || 0)) * k; s.fallY = (s.fallY || 0) + ((in_ ? (o.o.y - u.y) * in_ : 0) - (s.fallY || 0)) * k; } // 덫에 빠진 병사는 구덩이 안쪽으로 미끄러져 몸이 잠긴다(그림만. 엔진의 자리는 그대로다). 못 움직이는 동안은 허리까지, 기어 나오는 동안은 무릎까지
       const z = G.Song.of(u); s.stride = (s.stride || 0) + dt * 0.8 * z.zeal;
       const act = G.Moves.body(u);
-      crowd.add(Object.assign({ type, team: color(u), x, y: up + act.up - s.sink, z: y, yaw: s.yaw + act.turn + 0.55 * G.Ruse.off(u), firm: act.firm, time: t, seed: s.seed, pale: 1 - 0.6 * busy(x, y), stealth: u.team === me ? s.hide : s.hide * 0.55, cheer: z.zeal > 0.3, sag: G.Song.sag(u), band: u.blizT > 0, warm: G.Items.warm(u), frost: G.Items.frost(u), hoist: G.Items.hoist(u), toss: G.Items.toss(u), zeal: z.zeal, beat: z.beat, radius: u.hero ? (u.skills.find((o) => o.p.rOut) || u.skill).p.rOut : undefined, reach: u.atk.kind === 'hook' ? reach(u, s, lines.get(u.id)) : undefined, empty: u.guide || (type === 'scout' && u.skillCd > 0), look: u.hero ? G.friends.lookOf(u.owner) : undefined, scale: LOOK.size * (u.guide ? 0.92 : u.hero ? HERO : 1) * (1 + G.Song.plump(u)) * act.scale }, pose(u, s), u.owner === V.player && !u.guide && (part || sel.has(u.id)) ? { marks: false } : null));
+      crowd.add(G.Heroes.dress(u, Object.assign({ ...G.Human.of(u, s, dt), type, team: color(u), x, y: up + act.up + G.Heroes.lift(u) - s.sink + (held ? held.up : 0), z: y, yaw: s.yaw + act.turn + 0.55 * G.Ruse.off(u), firm: act.firm, time: t, seed: s.seed, pale: 1 - 0.6 * busy(x, y), stealth: u.team === me ? s.hide : s.hide * 0.55, cheer: z.zeal > 0.3, sag: G.Song.sag(u), band: u.blizT > 0, warm: G.Items.warm(u), frost: G.Items.frost(u), hoist: G.Items.hoist(u), toss: G.Items.toss(u), zeal: z.zeal, beat: z.beat, radius: u.hero ? (u.skills.find((o) => o.p.rOut) || u.skill).p.rOut : undefined, reach: u.atk.kind === 'hook' ? reach(u, s, lines.get(u.id)) : undefined, empty: u.guide || (type === 'scout' && u.skillCd > 0), look: u.hero ? G.friends.lookOf(u.owner) : undefined, scale: LOOK.size * (u.guide ? 0.92 : u.hero ? HERO : 1) * (1 + G.Song.plump(u)) * act.scale }, pose(u, s), u.owner === V.player && !u.guide && (part || sel.has(u.id)) ? { marks: false } : null)));
       // 느려짐과 찬바람: 몸을 물들이면 뭉쳤을 때 누가 누군지 안 보인다. 발밑의 얼음판으로만 알린다(찬바람은 치유도 막으므로 더 짙다)
       if (u.slowT > 0 || u.chill > 0) { const deep = u.chill > 0; floor.lay(x, y, u.r + 0.3, deep ? '#6db9f5' : '#a5e0ff', 0.55, 0.0125); for (let q = 0; q < 3; q++) { const a = s.seed * 6 + q * 2.1; crowd.fx('shard', x + Math.cos(a) * (u.r + 0.3), 0.1, y + Math.sin(a) * (u.r + 0.3), 0.34, deep ? '#8fd0ff' : '#c9f0ff', [0, a * 57, 60]); } }
       if (u.hero) { floor.lay(x, y, u.r * 1.9, u.owner === V.player ? '#2f6cf5' : tint(u), 0.34, 0.01); if (u.team !== me) for (let q = 0; q < 10; q++) floor.lay(x + Math.cos(q * PI / 5) * u.r * 1.9, y + Math.sin(q * PI / 5) * u.r * 1.9, 0.17, tint(u), 0.8, 0.011); } // 영웅은 발밑 빛으로 내 편과 상대를 가른다. 상대 것은 둘레에 점이 돋아 흑백으로 봐도 갈린다
@@ -305,7 +308,7 @@
       const o = G.Ruse.any(q.target), own = q.team === me; if (!o || !o.alive || !(own ? G.Ruse.open(o) : o.team === me)) continue; const s = G.Ruse.spot(o.id), k = clamp((q.t - alpha) / q.dur, 0, 1), hex = own ? '#58c7ff' : '#ff3d1f'; floor.lay(s.rx, s.ry, o.r + 0.35 + 1.7 * k, hex, 0.34, 0.016); floor.lay(s.rx, s.ry, o.r + 0.35, hex, 0.4, 0.018);
       if (own || shown(b.units[q.id])) { const a = V.units.get(q.id), d = Math.hypot(s.rx - a.rx, s.ry - a.ry); if (d > 0.1) crowd.fx('rope', (a.rx + s.rx) / 2, 0.7, (a.ry + s.ry) / 2, [d, 0.07, 0.07], hex, [0, Math.atan2(-(s.ry - a.ry), s.rx - a.rx) * 180 / PI, 0]); }
     }
-    projectiles(t, alpha); effects(t); exposed(t); hunting(); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
+    projectiles(t, alpha); effects(t); exposed(t); hunting(); G.RuneFx.frame(floor, t); G.Song.frame(floor, t); G.Moves.frame(floor, t); G.Heroes.frame(t); G.Hits.frame(crowd, t); G.Ruse.frame(floor, t); G.Items.frame(floor, t, wall); if (G.Tribe) G.Tribe.frame(floor, t); G.Human.frame(floor, t); G.Rocks.frame(b, crowd, alpha - 1); ground(t); G.Input.trace(); G.Input.preview(floor, crowd, extent);
     crest.count = 0; for (const q of landed) G.RuneFx.ring(crest, ...q);
     floor.seal(); strip.seal(); extent.seal(); chosen.seal(); gust.seal(); crest.seal(); crowd.end(); W.fog.frame(real); paint(bars, targets, holds, dreads);
   };
@@ -314,6 +317,7 @@
     for (const s of b.shots) {
       if (s.team !== me && !seenAt(s.x, s.y) && !G.noFog) continue; if (s.kind === 'hook') { if (!shown(b.units[s.src])) crowd.fx('ball', s.x, 0.62, s.y, 0.12, '#ffc93c'); continue; } // 줄은 던진 유닛의 모형이 그린다
       const x = s.x + s.dx * s.speed / SPS * (alpha - 1), y = s.y + s.dy * s.speed / SPS * (alpha - 1), big = s.kind === 'packed';
+      if (G.Human.shot(s, x, y, t)) continue;
       if (s.kind === 'kick') { crowd.fx('ball', x, 0.55, y, 0.42, '#ffffff'); for (let i = 1; i < 4; i++) crowd.fx('puff', x - s.dx * i * 0.5, 0.45, y - s.dy * i * 0.5, 0.3 - i * 0.06); continue; } // 눈토끼가 찬 눈덩이
       if (s.kind === 'pierce') { const yaw = Math.atan2(-s.dy, s.dx) * 180 / PI; crowd.fx('shard', x, 0.62, y, 0.95, '#86e2ff', [0, yaw, 0]); crowd.fx('rope', x - s.dx * 0.9, 0.62, y - s.dy * 0.9, [1.6, 0.1, 0.1], '#cdf3ff', [0, yaw, 0]); continue; }
       if (s.kind === 'bounce' || s.kind === 'hop') { const h = 0.35 + 0.75 * Math.abs(Math.sin(t * 13 + s.id)); crowd.fx('ball', x, h, y, 0.2); floor.lay(x, y, 0.22, '#2c4176', 0.5, 0.016); continue; } // 통통 튀며 간다
@@ -325,9 +329,10 @@
       if (own) { floor.lay(s.x, s.y, s.rOut, '#58c7ff', 0.2); floor.lay(s.x, s.y, s.rOut * k, '#58c7ff', 0.3, 0.014); } else doom(s.x, s.y, s.rOut, k); if (!own && s.kind !== 'scatter') crowd.target({ x: s.x, z: s.y, radius: s.rOut, k }); if (ROCK[s.kind]) { if (own || G.noFog || k > 0.82 || seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) crowd.rock({ fromX: s.sx, fromZ: s.sy, x: s.x, z: s.y, k, radius: ROCK[s.kind] }); continue; } // 상대 바위는 보이는 곳과 마지막 구간에서만. 쏜 자리를 드러내지 않는다
       if (!own && !G.noFog && k < 0.7 && !seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) continue; // 안개 속의 쏜 자리는 드러내지 않는다
       const by = b.units[s.src] && b.units[s.src].type;
+      if (G.Human.shell(s, k, floor)) continue;
       if (by === 'bambooPlanter') { for (let i = 0; i < 3; i++) { const q = clamp(k * 1.1 - i * 0.05, 0, 1); crowd.fx('ball', lerp(s.sx, s.x, q), 0.04, lerp(s.sy, s.y, q), [0.24 - i * 0.05, 0.13 - i * 0.03, 0.24 - i * 0.05], '#8a6344'); } continue; } // 죽순은 날아가지 않는다. 땅속으로 흙이 들썩이며 간다
       if (by === 'beeKeeper') { const many = s.kind === 'beeSwarm' ? 12 : 4, yaw = Math.atan2(s.y - s.sy, s.x - s.sx), far = Math.hypot(s.x - s.sx, s.y - s.sy); for (let i = 0; i < many; i++) { const q = clamp(k * 1.12 - i * 0.12 / many, 0, 1), g = i * 2.4 + t * 9; G.Tribe.bee(lerp(s.sx, s.x, q) + Math.cos(g) * 0.25, 0.8 + Math.sin(q * PI) * (0.9 + far * 0.1) + 0.12 * Math.sin(g * 1.7), lerp(s.sy, s.y, q) + Math.sin(g) * 0.25, 1.25, yaw, t, i); } continue; }
-      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36, s.kind === 'kingMarble' ? '#5fc6b8' : (stuff(s.src) || { shell: '#ffffff' }).shell); if (s.kind === 'kingMarble') crowd.fx('ball', x + 0.2 * Math.cos(t * 9), h + 0.2, y + 0.2 * Math.sin(t * 9), 0.46, '#c9fff3'); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
+      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36, s.kind === 'chestnut' ? '#8a4b2a' : s.kind === 'kingMarble' ? '#5fc6b8' : (stuff(s.src) || { shell: '#ffffff' }).shell); if (s.kind === 'kingMarble') crowd.fx('ball', x + 0.2 * Math.cos(t * 9), h + 0.2, y + 0.2 * Math.sin(t * 9), 0.46, '#c9fff3'); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
       for (let i = 1; i < (own ? 4 : 8); i++) { const q = Math.max(0, k - i * (own ? 0.05 : 0.032)); if (!own && !G.noFog && !seenAt(lerp(s.sx, s.x, q), lerp(s.sy, s.y, q))) break; crowd.fx('puff', lerp(s.sx, s.x, q), 1.1 * (1 - q) + Math.sin(q * PI) * (2 + d * 0.22), lerp(s.sy, s.y, q), (big ? 0.34 : own ? 0.15 : 0.24) * (1 - i * (own ? 0.22 : 0.11)), own ? '#ffffff' : '#ff8a5c'); }
     }
     for (const q of b.balls) { // 째깍 눈덩이는 모두에게, 안개 속에서도 보인다. 터질 자리의 판은 battle-moves.js 가 깐다

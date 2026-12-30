@@ -9,7 +9,7 @@
   // 큰 깃발 뒤에 붙는 말. 살금살금이 한 일은 엔진에 기록이 없어 비워 둔다
   D.flag = (p) => {
     const big = p.faction && p.faction.big, [n, all] = first.get(p.id) || [0, 0];
-    if (big === 'vanguard') return `처음에 ${all}명 중 ${n}명`; if (big === 'regroup') return p.again ? `${p.again}명 다시 뭉침` : '<i>다시 온 병사 없음</i>'; return '';
+    if (big === 'vanguard') return `처음에 ${all}명 중 ${n}명`; if (big === 'regroup') return p.again ? `${p.again}명 다시 뭉침` : '<i>다시 온 병사 없음</i>'; if (big === 'stormborn') return `공격 +${b.stormMight(p.id) / 10}%까지`; return '';
   };
   G.Deeds = D;
 })(window.SnowGame);

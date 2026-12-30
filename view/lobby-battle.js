@@ -9,7 +9,7 @@
   document.body.append(box);
 
   function play(stage, m, done, alone) {
-    const o = { players: m.battle.players.map(function (p, i) { return Object.assign({ team: p.team }, m.cfg.players[i].army); }), me: m.me, bots: [], seed: m.cfg.seed, battle: m.battle, net: m, alone: alone,
+    const o = { players: m.battle.players.map(function (p, i) { return Object.assign({ team: p.team }, m.cfg.players[i].army, { persona: m.cfg.players[i].persona }); }), me: m.me, bots: [], seed: m.cfg.seed, battle: m.battle, net: m, alone: alone,
       leave: function () { box.hidden = false; done(); } };
     m.hooks.before = G.net.before; m.hooks.after = G.net.after;
     m.hooks.rebuilt = function (b) { G.start(Object.assign(o, { battle: b })); };

@@ -324,7 +324,9 @@
         // 다시 뭉치는 눈: 값이 priceMax 이하인 병사가 쓰러지면 다음 예비대와 함께 체력 hpPermille 로 다시 온다. 한 판에 cap 명, 한 병사는 한 번. 남은 무리가 없으면 lateWave 스텝 뒤에 한 번 더 모여 온다
         { id: 'regroup', name: '다시 뭉치는 눈', group: '버티기', color: 'blue', use: '쓰러진 싼 병사가 다음 무리와 함께 체력 절반으로 다시 온다', good: '던지기꾼·삽꾼 같은 싼 병종 떼', bad: '비싼 병종과 영웅, 짧게 끝나는 판', p: { priceMax: 60, hpPermille: 500, cap: 5, lateWave: 2700 } },
         // 살금살금: 눈먼지가 안 나고, 때린 뒤 드러나는 시간(병종이 따로 정한 reveal 은 그대로)과 마지막 자리 표시가 짧다
-        { id: 'sneak', name: '살금살금', group: '눈치', color: 'green', use: '멀리서 눈먼지로 들키지 않고, 때린 뒤에도 금방 숨는다', good: '옆으로 돌아가기, 매복, 스파이', bad: '정면으로 맞붙는 싸움', p: { attackReveal: 25, ghostSteps: 60 } }
+        { id: 'sneak', name: '살금살금', group: '눈치', color: 'green', use: '멀리서 눈먼지로 들키지 않고, 때린 뒤에도 금방 숨는다', good: '옆으로 돌아가기, 매복, 스파이', bad: '정면으로 맞붙는 싸움', p: { attackReveal: 25, ghostSteps: 60 } },
+        // 눈폭풍의 아이(눈사람만): 주는 피해가 처음부터 stormBase(‰) 더하고, 눈폭풍의 단계가 좁아지기 시작할 때마다 stormStep(‰) 씩 더 는다. tribe: 그 종족만 고를 수 있다
+        { id: 'stormborn', tribe: 'snow', name: '눈폭풍의 아이', group: '버티기', color: 'sky', use: '모든 공격이 10% 세고, 눈폭풍이 좁아지기 시작할 때마다 7%씩 더 세진다', good: '오래 버티며 끝까지 가는 판', bad: '눈폭풍이 오기 전에 몰아치는 상대', p: { stormBase: 100, stormStep: 70 } }
       ]
     },
     // 표준 시험장(맵 단계 전의 기준 전장)

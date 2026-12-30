@@ -83,6 +83,8 @@ window.SnowGame = window.SnowGame || {};
     boss: { attack: 0.2, skill: 0.2 }, kid: { attack: 0.2, skill: 0.4 }, cocoa: { attack: 0.24, skill: 0.5 }, bigSling: { attack: 1, skill: 1.5 }, sledBros: { attack: 0.17, skill: 0.2 }, plow: { attack: 0.4, skill: 0.33 }
   };
 
+  Object.assign(HIT, M.HIT_HUMAN);
+  Object.assign(HIT, M.HIT_HEROES); // 인간 영웅(models-heroes.js)
   for (const id in T.STAND) if (!HIT[id]) HIT[id] = HIT[T.STAND[id]];
   // 수는 예산 3000, 50명, 5칸에 맞춰 적었다. 규칙의 예산이나 사람 수가 이보다 작으면 같은 비율로 줄여 쓴다
   const WRITTEN = { seed: 3000, maxUnits: 50 };
@@ -126,9 +128,10 @@ window.SnowGame = window.SnowGame || {};
   const drafts = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /[?&]draft=1/.test(location.search);
   const usable = D.all().filter((u) => {
     if (u.draft && !drafts) return false;
+    if (u.seat) return false; // 이름 영웅은 고르지 않는다. 이름으로 정해진다(players[].persona)
     if (!T.ids().includes(u.tribe || 'snow')) return false;
     if (!M.UNITS[u.id]) return false;
-    const slots = [{ unit: u.id, count: 1 }]; if (u.hero) slots.push({ unit: 'thrower', count: 1 }); // 영웅만으로는 시작할 수 없다
+    const slots = [{ unit: u.id, count: 1 }]; if (u.hero) slots.push({ unit: D.all().find((q) => !q.hero && (q.tribe || 'snow') === (u.tribe || 'snow')).id, count: 1 }); // 영웅만으로는 시작할 수 없다(같은 진영 병사 하나를 함께 세워 본다)
     try { window.SnowBattle.create({ players: [0, 1].map((team) => ({ team, tribe: u.tribe || 'snow', slots })) }); return true; } catch (e) { return false; }
   });
   const ok = (id) => usable.some((u) => u.id === id);
