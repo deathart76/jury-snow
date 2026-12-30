@@ -50,7 +50,15 @@
   function sidesFit(R) { return !paired(R) || (onSide(R.seats, 0) <= 2 && onSide(R.seats, 1) <= 2); }
   const KIN = ['any', 'snow', 'sprout', 'fire'];   // 컴퓨터의 종족. any 는 랜덤
   // 컴퓨터마다 나올 수 있는 종족들. 랜덤은 넷이 싸울 때 아직 아무도 안 고른 종족부터 나온다. taken: 사람들과 정해진 컴퓨터의 종족
-  function kinPool(kin, taken, size) { if (kin !== 'any') return [kin]; const all = KIN.slice(1), free = all.filter(function (t) { return taken.indexOf(t) < 0; }); return size === 4 && free.length ? free : all; }
+  function kinPool(kin, taken, size) {
+    if (kin !== 'any') return [kin];
+    const picks = KIN.slice(1), all = humanOpen() ? picks.concat('human') : picks;
+    if (size !== 4) return all;   // 둘·셋 싸움은 종족마다 같은 확률
+    const free = picks.filter(function (t) { return taken.indexOf(t) < 0; });
+    return free.length ? free : humanOpen() ? ['human'] : all;   // 셋이 다 찼으면 인간
+  }
+  // 인간은 고르는 목록에 없고 랜덤으로만 나온다. 병종이 모두 공개된 뒤에 열린다
+  function humanOpen() { const l = window.SnowUnits.all().filter(function (u) { return u.tribe === 'human'; }); return l.length > 0 && l.every(function (u) { return !u.draft; }); }
   function readSides(R) { R.pair = R.pair === true; R.items = R.items === true; R.hide = R.hide === true; R.picking = Array.isArray(R.picking) ? R.picking.map(String) : []; R.bots = [0, 1, 2].map(function (i) { const v = Array.isArray(R.bots) && R.bots[i]; return LEVELS.indexOf(v) >= 0 ? v : 'normal'; }); R.kin = [0, 1, 2].map(function (i) { const v = Array.isArray(R.kin) && R.kin[i]; return KIN.indexOf(v) >= 0 ? v : 'any'; }); for (const s of R.seats) { s.team = s.team === 1 ? 1 : 0; s.kin = KIN.indexOf(s.kin) >= 0 ? s.kin : 'snow'; } return R; }   // 받은 방 정보
   // 사람 수(와 2대2 인지)에 맞는 맵들. 둘이면 1대1 맵, 셋 넷이면 MANY 에서
   function mapsFor(size, pair) { const M = window.SnowMaps; return size < 3 ? M.MAPS : M.MANY.filter(function (m) { return m.players.indexOf(size) >= 0 && (!pair || m.teams); }); }
@@ -79,7 +87,7 @@
     if (a.buff && a.buff.tier) out.buff = { kind: ['strong', 'tough'].indexOf(a.buff.kind) >= 0 ? a.buff.kind : 'both', tier: a.buff.tier };
     const f = a.faction;   // 진영: 큰 것 하나와 작은 것 둘까지
     if (f && typeof f === 'object') out.faction = { big: f.big ? String(f.big) : null, small: (Array.isArray(f.small) ? f.small : []).slice(0, 4).map(String) };
-    out.tribe = ['sprout', 'fire'].indexOf(a.tribe) >= 0 ? a.tribe : 'snow';   // 늘 적어야 엔진이 다른 진영의 병종이 섞였는지 본다
+    out.tribe = ['sprout', 'fire', 'human'].indexOf(a.tribe) >= 0 ? a.tribe : 'snow';   // 늘 적어야 엔진이 다른 진영의 병종이 섞였는지 본다
     return window.SnowBattle.modernArmy(out);
   }
   // 문제가 있으면 설명하는 글, 없으면 ''
@@ -125,5 +133,5 @@
     return 'both';
   }
 
-  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, KIN: KIN, kinPool: kinPool, botSides: botSides, device: device, homeUrl: homeUrl, machine: machine, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
+  Object.assign(N, { MAX: MAX, LEVELS: LEVELS, KIN: KIN, kinPool: kinPool, humanOpen: humanOpen, botSides: botSides, device: device, homeUrl: homeUrl, machine: machine, copy: copy, refuse: refuse, newCode: newCode, readCode: readCode, codeDevice: codeDevice, cleanName: cleanName, tail: tail, paired: paired, onSide: onSide, emptier: emptier, sidesFit: sidesFit, readSides: readSides, sidesTrouble: sidesTrouble, mapsFor: mapsFor, mapFits: mapFits, mapTrouble: mapTrouble, newId: newId, cleanArmy: cleanArmy, armyTrouble: armyTrouble, cleanCommand: cleanCommand, build: build, older: older });
 })(window.SnowNet = window.SnowNet || {});

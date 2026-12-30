@@ -155,6 +155,7 @@
 //   player(b, 사람, 입력의 사람) / unit(b, 유닛, 사람, 병종 표 항목) / spawn(b, 유닛)(되살아남 같은 모듈이 부른다) / tick(b)(tickTimers 뒤) / hit(b, 맞는 유닛, 피해, 때린 쪽, how) → 피해(여럿이면 이어 준다)
 //   speed(b, 유닛, 속도) → 속도 / fall(b, 유닛, 쓰러뜨린 쪽)(쓰러짐이 확정된 뒤) / hash(b, add) / observe(b, 유닛, 적 복사본)
 //   effects(b, 맞는 유닛, 뒷일 낱말 h, 때린 쪽)(엔진이 제 낱말을 처리한 뒤. 모듈이 h.ember 같은 새 낱말을 받는다) / land(b, 포탄 s)(곡사 포탄이 폭발의 피해와 뒷일을 준 뒤. s.x, s.y, s.src, s.leave) / heal(b, 치유한 유닛, 치유받은 유닛, 양)(기본 치유가 들어간 뒤)
+//   prey(b, 유닛) → 지금 그 유닛이 치도록 붙잡힌 적(없으면 null)(자동 교전과 공격 명령에서 부른다. 닿을 수 있는지는 preyOf 가 본다)
 //   tribes: 맡는 종족. 눈사람이 아닌 종족의 사람이 있는데 맡은 모듈이 없으면 create 가 예외. 바깥 모듈이 쓸 작은 함수는 SnowBattle.util(len, edge, damage10, mulberry32, SPS)
 // ■ 새 병종 더하기: 공격 방식은 fireAttack 의 갈래, 스킬은 SKILLS 표에 하나씩 더한다. 없는 방식의 병종을 넣으면 만들 때 예외가 난다.
 (function (root) {
@@ -167,7 +168,7 @@
   const MARK = { footFreeze: 'slow', snowCaker: 'pile', pushShield: 'push', denseTrap: 'stun', bigTrap: 'stun' };   // 기록만 하는 룬의 효과
   const TRIBES = ['snow', 'fire', 'sprout', 'human'];
   // 걸이(hook): 진영 같은 바깥 모듈이 엔진 흐름에 끼는 자리. SnowBattle.extend 로 등록한다. 등록이 없으면 아무 일도 없다
-  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [], effects: [], land: [], heal: [] };
+  const HOOKS = { player: [], unit: [], spawn: [], tick: [], hit: [], speed: [], fall: [], hash: [], observe: [], effects: [], land: [], heal: [], prey: [] };
   const MODULES = {};   // 진영 모듈이 맡겠다고 알린 종족
   const KINDS = { direct: 1, melee: 1, lob: 1, ram: 1, heal: 1, explode: 1, spray: 1, sweep: 1, hook: 1, burst: 1 };
   const TOUCH = { melee: 1, sweep: 1, burst: 1 };   // 붙어서 때리는 방식
@@ -258,7 +259,7 @@
       speed(b, u, p, v) { return u.alone ? v * p.speedPermille / 1000 : v; }
     }
   };
-  const AIMED = { bigIcicle: 1, weakIcicle: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
+  const AIMED = { bigIcicle: 1, weakIcicle: 1, deepThorn: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
   const SONG = { chargeDrum: 1, holdDrum: 1 };   // 가락(치는 동안 둘레 아군이 받는 것)
   // 돌격 가락을 받은 병사는 밀림·멈칫이 없다. 버팀 가락은 받는 순간 풀어 줄 뿐이다
   function steady(u) { return u.drumT > 0 && !u.drumP.cut; }
@@ -1053,7 +1054,7 @@
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
-  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1 };
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1 };
 
   class Battle {
     constructor(cfg) {
@@ -2249,8 +2250,10 @@
       const min = atk.minRange || -9, reach = reachOf(atk);
       let t = u.target >= 0 ? this.units[u.target] : null;
       if (t && (!t.alive || t.id === u.ignore || !this.visible(u.team, t) || edge(u, t) < min || (atk.kind === 'direct' && this.smoked(u, t)))) { t = null; u.target = -1; }
+      const held = HOOKS.prey.length ? this.preyOf(u, atk, hold) : null;
+      if (held && held !== t) { if (!t) { u.engX = u.x; u.engY = u.y; u.engT = this.now; } t = held; u.target = held.id; u.spot = null; }
       let d = t ? edge(u, t) : 0;
-      if (!t || ((this.now + u.phase) % A.retargetEvery === 0 && d > reach)) {
+      if (!held && (!t || ((this.now + u.phase) % A.retargetEvery === 0 && d > reach))) {
         const e = this.pickTarget(u, atk, atk.prefer, hold ? reach : atk.acquire, min, mode === 'idle' ? A.leash : 0);
         if (e && e !== t && (!t || edge(u, e) < d - A.switchNearer)) {
           if (!t) { u.engX = u.x; u.engY = u.y; u.engT = this.now; }
@@ -2271,6 +2274,17 @@
       if (mode === 'idle') u.wander = true;
       this.chase(u, t, atk, d);
       return true;
+    }
+
+    // 붙잡힌 적(걸이 prey)을 지금 칠 수 있으면 그 적, 아니면 null. hold 면 사거리 안일 때만
+    preyOf(u, atk, hold) {
+      for (const h of HOOKS.prey) {
+        const t = h(this, u);
+        if (!t || !t.alive || !this.visible(u.team, t) || (atk.minRange && edge(u, t) < atk.minRange) || (atk.kind === 'direct' && this.smoked(u, t))) continue;
+        if (hold && (edge(u, t) > reachOf(atk) || this.rockBetween(u, t, atk))) continue;
+        return t;
+      }
+      return null;
     }
 
     // 대상과 맞붙은 아군 앞줄이 있나. 없으면 돌지 않고 서서 싸운다
@@ -2671,7 +2685,8 @@
     }
 
     attackOrder(u) {
-      const o = u.order, t = this.units[o.target], ram = u.atk.kind === 'ram';
+      const o = u.order, ram = u.atk.kind === 'ram';
+      let t = this.units[o.target];
       if (u.guide) { this.finishOrder(u); return; }
       if (!t.alive) {
         if (ram && u.rp !== '') { this.sled(u, 'attack'); if (u.rp === '') this.finishOrder(u); return; }
@@ -2685,6 +2700,7 @@
         return;
       }
       if (ram) { this.sled(u, 'attack'); return; }
+      if (HOOKS.prey.length && u.atk.kind !== 'heal') t = this.preyOf(u, u.atk, false) || t;   // 명령한 대상은 그대로 두고 이번 스텝만 붙잡은 적을 친다
       u.target = t.id;
       const which = u.atk.kind === 'heal' ? 'alt' : 'atk', atk = which === 'alt' ? u.alt : u.atk;
       const d = edge(u, t);
@@ -3927,6 +3943,7 @@
         const dx = o.x1 - o.x0, dy = o.y1 - o.y0, k = Math.max(0, Math.min(1, ((u.x - o.x0) * dx + (u.y - o.y0) * dy) / (dx * dx + dy * dy)));
         if (len(o.x0 + dx * k - u.x, o.y0 + dy * k - u.y) <= r) this.dropFence(o, 'cut');
       }
+      if (this.clearZonesAt) n.zones = this.clearZonesAt(u.x, u.y, r, t);   // 모닥불·꽃밭 같은 적의 장판(core/tribes.js)
       this.ev(Object.assign({ k: 'digOut', id: u.id, x: u.x, y: u.y, r: r }, n));
     }
     undig(u, why) { u.dug = 0; u.pop = 0; if (why === 'found') u.reveal = Math.max(u.reveal, 60); this.ev({ k: 'dig', what: 'out', id: u.id, why: why, x: u.x, y: u.y }); }

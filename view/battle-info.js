@@ -79,7 +79,8 @@ window.SnowGame = window.SnowGame || {};
     thrower: { attack: 0.2, skill: 0.5 }, shovel: { attack: 0.25, skill: 0.5 }, shield: { attack: 0.29, skill: 0.48 }, cannon: { attack: 0.4, skill: 0.9 }, sniper: { attack: 0.36, skill: 0.75 },
     healer: { attack: 0.26, skill: 0.4 }, sled: { attack: 0.24, skill: 0.34 }, scout: { attack: 0.18, skill: 1.15 }, bomber: { attack: 0.4, skill: 0.14 }, blower: { attack: 0.2, skill: 0.2 },
     trapper: { attack: 0.14, skill: 0.3 }, dogRider: { attack: 0.08, skill: 0.3 }, rabbitHero: { attack: 0.2, skill: 0.22 },
-    captain: { attack: 0.42, skill: 1 }, fisher: { attack: 0.4, skill: 1 }, drummer: { attack: 0.267, skill: 0.27 }, wolfRider: { attack: 0.14, skill: 0.2 }, catapult: { attack: 0.68, skill: 1.28 }
+    captain: { attack: 0.42, skill: 1 }, fisher: { attack: 0.4, skill: 1 }, drummer: { attack: 0.267, skill: 0.27 }, wolfRider: { attack: 0.14, skill: 0.2 }, catapult: { attack: 0.68, skill: 1.28 },
+    boss: { attack: 0.2, skill: 0.2 }, kid: { attack: 0.2, skill: 0.4 }, cocoa: { attack: 0.24, skill: 0.5 }, bigSling: { attack: 1, skill: 1.5 }, sledBros: { attack: 0.17, skill: 0.2 }, plow: { attack: 0.4, skill: 0.33 }
   };
 
   for (const id in T.STAND) if (!HIT[id]) HIT[id] = HIT[T.STAND[id]];

@@ -5,9 +5,9 @@
   'use strict';
   const SPS = 30, H = {};
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
-  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60, beeSwarm: 75, bambooLine: 70 }, NORMAL = 40;
-  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle', 'hop']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern', 'beeSwarm']);
-  const LOBS = new Set(['bigBall', 'tripleShot', 'bigBoulder', 'scatter', 'tickBoulder', 'tickBall', 'bigSpore', 'bigLantern', 'beeSwarm', 'hopSlam']); // 자리를 골라 때리는 기술. 한 명도 못 맞히면 그 자리에 말한다
+  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60, beeSwarm: 75, bambooLine: 70, kingMarble: 85, broDash: 50, bulldoze: 60 }, NORMAL = 40;
+  const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle', 'hop']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern', 'beeSwarm', 'kingMarble']);
+  const LOBS = new Set(['bigBall', 'tripleShot', 'bigBoulder', 'scatter', 'tickBoulder', 'tickBall', 'bigSpore', 'bigLantern', 'beeSwarm', 'hopSlam', 'kingMarble']); // 자리를 골라 때리는 기술. 한 명도 못 맞히면 그 자리에 말한다
   const BURN = { fireLine: 1, foxLap: 1 }; // 불 장판으로만 때리는 기술. 새로 불씨가 붙은 적을 센다
   const SOOTHE = { springRain: 'on', bonfire: 'on', snowHeap: 'on' }; // 손으로 놓은 자리에서 나은 친구를 센다
   let b = null, me = 0, tally = null, casts = [], by = new Map(), left = []; const STAY = 14, SOAK = 3, MOST = 60; // 자국이 남는 초, 마지막에 눈에 스며드는 초, 한 번에 보이는 수

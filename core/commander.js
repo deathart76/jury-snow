@@ -624,22 +624,25 @@
       }
     }
 
-    // 한 줄로 가장 값진 방향(굴리기, 꿰뚫는 고드름)
+    // 한 줄로 가장 값진 방향과 그 자리에 선 병사(굴리기, 꿰뚫는 고드름, 새 진영의 한 줄 스킬). 병사가 많으면 고르게 여덟만 살핀다
     line(id, list, foes, reach, half, least, worthOf) {
-      const u = list[0];
-      let best = null, bs = least;
-      for (const t of foes) {
-        const d = dist(u, t);
-        if (d > reach * 0.8 || d < 0.5) continue;
-        const dx = (t.x - u.x) / d, dy = (t.y - u.y) / d;
-        let s = 0;
-        for (const e of foes) {
-          const x = e.x - u.x, y = e.y - u.y, a = x * dx + y * dy;
-          if (a > 0 && a < reach && Math.abs(y * dx - x * dy) <= half * 0.7 + e.r) s += val(e) * (worthOf ? worthOf(e) : 1);
+      let best = null, by = null, bs = least;
+      const step = Math.max(1, Math.ceil(list.length / 8));
+      for (let i = 0; i < list.length; i += step) {
+        const u = list[i], near = foes.filter(function (e) { return dist(u, e) < reach + half + e.r; });
+        for (const t of near) {
+          const d = dist(u, t);
+          if (d > reach * 0.8 || d < 0.5) continue;
+          const dx = (t.x - u.x) / d, dy = (t.y - u.y) / d;
+          let s = 0;
+          for (const e of near) {
+            const x = e.x - u.x, y = e.y - u.y, a = x * dx + y * dy;
+            if (a > 0 && a < reach && Math.abs(y * dx - x * dy) <= half * 0.7 + e.r) s += val(e) * (worthOf ? worthOf(e) : 1);
+          }
+          if (s > bs) { bs = s; best = t; by = u; }
         }
-        if (s > bs) { bs = s; best = t; }
       }
-      if (best) this.say('skill', list, { skill: id, x: best.x, y: best.y });
+      if (best) this.say('skill', [by], { skill: id, x: best.x, y: best.y });
     }
     // 눈덩이 차기: 앞을 가리는 적이 없는 값진 적에게
     kick(u, foes) {

@@ -126,6 +126,14 @@
     if (!blew || wall - blew.t > 3) blew = { n: 0, foes: 0, pals: 0, known: false, rock: true }; blew.t = wall; blew.n++; blew.rock = blew.rock && kind === 'boulder'; if (e.foes !== undefined) { blew.known = true; blew.foes += e.foes; blew.pals += e.pals || 0; }
     const q = blew; G.UI.news(`${q.rock ? '째깍 바위가' : '눈덩이가'} 터졌어요${q.n > 1 ? ` ×${q.n}` : ''}${q.known ? ` · ${q.foes ? `적 ${q.foes}명 맞음` : '맞은 적 없음'}${q.pals ? `, 우리 ${q.pals}명도 맞음` : ''}` : ''}`, 'burst');
   }
+  // 상성 타격: 유리한 진영이 때린 것. 금빛은 우리가 세게 친 것, 다홍은 우리가 아프게 맞은 것. 글은 쪽마다 4초에 한 번만
+  const EDGE = window.SnowTribes.EDGE, edged = [-9, -9];
+  function edgeHit(e, u, x, y) {
+    const by = e.how === 'ember' ? null : b.units[e.by]; if (!EDGE || !by || by.guide || u.guide || EDGE.beats[by.tribe] !== u.tribe) return;
+    const hurt = u.team === me, ours = by.team === me; if (!hurt && !ours) return;
+    const hex = hurt ? '#ff7a5c' : '#ffd23c'; V.puff(x, y, 0.8, 4, 0.55, 0.1, hex, 0.5);
+    if (wall - edged[+hurt] < 4) return; edged[+hurt] = wall; say(x, y - 0.4, hurt ? '상성! 아파요' : '상성 타격!', hex, 20, 1);
+  }
   function event(e) {
     if (e.k === 'finale') { G.UI.toast('마지막 결전! 안개가 걷히고 모든 공격이 두 배로 아파요', true, 4200); G.sound('alarm'); return; }
     if (e.k === 'no') { if (e.player === V.player && NO[e.why]) { G.UI.toast(NO[e.why](e.skill, e.id === undefined ? null : b.units[e.id])); G.sound('no'); } return; } // 엔진이 받지 않은 스킬의 까닭
@@ -138,7 +146,7 @@
         else if (e.how === 'weak') { V.puff(x, y, 1.1, 14, 1.3, 0.2, '#ffc21a', 0.6); V.fx.push({ k: 'ring', x, y, r: u.r + 1.6, hex: '#ffc21a', life: 0.5, t: now }); say(x, y - 0.5, `약점! ${Math.round(e.dmg / 10)}`, '#ffd23c', 26, 1.2); G.sound('ice', vol); G.sound('ram', vol); } // 약점 고드름이 영웅에게 더 준 피해
         else if (e.how === 'spike') { V.puff(x, y, 0.6, 5, 0.5, 0.1, '#86e2ff'); G.sound('ice', vol * 0.6); } // 가시 방패에 찔림
         else { const big = e.dmg >= 180; V.puff(x, y, 0.65, big ? 9 : 5, big ? 0.75 : 0.45, big ? 0.17 : 0.11); if (big && e.how !== 'boom' && Math.random() < 0.3) tell(u, '퍽!', '#fff3c4', 17, 0.7); G.sound(e.how === 'ram' ? 'ram' : big ? 'thump' : 'hit', vol); }
-        if (now - s.hit > 0.85) s.hit = now; return;
+        edgeHit(e, u, x, y); if (now - s.hit > 0.85) s.hit = now; return;
       }
       case 'die': {
         s.dead = now; s.deadSeen = see; if (u.owner === V.player && !u.guide && !e.self) fallen(u, e); if (!see) return; s.x = u.x; s.y = u.y; V.puff(x, y, 0.4, 15, 1.15, 0.2, '#ffffff', 0.7); V.puff(x, y, 0.7, 5, 1, 0.12, tint(u), 0.6); G.Hits.fell(u, tint(u), now); G.sound('down', vol); if (u.team === me) V.pings.push({ x, y, t: wall, die: true }); return;
@@ -312,13 +320,13 @@
       else for (let i = 1; i < 3; i++) crowd.fx('puff', x - s.dx * i * 0.27, 0.62, y - s.dy * i * 0.27, 0.2 - i * 0.05, s.team === me ? '#6b9ff0' : '#f0826c'); // 흰 꼬리는 눈밭에 묻혀서 편 색으로. 막대로 그리면 병사에게 꽂힌 것처럼 보인다
     }
     for (const s of b.shells) {
-      const own = s.team === me, see = own || s.open || seenAt(s.x, s.y) || G.noFog, k = clamp((s.dur - s.t + alpha) / s.dur, 0, 1), big = s.kind === 'bigBall' || s.kind === 'bigSpore' || s.kind === 'bigLantern'; if (!see) continue;
+      const own = s.team === me, see = own || s.open || seenAt(s.x, s.y) || G.noFog, k = clamp((s.dur - s.t + alpha) / s.dur, 0, 1), big = s.kind === 'bigBall' || s.kind === 'bigSpore' || s.kind === 'bigLantern' || s.kind === 'kingMarble'; if (!see) continue;
       if (own) { floor.lay(s.x, s.y, s.rOut, '#58c7ff', 0.2); floor.lay(s.x, s.y, s.rOut * k, '#58c7ff', 0.3, 0.014); } else doom(s.x, s.y, s.rOut, k); if (!own && s.kind !== 'scatter') crowd.target({ x: s.x, z: s.y, radius: s.rOut, k }); if (ROCK[s.kind]) { if (own || G.noFog || k > 0.82 || seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) crowd.rock({ fromX: s.sx, fromZ: s.sy, x: s.x, z: s.y, k, radius: ROCK[s.kind] }); continue; } // 상대 바위는 보이는 곳과 마지막 구간에서만. 쏜 자리를 드러내지 않는다
       if (!own && !G.noFog && k < 0.7 && !seenAt(lerp(s.sx, s.x, k), lerp(s.sy, s.y, k))) continue; // 안개 속의 쏜 자리는 드러내지 않는다
       const by = b.units[s.src] && b.units[s.src].type;
       if (by === 'bambooPlanter') { for (let i = 0; i < 3; i++) { const q = clamp(k * 1.1 - i * 0.05, 0, 1); crowd.fx('ball', lerp(s.sx, s.x, q), 0.04, lerp(s.sy, s.y, q), [0.24 - i * 0.05, 0.13 - i * 0.03, 0.24 - i * 0.05], '#8a6344'); } continue; } // 죽순은 날아가지 않는다. 땅속으로 흙이 들썩이며 간다
       if (by === 'beeKeeper') { const many = s.kind === 'beeSwarm' ? 12 : 4, yaw = Math.atan2(s.y - s.sy, s.x - s.sx), far = Math.hypot(s.x - s.sx, s.y - s.sy); for (let i = 0; i < many; i++) { const q = clamp(k * 1.12 - i * 0.12 / many, 0, 1), g = i * 2.4 + t * 9; G.Tribe.bee(lerp(s.sx, s.x, q) + Math.cos(g) * 0.25, 0.8 + Math.sin(q * PI) * (0.9 + far * 0.1) + 0.12 * Math.sin(g * 1.7), lerp(s.sy, s.y, q) + Math.sin(g) * 0.25, 1.25, yaw, t, i); } continue; }
-      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36, (stuff(s.src) || { shell: '#ffffff' }).shell); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
+      const d = Math.hypot(s.x - s.sx, s.y - s.sy), h = 1.1 * (1 - k) + Math.sin(k * PI) * (2 + d * 0.22), x = lerp(s.sx, s.x, k), y = lerp(s.sy, s.y, k); crowd.fx('ball', x, h, y, big ? 0.62 : s.kind === 'scatter' ? 0.25 : own ? 0.26 : 0.36, s.kind === 'kingMarble' ? '#5fc6b8' : (stuff(s.src) || { shell: '#ffffff' }).shell); if (s.kind === 'kingMarble') crowd.fx('ball', x + 0.2 * Math.cos(t * 9), h + 0.2, y + 0.2 * Math.sin(t * 9), 0.46, '#c9fff3'); floor.lay(x, y, big ? 0.55 : 0.28, '#2c4176', 0.5, 0.016);
       for (let i = 1; i < (own ? 4 : 8); i++) { const q = Math.max(0, k - i * (own ? 0.05 : 0.032)); if (!own && !G.noFog && !seenAt(lerp(s.sx, s.x, q), lerp(s.sy, s.y, q))) break; crowd.fx('puff', lerp(s.sx, s.x, q), 1.1 * (1 - q) + Math.sin(q * PI) * (2 + d * 0.22), lerp(s.sy, s.y, q), (big ? 0.34 : own ? 0.15 : 0.24) * (1 - i * (own ? 0.22 : 0.11)), own ? '#ffffff' : '#ff8a5c'); }
     }
     for (const q of b.balls) { // 째깍 눈덩이는 모두에게, 안개 속에서도 보인다. 터질 자리의 판은 battle-moves.js 가 깐다

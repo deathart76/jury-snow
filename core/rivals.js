@@ -61,6 +61,11 @@
       [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
       [['foxRider', 14], ['matcher', 18], ['logger', 4], ['fireGoblin', 2]],
       [['matcher', 30], ['coalGuard', 6], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]]
+    ],
+    human: [
+      [['boss', 8], ['kid', 24], ['cocoa', 4], ['bigSling', 4], ['plow', 2]],
+      [['kid', 33], ['boss', 8], ['cocoa', 5], ['plow', 2]],
+      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]]
     ]
   };
   const unit = function (id) { return D.byId[id] || D.unit(id); };

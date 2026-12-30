@@ -206,7 +206,7 @@
       });
     }
     function draw() {
-      const P = L.pick, R = L.session.room, me = L.session.mine, about = TRIBES.LIST.find(function (t) { return t.id === P.kin; }) || { name: TRIBES.name(P.kin), say: '', edge: '' };
+      const P = L.pick, R = L.session.room, me = L.session.mine, about = TRIBES.find(P.kin) || { name: TRIBES.name(P.kin), say: '', edge: '' };
       const word = function (k) { return k === 'any' ? '랜덤' : TRIBES.name(k); };
       const rest = R.seats.filter(function (s) { return s.id !== me.id; }).map(function (s) { return [s.name, word(s.kin)]; }).concat(R.kin.slice(0, R.size - R.seats.length).map(function (k, i, l) { return ['봇' + (l.length > 1 ? i + 1 : ''), word(k)]; }));
       const go = Object.assign(act('flag', P.done ? '다른 친구를 기다려요' : '이 부대로 싸우기', P.take, 'go'), { id: 'lobby-take', disabled: P.done });
@@ -282,7 +282,7 @@
       const tribeRow = TRIBES.open ? el('div', { className: 'seg tribes', id: 'lobby-tribe' }, TRIBES.LIST.concat({ id: 'any', name: '랜덤' }).map(function (t) {
         const b = btn(t.name, function () { tribe = t.id; choice = null; room(L.session.room); }); b.disabled = lock; b.setAttribute('aria-pressed', String(t.id === tribe)); return b;
       })) : null, about = TRIBES.LIST.find(function (t) { return t.id === tribe; });
-      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '경기를 시작하면 종족이 나오고, 그때 부대를 골라요. 넷이 싸우면 아무도 안 고른 종족부터 나와요' }) : null;
+      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '경기를 시작하면 종족이 나오고, 그때 부대를 골라요. 넷이 싸우면 아무도 안 고른 종족부터 나와요' + (TRIBES.human ? '. 인간은 랜덤에서만 나와요' : '') }) : null;
       const pickRow = pickCards(all, choice, lock, function (p) { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); });
       // 둘 가운데 하나를 고르는 단추. 방장만 누른다
       const seg = function (id, list, value) { const e = el('div', { className: 'seg', id: id }, list.map(function (o) { const b = btn(o[1], function () { S.set(o[0]); }); b.disabled = !rule; b.setAttribute('aria-pressed', String(o[2] === value)); return b; })); return e; };

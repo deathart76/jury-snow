@@ -6,11 +6,11 @@
   'use strict';
   const V = G.V, W = G.W, crowd = W.crowd, PI = Math.PI, DEG = 180 / PI, SPS = 30, clamp = G.clamp;
   const FIRE = '#ffe27a', CORE = '#fffbe6', LEAF = '#5fb84a', YOUNG = '#8fd66a', ROOT = '#8a6344', PETAL = '#ffffff', HEART = '#ffd84d', ICE = '#6fc3fa';
-  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map(), kindles = [], fed = new Map(), cold = new Map(), steams = [], winds = new Map(), pops = [], pullSaid = -99; // winds: 바람길이 부는 쪽, pops: 죽순이 솟은 자리, cold: 뿌리가 언 때, steams: 눈덩이가 녹은 자리의 김, kindles: 쓰러진 자리에서 날아가는 불, fed: 기운을 얻은 때
+  let b = null, me = 0, on = false, zones = new Map(), hops = [], lands = [], lines = [], roots = new Map(), kindles = [], fed = new Map(), cold = new Map(), steams = [], winds = new Map(), pops = [], dares = [], pullSaid = -99; // winds: 바람길이 부는 쪽, pops: 죽순이 솟은 자리, cold: 뿌리가 언 때, steams: 눈덩이가 녹은 자리의 김, kindles: 쓰러진 자리에서 날아가는 불, fed: 기운을 얻은 때
   const seen = (x, y) => G.noFog || b.seesPoint(me, x, y), loud = (x, y) => clamp(1.25 - Math.hypot(x - W.x, y - W.y) / Math.max(22, W.w / W.px * 0.7), 0, 1);
   const hash = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
   const R = G.Tribe = {
-    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); cold = new Map(); steams = []; winds = new Map(); pops = []; pullSaid = -99; on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
+    start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); cold = new Map(); steams = []; winds = new Map(); pops = []; dares = []; pullSaid = -99; on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
   };
 
   // 불꽃 하나: 노란 겉불과 흰 속불. h 는 높이(칸)
@@ -52,7 +52,10 @@
     // 바람길: 하얀 바람 줄기가 부는 쪽으로 흐른다
     wind(z, a, t) { const w = winds.get(z.id) || { dx: 1, dy: 0 }, yaw = Math.atan2(-w.dy, w.dx) * DEG; for (let i = 0; i < 4; i++) { const q = (t * 1.5 + hash(i * 5 + z.id)) % 1, o = (i - 1.5) / 2 * z.r * 0.8, l = (q - 0.5) * z.r * 1.8; crowd.fx('ball', z.x + w.dx * l - w.dy * o, 0.35 + 0.15 * (i % 2), z.y + w.dy * l + w.dx * o, [0.5 * Math.sin(q * PI) * a, 0.035, 0.05], '#ffffff', [0, yaw, 0]); } }
   };
-  const HEX = { bees: '#c9a35a', ash: '#8a8f9c', wind: '#d9f3ff', rain: '#8fdcc0', meadow: '#8fd66a', grove: '#79c25f', bonfire: '#ffe27a', firebed: '#ffd54a', trail: '#ffd54a' }, BURNS = new Set(['bonfire', 'firebed', 'trail', 'bees']);
+  const STEAM = '#fff6e6';
+  // 코코아: 가운데의 김 나는 솥과 둘레의 컵
+  LOOK.cocoa = (z, a, t) => { crowd.fx('ball', z.x, 0.2, z.y, [0.42 * a, 0.3 * a, 0.42 * a], '#8a5a34'); crowd.fx('ball', z.x, 0.42 * a, z.y, [0.32 * a, 0.06, 0.32 * a], STEAM); for (let i = 0; i < 8; i++) { const g = i / 8 * PI * 2 + z.id, d = z.r * 0.66, x = z.x + Math.cos(g) * d, y = z.y + Math.sin(g) * d, q = (t * 0.5 + hash(i * 5 + z.id)) % 1; crowd.fx('ball', x, 0.1 * a, y, [0.13 * a, 0.12 * a, 0.13 * a], '#b9764a'); crowd.fx('ball', x, 0.25 + q * 0.7, y, 0.08 * a * (1 - q), STEAM); } };
+  const HEX = { cocoa: '#c98f5a', plowed: '#dcecff', bees: '#c9a35a', ash: '#8a8f9c', wind: '#d9f3ff', rain: '#8fdcc0', meadow: '#8fd66a', grove: '#79c25f', bonfire: '#ffe27a', firebed: '#ffd54a', trail: '#ffd54a' }, BURNS = new Set(['bonfire', 'firebed', 'trail', 'bees']);
 
   R.event = (e) => {
     if (!on) return;
@@ -75,6 +78,9 @@
     // 솟기 전의 예고: 흙이 들썩이고 바닥 띠가 차오른다
     if (e.k === 'line' && e.kind === 'bambooWarn') { if (e.team === me || seen(e.x, e.y) || seen(e.x + e.dx * e.r, e.y + e.dy * e.r)) { lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me, wait: e.t / SPS })); G.sound('thump', loud(e.x, e.y) * 0.5); } return; }
     if (e.k === 'line') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen && !seen(e.x, e.y)) return; lines.push(Object.assign({}, e, { t: b.now / SPS, own: e.team === me })); V.puff(e.x + e.dx * e.r / 2, e.y + e.dy * e.r / 2, 0.2, 14, e.r / 2, 0.22, /^(fire|spark)/.test(e.kind) ? FIRE : e.kind === 'peaLance' ? YOUNG : '#ffffff', 0.4); G.sound(e.kind === 'fireLine' || e.kind === 'sparkDash' ? 'smoke' : e.kind === 'peaLance' ? 'throw' : 'thump', loud(e.x, e.y)); return; }
+    // 다 덤벼!: 골목대장에게 끌린 적마다 짧은 줄이 이어진다. 제설차: 눈가루가 튄다
+    if (e.k === 'dare') { const u = b.units[e.id], s = V.units.get(e.id); if (u.team !== me && !s.seen) return; dares.push({ id: e.id, ids: e.ids, r: e.r, own: u.team === me, t: b.now / SPS, sec: e.dur / SPS }); G.sound('clang', loud(s.rx, s.ry)); return; }
+    if (e.k === 'plow') { const s = V.units.get(e.id), u = b.units[e.id]; if (u.team !== me && !s.seen) return; if (e.what !== 'hit') V.puff(s.rx, s.ry, 0.3, e.what === 'push' ? 16 : 10, u.r + 0.8, 0.26, '#ffffff', 0.6); if (e.what === 'push') G.sound('ram', loud(s.rx, s.ry) * 0.7); return; }
     if (e.k === 'rise') { const u = b.units[e.id]; if (u.team === me || seen(e.x, e.y)) { V.puff(e.x, e.y, 0.4, 14, 0.9, 0.24, YOUNG, 0.5); V.say(e.x, e.y - 1.2, '다시 돋아났어요!', '#ffffff', 18, 1.2); } }
   };
   R.step = () => {
@@ -100,6 +106,10 @@
     hops = hops.filter((h) => t - h.t < 0.35); for (const h of hops) { const p = V.units.get(h.a), q = V.units.get(h.b), k = clamp((t - h.t) / 0.35, 0, 1); if (!p.seen || !q.seen) continue; for (let i = 0; i < 3; i++) { const v = clamp(k - i * 0.1, 0, 1); flame(p.rx + (q.rx - p.rx) * v, 0.6 + Math.sin(v * PI) * 0.9, p.ry + (q.ry - p.ry) * v, 0.4 - i * 0.1, t, i); } }
     kindles = kindles.filter((h) => t - h.t < 0.4); for (const h of kindles) { const q = V.units.get(h.id), k = clamp((t - h.t) / 0.4, 0, 1); if (!q || !q.seen) continue; for (let i = 0; i < 2; i++) { const v = clamp(k - i * 0.12, 0, 1); flame(h.x + (q.rx - h.x) * v, 0.3 + Math.sin(v * PI) * 1.1 + v * 0.6, h.y + (q.ry - h.y) * v, 0.5 - i * 0.18, t, i + h.id); } }
     steams = steams.filter((h) => t - h.t < 0.55); for (const h of steams) { const q = V.units.get(h.id), k = clamp((t - h.t) / 0.55, 0, 1); if (!q || !q.seen) continue; for (let i = 0; i < 3; i++) { const v = clamp(k * 1.2 - i * 0.12, 0, 1), w = 0.13 * Math.sin(v * PI); if (w > 0.01) crowd.fx('ball', q.rx + Math.sin(i * 2.4 + h.id + k * 3) * 0.28, 1.35 + v * 0.8, q.ry + Math.cos(i * 2.4 + h.id) * 0.2, w, '#ffffff'); } } // 하얀 김 세 덩이가 피어오른다
+    dares = dares.filter((q) => t - q.t < q.sec && b.units[q.id].alive); for (const q of dares) {
+      const s = V.units.get(q.id), age = t - q.t, hex = q.own ? '#58c7ff' : '#ff7a4f'; if (!s || !(q.own || s.seen)) continue; floor.lay(s.rx, s.ry, q.r * clamp(age / 0.2, 0.2, 1), hex, 0.24 * clamp((q.sec - age) / 0.4, 0, 1), 0.012);
+      for (const id of q.ids) { const o = V.units.get(id); if (!b.units[id].alive || !o || !o.seen) continue; for (let i = 0; i < 3; i++) { const k = (age * 1.4 + i / 3) % 1; crowd.fx('ball', o.rx + (s.rx - o.rx) * k, 0.55, o.ry + (s.ry - o.ry) * k, 0.09 * (1 - k * 0.5), hex); } }
+    }
     lands = lands.filter((q) => t - q.t < 0.4); for (const q of lands) { const k = clamp((t - q.t) / 0.4, 0, 1); floor.lay(q.x, q.y, q.r * (0.5 + 0.5 * k), q.own ? '#58c7ff' : '#ff7a4f', 0.4 * (1 - k), 0.013); }
     // 한 줄로 치는 스킬: 쓴 병사에게서 먼 쪽으로 차례로 솟았다가 가라앉는다. 바닥 띠의 너비가 맞는 너비다
     for (const q of pops = pops.filter((o) => t - o.t < 0.6)) { const age = t - q.t, up = clamp(age / 0.08, 0, 1) * clamp((0.6 - age) / 0.25, 0, 1); for (let i = 0; i < 5; i++) { const g = i * 1.4 + q.x, d = i ? q.r * 0.5 : 0; shoot(q.x + Math.cos(g) * d, q.y + Math.sin(g) * d, i ? 0.6 : 1, up, i); } }
