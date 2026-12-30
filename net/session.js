@@ -2,13 +2,13 @@
 //   const s = await SnowNet.open({ node, name, device, code(들어갈 때만), want(새 방에 쓰고 싶은 코드. 이미 있으면 kind 'taken' 오류), hooks, speed, rules, items(새 방의 하늘 선물 켬/끔) })
 //   hooks: room(방 정보), match(match)(전투를 만들었다. 화면이 준비되면 match 를 읽기 시작한다), note(글), over(글)(방에서 나가게 됐다)
 //          stale({ name, who })(방장: 판본이 다른 친구를 돌려보냈다. who 는 N.older 의 답)
-//          army(종족) → 내 부대. 종족은 내가 랜덤일 때 방장이 정해 준 것이다. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
+//          army(종족) → 내 부대. 종족은 내가 랜덤일 때 방장이 정해 준 것이다. 그때는 부대를 고르는 화면이 뜨고, 고르면 끝나는 약속(Promise)을 돌려준다. 방장이 시작을 누른 뒤에야 불리고, 그때 처음으로 내 컴퓨터를 떠난다
 //   s.setReady(참) · s.set({ size, map, pair, items, bot: [몇째 컴퓨터, 솜씨], kin: [몇째 컴퓨터, 종족] })(방장) · s.side(자리 id, 0|1)(편 옮기기. 방장은 누구든, 나머지는 자기만) · s.setKin(종족)(내가 고른 종족을 모두에게 보인다) · s.start()(방장) · s.loaded()(전투 화면이 준비됐다) · s.leave()
-// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), hide(대기실에서 코드를 가리나), host(방장 id), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
+// 방 정보: { code, device, size, map, bots: [컴퓨터 자리마다의 솜씨], kin: [컴퓨터 자리마다의 종족. any 는 랜덤], pair(2대2 인지), items(하늘 선물이 나오나), hide(대기실에서 코드를 가리나), host(방장 id), picking([랜덤이 나와 부대를 고르는 중인 자리 id]), phase: 'lobby'|'battle', seats: [{ id, name, ready, addr, team, kin(고른 종족. any 는 랜덤. 부대는 안 알린다) }], build }
 (function (N) {
   'use strict';
   const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
-  const GATHER = 6000, RETRY = 700, ARMY_WAIT = 8000, LOAD_WAIT = 30000;
+  const GATHER = 6000, RETRY = 700, ARMY_WAIT = 8000, PICK_TIME = 30000, LOAD_WAIT = 30000;
   const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
 
   // 창을 뒤로 보내면 브라우저가 화면 갱신과 타이머를 늦춘다. 작업자(Worker)의 시계는 덜 늦으므로 박자는 거기서 받는다
@@ -20,6 +20,7 @@
     } catch (e) { const t = setInterval(fn, ms); return function () { clearInterval(t); }; }
   }
 
+  N.PICK_TIME = PICK_TIME;
   class Session {
     constructor(o) {
       this.o = o; this.node = o.node; this.hooks = o.hooks; this.host = !o.code;
@@ -42,7 +43,7 @@
         try { await this.node.claim(c); code = c; } catch (e) { if (e.kind !== 'taken') throw e; }
       }
       if (!code) throw new Error('방을 만들지 못했어요. 다시 눌러 주세요.');
-      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), kin: Array(3).fill('any'), pair: false, items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
+      this.room = { code: code, device: this.o.device, size: N.MAX, map: N.mapsFor(N.MAX, false)[0].id, bots: Array(3).fill(N.LEVELS.indexOf(this.o.level) >= 0 ? this.o.level : 'normal'), kin: Array(3).fill('any'), pair: false, picking: [], items: this.o.items === true, host: this.id, phase: 'lobby', build: this.build, seats: [this.seat(this.id, this.o.name, this.node.addr)] };
       this.hooks.room(this.room);
     }
     seat(id, name, addr) { return { id: id, name: name, ready: false, addr: addr, kin: 'snow', team: this.room ? N.emptier(this.room.seats) : 0 }; }
@@ -173,15 +174,16 @@
       // 사람의 랜덤도 컴퓨터처럼 아직 아무도 안 고른 종족부터 나온다. 서로 겹치지 않게 방장이 자리 차례로 정한다
       const fixed = this.room.kin.slice(0, this.room.size - this.room.seats.length).concat(this.room.seats.map((s) => s.kin)).filter((t) => t !== 'any'), lot = new Map();
       for (const s of this.room.seats) if (s.kin === 'any') { const pool = N.kinPool('any', fixed, this.room.size), t = pool[rand(pool.length)]; lot.set(s.id, t); fixed.push(t); }
-      const armies = new Map([[this.id, N.cleanArmy(this.hooks.army(lot.get(this.id)))]]), ids = this.room.seats.map((s) => s.id);
+      const armies = new Map(), alone = this.room.seats.length === 1, ids = this.room.seats.map((s) => s.id);
       await new Promise((ok) => {
         const check = () => { if (ids.every((id) => armies.has(id))) ok(); };
-        this.asking = { got: (id, a) => { armies.set(id, a); check(); } };
+        this.asking = { got: (id, a) => { armies.set(id, a); if (this.room.picking.includes(id)) { this.room.picking = this.room.picking.filter((v) => v !== id); this.tell(); } check(); } };
+        this.room.picking = Array.from(lot.keys()); if (lot.size) this.tell();
         for (const [id, l] of this.links) l.link.send({ k: 'ask', kin: lot.get(id) });   // 나온 종족은 그 사람에게만 알린다
-        setTimeout(ok, ARMY_WAIT);
-        check();
+        Promise.resolve(this.hooks.army(lot.get(this.id))).then((a) => { if (this.asking) this.asking.got(this.id, N.cleanArmy(a)); });
+        if (!alone || !lot.size) setTimeout(ok, ARMY_WAIT + (lot.size ? N.PICK_TIME : 0));   // 혼자 랜덤이면 기다리게 할 사람이 없으니 서두르지 않는다
       });
-      this.asking = null;
+      this.asking = null; this.room.picking = [];
       if (this.closed) return;
       let bad = false;
       for (const s of this.room.seats) {
@@ -225,7 +227,7 @@
       switch (m.k) {
         case 'room': this.room = N.readSides(m.room); this.hooks.room(this.room); return;
         case 'note': this.hooks.note(String(m.msg)); return;
-        case 'ask': this.up.send({ k: 'army', army: this.hooks.army(m.kin) }); return;
+        case 'ask': { const up = this.up; Promise.resolve(this.hooks.army(m.kin)).then((a) => { if (this.up === up) up.send({ k: 'army', army: a }); }); return; }
         case 'start': { const why = N.sidesTrouble(m.cfg) || N.mapTrouble(m.cfg) || m.cfg.players.map((p) => N.armyTrouble(N.cleanArmy(p && p.army))).find(Boolean); if (why) this.quit('방장이 보낸 판을 열지 못했어요. ' + why); else this.begin(m.cfg); return; }
         case 'go': if (M) M.go(); return;
         case 'gone': if (M) M.left(m.id); return;
@@ -293,7 +295,7 @@
     async takeOver(name) {
       const M = this.match, fighting = M && !M.battle.over;
       this.expect = new Set(this.room.seats.map((s) => s.id).filter((id) => id !== this.id));
-      this.room.host = this.id; this.host = true; this.back = new Map();
+      this.room.host = this.id; this.host = true; this.back = new Map(); this.room.picking = [];
       const code = this.room.code;
       if (fighting) { const till = performance.now() + GATHER; while (this.expect.size && performance.now() < till && !this.closed) await wait(50); }
       if (this.closed) return;

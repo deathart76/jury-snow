@@ -175,9 +175,41 @@
     }
     // 고를 수 있는 부대: 내가 짠 것이 먼저, 그다음 추천 부대. 고른 것은 choice 에 통째로 들고 있어 다른 창에서 지워도 남는다
     function cards() { return (opt.armies ? opt.armies() : []).concat(PICKS.map(function (p) { return { key: p.id, name: p.name, say: p.say, tribe: p.tribe || 'snow', army: fit(p.slots, p.flag) }; })); }
-    // '랜덤'은 시작할 때 추천 부대 가운데 하나를 뽑는다. 진영을 먼저 뽑아 세 진영이 같은 비율로 나온다
-    function lucky(kin) { const any = function (l) { return l[Math.floor(Math.random() * l.length)]; }, t = TRIBES.ids().indexOf(kin) >= 0 ? kin : any(TRIBES.ids()); return any(cards().filter(function (c) { return c.army && c.tribe === t && PICKS.some(function (p) { return p.id === c.key; }); })).army; }
-    function army(kin) { return tribe === 'any' ? lucky(kin) : choice && choice.army; }
+    // 추천 부대 카드들. now: 고른 것, pick(카드)
+    function pickCards(list, now, lock, pick) {
+      return list.map(function (p) {
+        const b = el('button', { type: 'button', disabled: lock, className: p.army ? '' : 'bad', onclick: function () { pick(p); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' }),
+          p.army && opt.unit ? el('span', { className: 'men' }, p.army.slots.map(function (s) { return el('i', {}, [el('img', { src: opt.unit(s.unit), alt: '' }), el('em', { textContent: s.count })]); })) : null]);
+        b.setAttribute('aria-pressed', String(!!now && p.key === now.key)); return b;
+      });
+    }
+    // 랜덤은 시작을 누른 뒤에 종족이 나온다. 그때 그 종족의 부대를 고르는 화면을 띄운다
+    function army(kin) {
+      if (tribe !== 'any') return choice && choice.army;
+      const list = cards().filter(function (c) { return c.army && c.tribe === kin; });
+      if (!list.length) return null;
+      return new Promise(function (ok) {
+        const P = L.pick = { kin: kin, list: list, now: list[0], done: false, till: L.session.room.seats.length > 1 ? performance.now() + N.PICK_TIME : 0, take: function () { if (P.done) return; P.done = true; if (L.pick === P) draw(); ok(P.now.army); } };
+        draw();
+        const t = setInterval(function () {
+          if (L.pick !== P || P.done || !P.till) { clearInterval(t); return; }
+          const left = Math.ceil((P.till - performance.now()) / 1000), e = box.querySelector('.count'); if (e) e.textContent = Math.max(0, left) + '초';
+          if (left <= 0) P.take();
+        }, 200);
+      });
+    }
+    function draw() {
+      const P = L.pick, R = L.session.room, me = L.session.mine, about = TRIBES.LIST.find(function (t) { return t.id === P.kin; }) || { name: TRIBES.name(P.kin), say: '', edge: '' };
+      const word = function (k) { return k === 'any' ? '랜덤' : TRIBES.name(k); };
+      const rest = R.seats.filter(function (s) { return s.id !== me.id; }).map(function (s) { return [s.name, word(s.kin)]; }).concat(R.kin.slice(0, R.size - R.seats.length).map(function (k, i, l) { return ['봇' + (l.length > 1 ? i + 1 : ''), word(k)]; }));
+      const go = Object.assign(act('flag', P.done ? '다른 친구를 기다려요' : '이 부대로 싸우기', P.take, 'go'), { id: 'lobby-take', disabled: P.done });
+      show('pick', [
+        el('div', { className: 'top' }, [title('flag', about.name + '이 나왔어요! 부대를 골라요', 'h1'), P.till && !P.done ? el('strong', { className: 'count', textContent: Math.max(0, Math.ceil((P.till - performance.now()) / 1000)) + '초' }) : null]),
+        about.say ? el('p', { className: 'tribe-say', textContent: about.say + '. ' + about.edge }) : null,
+        el('div', { className: 'rest' }, [el('b', { textContent: '이번 판의 다른 자리' })].concat(rest.map(function (r) { return el('span', { textContent: r[0] + ' · ' + r[1] }); }))),
+        el('div', { className: 'picks' }, pickCards(P.list, P.now, P.done, function (p) { P.now = p; draw(); })),
+        el('div', { className: 'foot' }, [go, btn('나가기', leave, 'sub')])]);
+    }
     function edit(key) {
       const S = L.session; if (editing || !S || !S.mine) return;
       editing = true; const go = opt.edit(key);
@@ -185,15 +217,18 @@
       room(S.room);
       go.then(function (done) { editing = false; if (done) { choice = null; const made = opt.armies()[0]; if (made) tribe = made.tribe; } if (L.session) room(L.session.room); });
     }
-    function shut() { if (editing) { opt.editEnd(); editing = false; } }
+    function shut() { L.pick = null; if (editing) { opt.editEnd(); editing = false; } }
 
     // ── 방 ──
     function room(R) {
       const S = L.session;
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
       if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
+      const busy = R.picking.length > 0;
+      if (L.pick && !busy) L.pick = null;   // 다 골랐거나 방장이 바뀌어 없던 일이 됐다
+      if (L.pick) { draw(); return; }
       if (S.mine.kin !== tribe && !S.asking) { S.setKin(tribe); if (S.host) return; }   // 고른 종족을 방에 알린다. 방장은 알리는 순간 이 화면이 다시 그려진다
-      const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby', left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
+      const mine = S.mine, host = S.host, pair = N.paired(R), fit2 = N.sidesFit(R), calm = R.phase === 'lobby' && !busy, left = R.seats.filter(function (s) { return !s.ready && s.id !== R.host; }).length;
       // 색은 이 판의 전투에서 내가 볼 색이다(battle-info.js 의 hue 와 같은 차례): 나, 같은 편, 상대 1·2·3
       let foes = 0; const kindOf = function (team, me) { if (me) return 'me'; if (pair) return team === mine.team ? 'pal' : foes++ % 2 ? 'foe3' : 'foe1'; return 'foe' + (++foes); };
       const art = function (kind, name, bot) { return opt.portrait ? el('img', { className: 'art', src: opt.portrait(kind, name, bot), alt: '' }) : null; };
@@ -232,16 +267,12 @@
       };
       const all = cards().filter(function (p) { return p.tribe === tribe; });
       if (tribe !== 'any' && (!mine.ready || !choice)) choice = (choice && all.find(function (p) { return p.key === choice.key && p.army; })) || all.find(function (p) { return p.army; });
-      const lock = mine.ready && !host;
+      const lock = (mine.ready && !host) || busy;
       const tribeRow = TRIBES.open ? el('div', { className: 'seg tribes', id: 'lobby-tribe' }, TRIBES.LIST.concat({ id: 'any', name: '랜덤' }).map(function (t) {
         const b = btn(t.name, function () { tribe = t.id; choice = null; room(L.session.room); }); b.disabled = lock; b.setAttribute('aria-pressed', String(t.id === tribe)); return b;
       })) : null, about = TRIBES.LIST.find(function (t) { return t.id === tribe; });
-      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '시작할 때 종족과 부대를 뽑아 줘요. 넷이 싸우면 아무도 안 고른 종족부터 나와요. 나도 싸움이 시작돼야 알아요' }) : null;
-      const pickRow = all.map(function (p) {
-        const b = el('button', { type: 'button', disabled: lock, className: p.army ? '' : 'bad', onclick: function () { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); } }, [el('b', { textContent: p.name }), el('small', { textContent: p.army ? p.say : '안 맞아요: ' + p.why + '. 눌러서 고쳐요' }),
-          p.army && opt.unit ? el('span', { className: 'men' }, p.army.slots.map(function (s) { return el('i', {}, [el('img', { src: opt.unit(s.unit), alt: '' }), el('em', { textContent: s.count })]); })) : null]);
-        b.setAttribute('aria-pressed', String(p.key === choice.key)); return b;
-      });
+      const tribeSay = TRIBES.open ? el('p', { className: 'tribe-say', textContent: about ? about.say + '. ' + about.edge : '경기를 시작하면 종족이 나오고, 그때 부대를 골라요. 넷이 싸우면 아무도 안 고른 종족부터 나와요' }) : null;
+      const pickRow = pickCards(all, choice, lock, function (p) { if (!p.army) { edit(p.key); return; } choice = p; room(L.session.room); });
       // 둘 가운데 하나를 고르는 단추. 방장만 누른다
       const seg = function (id, list, value) { const e = el('div', { className: 'seg', id: id }, list.map(function (o) { const b = btn(o[1], function () { S.set(o[0]); }); b.disabled = !host; b.setAttribute('aria-pressed', String(o[2] === value)); return b; })); return e; };
       const maps = MAP.listFor(N.mapsFor(R.size, pair)).map(function (o) {
@@ -253,8 +284,8 @@
         start.disabled = true; S.setReady(true);
         if (S.room.anyMap) { const l = N.mapsFor(S.room.size, N.paired(S.room)); S.set({ map: l[Math.floor(Math.random() * l.length)].id }); }
         S.start().then(function () { if (!view && L.session) room(L.session.room); });
-      }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비 완료', function () { S.setReady(!mine.ready); }, mine.ready ? 'go ok' : 'go'), { id: 'lobby-ready' });
-      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '함께 싸울 봇과 솜씨를 정하고 시작하세요' : '링크를 보내 친구를 불러요. 친구가 오면 봇이 자리를 비켜 줘요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
+      }, 'go'), { disabled: !can, id: 'lobby-start' }) : Object.assign(btn(mine.ready ? '준비 취소' : '준비 완료', function () { S.setReady(!mine.ready); }, mine.ready ? 'go ok' : 'go'), { id: 'lobby-ready', disabled: busy });
+      const say = noPhone ? '휴대폰 전투는 아직 만드는 중이에요' : busy ? '랜덤을 고른 친구가 부대를 정하는 중이에요. 다 정하면 시작돼요' : !calm ? '친구들이 아직 싸우는 중이에요' : !fit2 ? '한 편에 두 명씩이어야 시작해요. 편을 바꿔 주세요' : host ? (left ? '친구 ' + left + '명이 부대를 고르는 중이에요' : R.seats.length > 1 ? '모두 준비됐어요!' : L.solo ? '함께 싸울 봇과 솜씨를 정하고 시작하세요' : '링크를 보내 친구를 불러요. 친구가 오면 봇이 자리를 비켜 줘요') : mine.ready ? '방장이 시작하기를 기다려요' : '부대를 고르고 준비를 눌러요';
       const at = box.scrollTop, focus = box.contains(document.activeElement) ? Array.from(box.querySelectorAll('button,select')).indexOf(document.activeElement) : -1;
       show('room', [clash(R),
         el('div', { className: 'top' }, [
@@ -265,7 +296,7 @@
         pair ? el('div', { className: 'sides' }, [side(mine.team), el('b', { className: 'vs', textContent: 'VS' }), side(1 - mine.team)]) : el('div', { className: 'seats' }, seats),
         el('div', { className: 'two' }, [
           el('section', {}, [
-            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 종족만 보여요' }), opt.edit && tribe !== 'any' ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
+            el('div', { className: 'deck' }, [el('h2', { textContent: '내 부대' }), L.solo ? null : el('small', { textContent: '친구에게는 종족만 보여요' }), opt.edit && tribe !== 'any' && !busy ? btn('직접 짜기', function () { edit(choice.key); }, 'sub edit') : null]),
             tribeRow, tribeSay, el('div', { className: 'picks' }, pickRow)]),
           el('section', {}, [
             el('div', { className: 'deck' }, [el('h2', { textContent: '맵' }), host ? null : el('small', { textContent: '방장이 골라요' })]),
