@@ -154,7 +154,8 @@
       case 'die': {
         s.dead = now; s.deadSeen = see; if (u.owner === V.player && !u.guide && !e.self) fallen(u, e); if (!see) return; s.x = u.x; s.y = u.y; V.puff(x, y, 0.4, 15, 1.15, 0.2, '#ffffff', 0.7); V.puff(x, y, 0.7, 5, 1, 0.12, tint(u), 0.6); G.Hits.fell(u, tint(u), now); G.sound('down', vol); if (u.team === me) V.pings.push({ x, y, t: wall, die: true }); return;
       }
-      case 'heal': if (see && Math.random() < 0.7) V.fx.push({ k: 'heal', id: u.id, x, y, life: 0.7, t: now }); if (see) G.sound('heal', vol); return;
+      case 'heal': if (e.by < 0 && !u.rooted) { if (see && Math.random() < 0.18) V.fx.push({ k: 'heal', id: u.id, x, y, life: 0.7, t: now }); return; }   // 스스로 낫는 것은 여럿이 초마다 내므로 드물게, 소리 없이
+        if (see && Math.random() < 0.7) V.fx.push({ k: 'heal', id: u.id, x, y, life: 0.7, t: now }); if (see) G.sound('heal', vol); return;
       case 'shot': if (see || (e.to >= 0 && G.Ruse.open(G.Ruse.any(e.to)))) { G.sound(e.instant ? 'ice' : 'throw', vol); if (e.instant) { const v = G.Ruse.any(e.to); const p = G.Rocks.block(b, u, v) || v; if (p !== v) G.Rocks.splat(p.x, p.y, (v.x - x) / (Math.hypot(v.x - x, v.y - y) || 1), (v.y - y) / (Math.hypot(v.x - x, v.y - y) || 1)); V.fx.push({ k: 'streak', x, y, x2: p.x, y2: p.y, life: 0.22, t: now, big: u.actKind === 'skill' }); } } return;
       case 'lob': if (see) { G.sound('thump', vol * 0.7); V.puff(x + u.fx * 0.9, y + u.fy * 0.9, 1.1, 7, 0.5, 0.16); } return;
       case 'spray': G.Song.event(e); if (see) G.sound('spray', vol); return;

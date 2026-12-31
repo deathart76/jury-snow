@@ -46,6 +46,7 @@
   // 우리 영웅이 물러나는 체력(back)과 다시 나서는 체력(full). 부활하지 않는 영웅은 35~45% 에서 물러나면 자리를 비우는 손해가 더 커서(같은 부대끼리 140판에 56~62판) 늦게 물러나고 덜 찬 채로 나선다
   const HERO_CARE = { back: 0.35, full: 0.9 }, ONCE_CARE = { back: 0.2, full: 0.6 };
   const WON = 2.5, FEW = 3;   // 부활하지 않는 영웅이 물러나지 않는 때: 보이는 적보다 우리 값이 WON 배 넘게 많거나, 곁을 지킬 병사가 FEW 명도 안 남았거나(영웅만 남으면 진다)
+  const HURTS = { bonfire: 1, firebed: 1, trail: 1, mothfire: 1, top: 1, kingTop: 1, thunder: 1 }, OUT_REST = 45;   // 밟고 서 있으면 아픈 적의 장판. 한 번 비켜선 병사는 OUT_REST 스텝 동안 다시 비키지 않는다(불길이 이어지면 춤만 추다 진다)
   const DRUM_NEAR = 5;   // 북치기가 적과 두려는 거리(몸 가장자리에서)
   function healthy(e) { return e.hero && e.hp >= e.maxHp * HERO_WEAK; }
   function val(e) { return healthy(e) ? 100 : e.price; }   // 100: 병사 두셋 값
@@ -68,7 +69,7 @@
       this.heroBack = {}; this.heroSeen = false; this.weakAt = -999; this.dreadAt = -999;
       this.memory = []; this.seenT = -1; this.errand = null;
       this.every = level === 'full' || level === 'kite' ? 3 : 6;
-      this.busy = {}; this.fleeing = {};
+      this.busy = {}; this.fleeing = {}; this.outAt = {};
       this.goal = null; this.started = false; this.contact = 0; this.pushT = -999; this.sweep = 0; this.sweepT = 0; this.huntFrom = -1;
       this.prey = (opts && opts.prey) || 0;   // 셋 넷이 각자 싸울 때 맨 먼저 칠 사람을 정하는 수(1~3, 셋일 때 쓴다). 0 이면 한가운데로 간다
       this.lead = opts && opts.lead >= 0 ? opts.lead : -1; this.leadAt = null;   // 함께 움직일 같은 편 사람의 번호(2대2 에서 사람과 짝이 된 봇). -1 이면 제 갈 길을 간다
@@ -387,6 +388,7 @@
       for (const s of v.shells) if ((s.kind === 'bigBall' || ((s.kind === 'boulder' || s.kind === 'bigBoulder') && s.team !== v.team)) && s.dur - s.t >= 15 * late) zones.push(s);
       for (const s of v.slams) if (s.team !== v.team) zones.push(Object.assign({ slam: true }, s));
       for (const o of v.rollers) if (o.team !== v.team) this.sidestep(v, o);
+      this.leaveFire(v);
       if (!zones.length) return;
       zones.sort(function (a, b) { return (a.team === v.team ? 1 : 0) - (b.team === v.team ? 1 : 0); });   // 상대 것부터. 생긴 차례로 보면 첫 사람과 둘째 사람이 다르게 피한다
       for (const u of v.own) {
@@ -407,6 +409,20 @@
           this.hold(v, u, Math.min(40, z.t + 3));
           break;
         }
+      }
+    }
+
+    // 밟고 선 적의 불밭·팽이·번개구름에서 가까운 가장자리로 비켜선다. 던지는 병사만: 뿌리내린 병사는 뽑고 나가는 손해가 더 크고, 근접 병사는 싸우던 자리를 잃는다
+    leaveFire(v) {
+      const hot = (v.patches || []).filter(function (z) { return HURTS[z.kind]; });
+      if (!hot.length) return;
+      for (const u of v.own) {
+        if (u.guide || u.rooted || u.job || !(u.atk.range > 2) || u.act === 'windup' || v.now < (this.outAt[u.id] || 0) || !this.free(v, u)) continue;
+        const z = nearest(u, hot), d = dist(u, z), need = z.r + u.r + 0.2;
+        if (d >= need) continue;
+        const c = d > 0.05 ? u : v.camp, k = need / Math.max(0.05, dist(c, z));
+        this.say('move', [u], { x: z.x + (c.x - z.x) * k, y: z.y + (c.y - z.y) * k });
+        this.hold(v, u, Math.min(20, Math.ceil((need - d) / Math.max(0.5, u.def.body.speed) * 30) + 2)); this.outAt[u.id] = v.now + OUT_REST;
       }
     }
 

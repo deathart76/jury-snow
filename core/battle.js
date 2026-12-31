@@ -5134,6 +5134,7 @@
       return {
         now: this.now, player: player, team: team, pair: this.players.some(function (o) { return o.id !== player && o.team === team; }), R: this.R, own: own, allies: allies, foes: foes, ghosts: Array.from(this.ghosts[team].values()), guide: g && g.alive ? g : null,
         pits: this.pits.filter(function (o) { return self.pitSeen(team, o); }).map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, r: o.r, team: o.team, open: o.open, until: o.until }; }),
+        patches: (this.patches || []).filter(function (o) { return o.team !== team && self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),   // 보이는 적의 장판(불밭·팽이 등)
         heaps: this.heaps.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
         fences: this.fences.filter(function (o) { return o.team === team || self.seesPoint(team, (o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2); }).map(function (o) { return { id: o.id, x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, team: o.team, until: o.until, armAt: o.armAt, left: o.left }; }),
         smokes: this.smokes.map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
