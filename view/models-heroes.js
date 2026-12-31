@@ -254,6 +254,12 @@
     if (t > 0.08 && t < 0.2) fx('ball', -0.15, 1.15, 0.36, 0.13);
     if (s.demo && t >= 0.2 && t < 0.55) { const k = span(t, 0.2, 0.55); fx('ball', 0.5 + 2.2 * k, lerp(1.1, 0.15, k) + Math.sin(k * PI) * 0.15, 0.25 * (1 - k), 0.13); }
   };
+  // 이겼을 때: 두 팔을 번쩍 들고 두 번 뛴다. 두 번째에는 한 바퀴 돈다(여섯 영웅과 눈싸움 영웅이 함께 쓴다)
+  const win = (p, t, s, fx) => {
+    const n = t < 0.6 ? 0 : 1, k = (t % 0.6) / 0.6, a = span(k, 0.18, 0.86), up = Math.sin(a * PI); p.B.y += up * (n ? 0.5 : 0.34); p.B.ry += n ? EASE.io(a) * 360 : 0; squash(p.B, k < 0.18 ? 0.86 : k > 0.88 ? 0.88 : 1 + up * 0.06); p.E.sy *= up > 0.25 ? 0.3 : 1;
+    p.A.rz += 100 + up * 45 + Math.sin(t * 26) * 6; p.L.rz += 100 + up * 45 - Math.sin(t * 26) * 6; p.FR.rz += up * 26; p.FL.rz -= up * 18; p.W.rz -= up * 34; p.S.rz -= up * 24;
+    for (let i = 0; i < 5; i++) { const q = (t / 1.2 + i / 5) % 1, c = i * 2.4; fx('star', Math.cos(c) * (0.4 + q * 0.5), 0.5 + q * 1.3, Math.sin(c) * (0.4 + q * 0.5), 0.08 * Math.sin(q * PI), ['#ffd34d', '#ffffff', '#9fd8ff'][i % 3], [0, -c / RAD, t * 200]); }
+  };
   const jump = (p, t) => { const k = span(t, 0, 0.5), up = Math.sin(k * PI); p.FR.rz += up * 46; p.FL.rz += up * 18; p.A.rz += up * 70; p.L.rz += up * 96; p.B.rz -= up * 14; p.W.rz -= up * 46; p.S.rz -= up * 30; squash(p.B, key(t, [[0, 0.9], [0.1, 1.07], [0.42, 1], [0.5, 0.88]])); };
   // 반투명 둥근 바닥빛
   const floor = (fx, x, z, r, hex, a, firm = 0.7) => fx('zone', x, 0, z, r, hex, [a, 0, firm]);
@@ -267,11 +273,11 @@
   const hero = (id, spec) => {
     const { wear, hit = { attack: 0.2, skill: 0.4 }, cloak, scarfOut = 0, ...rest } = spec; HIT[id] = hit;
     M.define(id, {
-      r: 0.42, top: 1.5, feet: false, extra: LEGS, rig: { ...RIG }, attack, jump, faint,
+      r: 0.42, top: 1.5, feet: false, extra: LEGS, rig: { ...RIG }, attack, jump, faint, win,
       move(p, time, s, fx) { run(p, time, { period: 0.38 }); kick(fx, time, 0.38, -0.2); },
       build(k) { k.at([0, 0, 0], S); if (cloak) cape(k); else if (scarfOut !== false) collar(k, scarfOut); wear(k); },
       ...rest,
-      dur: { attack: 0.6, skill: 1.2, die: 1.4, jump: 0.5, ...(spec.dur || {}) },
+      dur: { attack: 0.6, skill: 1.2, die: 1.4, jump: 0.5, win: 1.2, ...(spec.dur || {}) },
     });
   };
   // 같은 몸을 쓰는 켜진 모습용. lod 는 읽으면 덩어리를 만들어 버리므로 빼고 옮긴다
@@ -326,6 +332,7 @@
   const CHEST = '#8a5a40', VEST = '#b08a52', QUILT = '#8e6d3d', CREAM = '#fbf0dc', DENIM = '#5b6f95';
   hero('hatHero', {
     name: '눈싸움 영웅', job: '깃발을 들고 부대를 이끈다', line: '"다들 모여!" 하고 깃발을 세우는 눈싸움 영웅', look: '거꾸로 쓴 부대 색 모자와 삐죽 나온 갈색 머리, 누빔 조끼, 보자기로 만든 부대 색 망토와 깃발, 나무 막대', skillName: '깃발 꽂기',
+    win(p, t, s, fx) { const up = Math.sin(span((t % 0.6) / 0.6, 0.18, 0.86) * PI); win(p, t, s, fx); p.A.rz -= 100 + up * 45 + Math.sin(t * 26) * 6; p.A.rx += Math.sin(t * PI / 0.3) * 16; p.A.y += 0.16 + up * 0.14; }, // 깃발은 세운 채로 치켜들어 흔든다
     top: 1.6, xParent: 'A', cloak: true, dur: { skill: 1.2 }, rig: { ...RIG, X: at([0.14, 1.34, 0.4]) },
     wear(k) {
       legs(k, { pants: DENIM, boot: BOOT });

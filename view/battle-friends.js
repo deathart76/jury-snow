@@ -68,9 +68,10 @@
   const eye = new MutationObserver(mind);
   function address(on) { const u = new URL(location.href); for (const k of ['room', 'friends', 'net']) if (!on || k !== 'net') u.searchParams.delete(k); u.searchParams.delete('practice'); if (!on) u.searchParams.set('practice', '1'); history.replaceState(null, '', u); }
   function watch() { const e = box(); if (e) eye.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); mind(); }
-  // 새로고침 없이 연다. 고르던 부대가 그대로 남는다
+  // 새로고침 없이 연다. 고르던 부대가 그대로 남는다. 싣는 동안 또 누른 것은 넘긴다(대기실이 둘 생긴다)
+  let loading = false;
   function show() {
-    if (open()) return; address(true); const s = document.createElement('script'); s.src = 'lobby-battle.js?v=' + (window.SnowVersion || { name: '' }).name; s.onload = () => { s.remove(); watch(); }; document.body.append(s);
+    if (open() || loading) return; loading = true; address(true); const s = document.createElement('script'); s.src = 'lobby-battle.js?v=' + (window.SnowVersion || { name: '' }).name; s.onload = () => { loading = false; s.remove(); watch(); }; s.onerror = () => { loading = false; s.remove(); address(false); }; document.body.append(s);
   }
   function close() { const e = box(); eye.disconnect(); if (e) e.remove(); G.lobby = null; $('setup').inert = false; address(false); G.UI.setup(); }
 

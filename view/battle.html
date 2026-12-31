@@ -2,11 +2,29 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jury Snow!</title>
+<script>
+// 게임 파일이 오류를 내거나 안 오면 빈 화면만 남는다. 여는 동안의 첫 오류를 잡아 알린다(다른 파일보다 먼저 있어야 한다)
+(function () {
+  var bad = false;
+  function hear(e) { var t = e.target; if (t && t.tagName === 'SCRIPT' || e.filename && e.filename.split('/').slice(0, 3).join('/') === location.href.split('/').slice(0, 3).join('/')) bad = true; }
+  addEventListener('error', hear, true);
+  addEventListener('load', function () {
+    removeEventListener('error', hear, true); if (!bad) return;
+    setTimeout(function () { // 파일이 섞인 것이면 fresh.js 가 먼저 알리거나 다시 연다
+      if (document.getElementById('mixed')) return; var d = document.createElement('div'), b = document.createElement('button');
+      d.id = 'broken'; d.setAttribute('role', 'alert'); d.textContent = '게임을 다 불러오지 못했어요. 새로고침해 주세요. ';
+      d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:60;background:#1d2a4d;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;font-weight:700;max-width:calc(100% - 32px);box-sizing:border-box;word-break:keep-all';
+      b.type = 'button'; b.textContent = '새로고침'; b.style.cssText = 'font:inherit;border:0;border-radius:10px;padding:6px 14px;margin-left:6px;background:#ffc58f;color:#1d2a4d;cursor:pointer'; b.onclick = function () { location.reload(); };
+      d.appendChild(b); document.body.appendChild(d);
+    }, 2500);
+  });
+})();
+</script>
 <link rel="icon" href="../assets/icon.png">
 <meta name="description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도.">
 <meta property="og:title" content="Jury Snow!"><meta property="og:description" content="눈토끼와 펭귄 부대로 겨루는 눈싸움 전략 게임. 혼자서도, 친구 넷까지도."><meta property="og:type" content="website">
 <meta property="og:image" content="https://deathart76.github.io/jury-snow/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<link rel="stylesheet" href="lobby.css?v=v33.3">
+<link rel="stylesheet" href="lobby.css?v=v33.4">
 <style>
 :root{--ink:#1d2a4d;--dim:#34416a;--paper:#f7fbff;--line:#cfdef2;--go:#ff9d2e;--go2:#bd4700;--me:#1f55d8;--foe:#e8432e;--ok:#1fae67;--safe:env(safe-area-inset-bottom,0px);--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -208,75 +226,75 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:700;colo
 <div id="picker" hidden></div>
 <div id="result" class="screen" hidden></div>
 
-<script src="../net/version.js?v=v33.3"></script>
-<script src="../vendor/three.min.js?v=v33.3"></script>
-<script src="../core/units.js?v=v33.3"></script>
-<script src="../core/units-tribes.js?v=v33.3"></script>
-<script src="../core/units-sprout.js?v=v33.3"></script>
-<script src="../core/units-fire.js?v=v33.3"></script>
-<script src="../core/units-human.js?v=v33.3"></script>
-<script src="../core/units-heroes.js?v=v33.3"></script>
-<script src="../core/battle.js?v=v33.3"></script>
-<script src="../core/tribes.js?v=v33.3"></script>
-<script src="../core/skills-sprout.js?v=v33.3"></script>
-<script src="../core/skills-fire.js?v=v33.3"></script>
-<script src="../core/skills-human.js?v=v33.3"></script>
-<script src="../core/skills-heroes.js?v=v33.3"></script>
-<script src="../core/commander.js?v=v33.3"></script>
-<script src="../core/rivals.js?v=v33.3"></script>
-<script src="../core/maps.js?v=v33.3"></script>
-<script src="../net/config.js?v=v33.3"></script>
-<script src="../net/room.js?v=v33.3"></script>
-<script src="../net/transport.js?v=v33.3"></script>
-<script src="../net/match.js?v=v33.3"></script>
-<script src="../net/session.js?v=v33.3"></script>
-<script src="maps-pick.js?v=v33.3"></script>
-<script src="armies.js?v=v33.3"></script>
-<script src="tribes-info.js?v=v33.3"></script>
-<script src="models.js?v=v33.3"></script>
-<script src="models-sprout.js?v=v33.3"></script>
-<script src="models-fire-kit.js?v=v33.3"></script>
-<script src="models-fire.js?v=v33.3"></script>
-<script src="models-sprout2.js?v=v33.3"></script>
-<script src="models-sprout4.js?v=v33.3"></script>
-<script src="models-fire2.js?v=v33.3"></script>
-<script src="models-sprout3.js?v=v33.3"></script>
-<script src="models-fire3.js?v=v33.3"></script>
-<script src="models-fire4.js?v=v33.3"></script>
-<script src="models-human.js?v=v33.3"></script>
-<script src="models-heroes.js?v=v33.3"></script>
-<script src="models-heroes-combo.js?v=v33.3"></script>
-<script src="models-aide.js?v=v33.3"></script>
-<script src="looks.js?v=v33.3"></script>
-<script src="battle-info.js?v=v33.3"></script>
-<script src="battle-runes.js?v=v33.3"></script>
-<script src="battle-faction.js?v=v33.3"></script>
-<script src="battle-box.js?v=v33.3"></script>
-<script src="battle-sound.js?v=v33.3"></script>
-<script src="battle-world.js?v=v33.3"></script>
-<script src="battle-rocks.js?v=v33.3"></script>
-<script src="battle-deeds.js?v=v33.3"></script>
-<script src="battle-hits.js?v=v33.3"></script>
-<script src="battle-sneak.js?v=v33.3"></script>
-<script src="battle-draw.js?v=v33.3"></script>
-<script src="battle-tribe.js?v=v33.3"></script>
-<script src="battle-human.js?v=v33.3"></script>
-<script src="battle-more.js?v=v33.3"></script>
-<script src="battle-heroes.js?v=v33.3"></script>
-<script src="battle-song.js?v=v33.3"></script>
-<script src="battle-moves.js?v=v33.3"></script>
-<script src="battle-ruse.js?v=v33.3"></script>
-<script src="battle-runefx.js?v=v33.3"></script>
-<script src="battle-items.js?v=v33.3"></script>
-<script src="battle-ease.js?v=v33.3"></script>
-<script src="battle-input.js?v=v33.3"></script>
-<script src="battle-path.js?v=v33.3"></script>
-<script src="battle-ui.js?v=v33.3"></script>
-<script src="battle-tip.js?v=v33.3"></script>
-<script src="battle-friends.js?v=v33.3"></script>
-<script src="battle-aide.js?v=v33.3"></script>
-<script src="battle-main.js?v=v33.3"></script>
-<script src="lobby.js?v=v33.3"></script>
-<script src="lobby-battle.js?v=v33.3"></script>
-<script src="fresh.js?v=v33.3"></script>
+<script src="../net/version.js?v=v33.4"></script>
+<script src="../vendor/three.min.js?v=v33.4"></script>
+<script src="../core/units.js?v=v33.4"></script>
+<script src="../core/units-tribes.js?v=v33.4"></script>
+<script src="../core/units-sprout.js?v=v33.4"></script>
+<script src="../core/units-fire.js?v=v33.4"></script>
+<script src="../core/units-human.js?v=v33.4"></script>
+<script src="../core/units-heroes.js?v=v33.4"></script>
+<script src="../core/battle.js?v=v33.4"></script>
+<script src="../core/tribes.js?v=v33.4"></script>
+<script src="../core/skills-sprout.js?v=v33.4"></script>
+<script src="../core/skills-fire.js?v=v33.4"></script>
+<script src="../core/skills-human.js?v=v33.4"></script>
+<script src="../core/skills-heroes.js?v=v33.4"></script>
+<script src="../core/commander.js?v=v33.4"></script>
+<script src="../core/rivals.js?v=v33.4"></script>
+<script src="../core/maps.js?v=v33.4"></script>
+<script src="../net/config.js?v=v33.4"></script>
+<script src="../net/room.js?v=v33.4"></script>
+<script src="../net/transport.js?v=v33.4"></script>
+<script src="../net/match.js?v=v33.4"></script>
+<script src="../net/session.js?v=v33.4"></script>
+<script src="maps-pick.js?v=v33.4"></script>
+<script src="armies.js?v=v33.4"></script>
+<script src="tribes-info.js?v=v33.4"></script>
+<script src="models.js?v=v33.4"></script>
+<script src="models-sprout.js?v=v33.4"></script>
+<script src="models-fire-kit.js?v=v33.4"></script>
+<script src="models-fire.js?v=v33.4"></script>
+<script src="models-sprout2.js?v=v33.4"></script>
+<script src="models-sprout4.js?v=v33.4"></script>
+<script src="models-fire2.js?v=v33.4"></script>
+<script src="models-sprout3.js?v=v33.4"></script>
+<script src="models-fire3.js?v=v33.4"></script>
+<script src="models-fire4.js?v=v33.4"></script>
+<script src="models-human.js?v=v33.4"></script>
+<script src="models-heroes.js?v=v33.4"></script>
+<script src="models-heroes-combo.js?v=v33.4"></script>
+<script src="models-aide.js?v=v33.4"></script>
+<script src="looks.js?v=v33.4"></script>
+<script src="battle-info.js?v=v33.4"></script>
+<script src="battle-runes.js?v=v33.4"></script>
+<script src="battle-faction.js?v=v33.4"></script>
+<script src="battle-box.js?v=v33.4"></script>
+<script src="battle-sound.js?v=v33.4"></script>
+<script src="battle-world.js?v=v33.4"></script>
+<script src="battle-rocks.js?v=v33.4"></script>
+<script src="battle-deeds.js?v=v33.4"></script>
+<script src="battle-hits.js?v=v33.4"></script>
+<script src="battle-sneak.js?v=v33.4"></script>
+<script src="battle-draw.js?v=v33.4"></script>
+<script src="battle-tribe.js?v=v33.4"></script>
+<script src="battle-human.js?v=v33.4"></script>
+<script src="battle-more.js?v=v33.4"></script>
+<script src="battle-heroes.js?v=v33.4"></script>
+<script src="battle-song.js?v=v33.4"></script>
+<script src="battle-moves.js?v=v33.4"></script>
+<script src="battle-ruse.js?v=v33.4"></script>
+<script src="battle-runefx.js?v=v33.4"></script>
+<script src="battle-items.js?v=v33.4"></script>
+<script src="battle-ease.js?v=v33.4"></script>
+<script src="battle-input.js?v=v33.4"></script>
+<script src="battle-path.js?v=v33.4"></script>
+<script src="battle-ui.js?v=v33.4"></script>
+<script src="battle-tip.js?v=v33.4"></script>
+<script src="battle-friends.js?v=v33.4"></script>
+<script src="battle-aide.js?v=v33.4"></script>
+<script src="battle-main.js?v=v33.4"></script>
+<script src="lobby.js?v=v33.4"></script>
+<script src="lobby-battle.js?v=v33.4"></script>
+<script src="fresh.js?v=v33.4"></script>
 </body></html>
