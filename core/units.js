@@ -261,7 +261,7 @@
     hero: {
       one: true,              // 한 사람에 한 마리까지만
       respawn: true,          // 쓰러지면 자기 캠프에서 체력 가득 다시 나온다
-      respawnSteps: 1200,     // 40초 뒤
+      respawnSteps: 900,      // 30초 뒤
       respawnUntil: 12600     // 7분부터는 다시 나오지 않는다
     },
     // 장착(대기실에서 병종마다 고른다. 같은 병종은 모두 같은 장착)
