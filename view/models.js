@@ -390,6 +390,7 @@ window.SnowModels = (() => {
       for (let i = 0; i < 4; i++) { const k = (time * 0.7 + i / 4) % 1, c = turn * RAD * 0.8 + i * 1.7; fx('puff', (u.cx || 0) + Math.cos(c) * R, top * (0.15 + k * 0.75), Math.sin(c) * R, 0.04 * Math.sin(k * PI)); }
     }
     if (s.slow) for (const z of [-1, 1]) fx('puff', 0.08, 0.05, z * u.r * 0.6, 0.13, HEX.paleIce);
+    if (u.after) u.after(p, time, s, fx); // 자세가 다 정해진 뒤에 그리는 것(불꽃 머리칼처럼 몸에 붙어 다니는 효과)
     return out;
   }
 

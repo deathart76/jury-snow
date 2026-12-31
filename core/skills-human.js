@@ -338,8 +338,8 @@
     const S = p.reveal, ids = [];
     for (const w of b.nearMarks(u, S.radius)) b.damageWall(w, 1, u.id);   // 미끼도 들킨다
     for (const e of b.bodies) {
-      if (e.team === u.team || edge(u, e) > S.radius || !((e.stealth && e.stealth.on) || e.dug > 0)) continue;
-      if (e.dug > 0) b.undig(e, 'found');
+      if (e.team === u.team || edge(u, e) > S.radius || !((e.stealth && e.stealth.on) || e.dug > 0 || e.under > 0)) continue;
+      if (e.under > 0) b.digUp(e, u); else if (e.dug > 0) b.undig(e, 'found');
       b.addEffects(e, { reveal: S.dur }, 0, 0, u);
       ids.push(e.id);
     }

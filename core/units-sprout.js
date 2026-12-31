@@ -23,7 +23,9 @@
     // 가시밭: 찔레지기의 가시밭 깔기가 남긴다. 안의 적은 느려지고, 움직이는 동안 찔린다(hurtMove 는 내부 정수, 보이는 값 2). 서 있으면 안 찔린다. 불이 닿으면 타고 삽으로 치운다. 병사 하나에 하나
     thorns: { kno: 101, every: 10, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { slow: 35, slowDur: 15, hurtMove: 50 } },
     // 꽃가루 구름: 꽃가루꾼이 남긴다. 안의 적은 every 스텝마다 재채기한다(멈칫과 드러남). 불이 닿으면 터져 안의 모든 병사(편을 가리지 않는다)가 다친다(burst.damage 는 내부 정수, 보이는 값 6). 병사 하나에 하나
-    pollen: { kno: 100, every: 45, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { stun: 5, reveal: 60 }, burst: { damage: 60 } }
+    pollen: { kno: 100, every: 45, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { stun: 5, reveal: 60 }, burst: { damage: 60 } },
+    // 씨앗: 새순 병정이 쓰러진 자리. 하는 일은 되살아남뿐이다(core/tribes.js 의 rise). 불이 닿으면 타고 삽으로 치운다
+    seed: { kno: 140, every: 30, burn: true, clear: true }
   };
   BASE.TRIBE_ZONES = BASE.TRIBE_ZONES || {};
   BASE.TRIBE_ZONES.sprout = ZONES;
@@ -143,7 +145,7 @@
       skillSlots: 1, equipped: ['branchSlam'],
       runes: [
         { id: 'wideShade', draft: true, name: '넓은 그늘', use: '나무 그늘이 넓다. 뿌리내리고 뽑는 데 오래 걸린다', good: '크게 뭉쳐 버티는 부대', bad: '계속 옮겨야 하는 판', set: { 'root.zone.radius': 5.5, 'root.after': 60, 'root.uproot': 60 } },
-        { id: 'walkingTree', draft: true, name: '걷는 나무', use: '뿌리를 내리지 않고 빨리 걷는다. 그늘과 회복이 없다', good: '밀고 나가는 부대, 눈폭풍', bad: '버티는 싸움', set: { 'root.after': 99999, 'body.speed': 3.4 } }
+        { id: 'walkingTree', draft: true, name: '걷는 나무', use: '뿌리를 내리지 않고 빨리 걷는다. 그늘과 회복이 없다', good: '밀고 나가는 부대, 눈폭풍', bad: '버티는 싸움', set: { 'root.after': 99999, 'body.speed': 2.72 } }
       ],
       packs: [{ name: '작은 캠프', skills: ['branchSlam'], runes: [null] }, { name: '밀어내기', skills: ['branchSweep'], runes: [null] }],
       skills: [
@@ -194,8 +196,8 @@
     // 앞줄: 가시 덤불 몸. 붙어서 때린 적이 때릴 때마다 찔린다(thorn). 불씨가 붙어 있는 동안은 가시가 타서 안 찔린다. 손 스킬로 가시밭을 깐다
     {
       id: 'bramble', no: 109, name: '찔레지기', tier: 1, price: 70, hand: 2, tribe: 'sprout', group: 'front',
-      body: { size: 'M', radius: 0.50, weight: 6, hp: 205, armor: 0, speed: 2, accel: 10, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 7.5, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
+      body: { size: 'M', radius: 0.50, weight: 6, hp: 240, armor: 0, speed: 2, accel: 10, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 9, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
         acquire: 5, prefer: 'near', onHit: { slow: 25, slowDur: 30 } },
       thorn: { damage: 2.4, dtype: 'impact' },
       skillSlots: 1, equipped: ['thornPatch'],
@@ -286,9 +288,79 @@
         { id: 'manure', name: '거름 뿌리기', use: '고른 자리에 거름을 뿌려 둘레 아군을 바로 한 단계 자라게 한다. 싸우기 앞서 뭉쳐 있을 때', cast: 'point', who: 'one', range: 6, windup: 15, cooldown: 750, auto: true,
           p: { radius: 3, grow: 34000, autoGrow: 5, backswing: 8 } }
       ]
+    },
+    // 앞줄: 싼 근접 떼. 쓰러지면 씨앗이 남아 8초 뒤 한 번만 다시 돋는다(seed). 밟히거나 타거나 삽에 치워지면 못 돋는다
+    {
+      id: 'sproutling', no: 117, name: '새순 병정', tier: 1, price: 25, hand: 1, tribe: 'sprout', group: 'front',
+      body: { size: 'S', radius: 0.34, weight: 2, hp: 59, armor: 0, speed: 2, accel: 18, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 3.6, range: 0.5, cooldown: 24, windup: 6, backswing: 5,
+        acquire: 5, prefer: 'near', onHit: {} },
+      // dur 스텝 뒤 최대 체력의 hpPermille‰ 로 돋는다. 적이 trample 스텝 넘게 이어서 밟고 서 있으면 못 돋는다. r 은 씨앗의 반지름
+      seed: { r: 0.45, dur: 240, hpPermille: 500, trample: 30 },
+      skillSlots: 1, equipped: ['rouse'],
+      runes: [],
+      packs: [{ name: '깨우기', skills: ['rouse'], runes: [null] }],
+      skills: [
+        { id: 'rouse', name: '깨우기', use: '둘레의 씨앗을 바로 돋운다. 적이 씨앗을 밟거나 태우기 전에', cast: 'instant', who: 'one', windup: 15, cooldown: 600, auto: true,
+          p: { radius: 3.5, max: 3, autoRouse: 1, backswing: 6 } }
+      ]
+    },
+    // 기동: 땅 위에서는 느리고, 스킬로 땅속을 지나 적의 발밑에서 솟는다. 상대는 흙 두둑과 솟을 자리를 보고 비키거나, 준비할 때 끊거나, 삽으로 파낸다
+    {
+      id: 'mole', no: 118, name: '두더지 굴꾼', tier: 1, price: 85, hand: 3, tribe: 'sprout', group: 'move',
+      body: { size: 'M', radius: 0.50, weight: 4, hp: 173, armor: 0, speed: 2.24, accel: 12, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 11.5, range: 0.5, cooldown: 26, windup: 6, backswing: 6,
+        acquire: 6, prefer: 'back', onHit: {} },
+      skillSlots: 1, equipped: ['burrow'],
+      runes: [],
+      packs: [{ name: '땅굴 파기', skills: ['burrow'], runes: [null] }],
+      skills: [
+        // speed 칸/초로 땅속을 가서 pop 스텝 들썩인 뒤 솟아 radius 칸 안의 적을 친다. rest: 솟은 뒤 못 움직이는 스텝. foundStun·foundReveal: 파내졌을 때
+        { id: 'burrow', name: '땅굴 파기', use: '고른 자리까지 땅속으로 가서 솟으며 둘레를 멈칫시킨다. 눈벽 너머, 자리 잡은 뒷줄 밑으로', cast: 'point', who: 'one', range: 9, clamp: true, windup: 15, cooldown: 480, bot: { every: 150, crowd: { radius: 1.6, reach: 9, least: 80 } },
+          p: { minRange: 1.5, speed: 6, pop: 18, strike: 6, dtype: 'impact', damage: 14, radius: 1.4, stun: 14, rest: 12, foundStun: 20, foundReveal: 60 } }
+      ]
     }
   ];
   BASE.addUnits('sprout', UNITS);
+
+  // ───────── 다섯째 묶음(풀피리꾼, 슬라임 영웅). v33.3 에 공개 ─────────
+  // 새 장판: 꽃길(슬라임 영웅이 지나간 자리). 불이 닿으면 타고 삽으로 치운다
+  ZONES.bloom = { kno: 121, every: 30, cap: 8, capPer: 'unit', burn: true, clear: true, allies: { healPermille: 6, grow: 3000 } };
+  BASE.addUnits('sprout', [
+    // 지원: 자장가. 둘레의 적이 겹겹이 느려지고 세 겹이면 존다
+    {
+      id: 'reedPiper', no: 115, name: '풀피리꾼', tier: 1, price: 65, hand: 2, tribe: 'sprout', group: 'help',
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 108, armor: 0, speed: 2.2, accel: 14, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.6, range: 4, cooldown: 36, windup: 4, backswing: 6,
+        projSpeed: 14, acquire: 5, prefer: 'near', onHit: {}, kite: 3.5 },
+      skillSlots: 1, equipped: ['lullaby'],
+      runes: [],
+      packs: [{ name: '자장가', skills: ['lullaby'], runes: [null] }],
+      skills: [
+        // 켜면 dur 스텝 동안 걸어 다니며 분다. every 스텝마다 radius 칸의 적에게 한 겹(겹마다 slow 만큼 더 느려짐). max 겹이면 sleep 스텝 존다.
+        // hold 스텝 동안 새 겹이 없으면 겹이 사라진다. 한 번 졸았던 적은 ward 스텝 동안 겹이 안 쌓인다. 불길이 hot % 넘게 남은 불꽃 병사는 졸지 않는다
+        { id: 'lullaby', name: '자장가', use: '자장가를 불어 둘레의 적을 점점 느리게 하고 끝내 졸게 한다. 때리면 깨니 졸린 적은 남겨 둔다', cast: 'instant', who: 'one', windup: 10, cooldown: 600, auto: true,   // 저절로는 core/skills-sprout.js 의 tickLullAuto(곁의 아군이 불면 기다린다)
+          p: { radius: 4.5, dur: 150, every: 30, slow: 20, max: 3, hold: 60, sleep: 60, ward: 150, hot: 50, autoRange: 4.2, autoCount: 3 } }
+      ]
+    },
+    // 고유(영웅): 지나간 자리에 꽃길이 남고, 둘레 아군을 한 번에 꽃 피운다
+    {
+      id: 'flowerHero', no: 116, name: '슬라임 영웅', tier: 3, price: 1300, hand: 3, hero: true, tribe: 'sprout', group: 'own',
+      body: { size: 'L', radius: 0.70, weight: 5, hp: 850, armor: 2, speed: 3.5, accel: 24, sight: 9, line: 1, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 30, range: 5.5, cooldown: 24, windup: 6, backswing: 6,
+        projSpeed: 15, acquire: 7, prefer: 'near', onHit: { slow: 20, slowDur: 30 }, splash: { radius: 1, num: 1, den: 2 }, kite: 4 },
+      trail: { minSpeed: 1, every: 18, zone: 'bloom', radius: 1.2, dur: 210 },
+      skillSlots: 1, equipped: ['fullBloom'],
+      runes: [],
+      packs: [{ name: '활짝 피우기', skills: ['fullBloom'], runes: [null] }],
+      skills: [
+        // 둘레의 아군(자람 게이지)을 바로 가득 자라게 하고 조금 고친다. 저절로는 덜 자란 아군이 autoBloom 명 넘게 둘레에 있고 적이 foeNear 칸 안에 있을 때
+        { id: 'fullBloom', name: '활짝 피우기', use: '둘레의 아군을 한꺼번에 꽃 피운다. 크게 맞붙기 바로 앞에', cast: 'instant', who: 'one', windup: 12, cooldown: 900, auto: true,
+          p: { radius: 5, healPermille: 80, autoBloom: 4, young: 66000, foeNear: 8, backswing: 8 } }
+      ]
+    }
+  ]);
+
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BASE;
   if (root) root.SnowUnits = BASE;

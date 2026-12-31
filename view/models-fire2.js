@@ -87,7 +87,7 @@
       // 왼팔: 가슴 앞에 올린 주먹
       k.on('L').add(k.sweep([[0, 0.74, -0.4], [0.12, 0.62, -0.5], [0.26, 0.62, -0.46]], [0.115, 0.1, 0.09], { steps: 6, round: 9 }), FIRE).mitt([0.28, 0.62, -0.46], -1, [0, 0, 30], 1.3);
     },
-    always(p, time, s, fx) { // 횃불의 불: 늘 일렁이고, 겹(0~4)마다 커진다. 달리면 뒤로 눕는다
+    after(p, time, s, fx) { // 횃불의 불: 늘 일렁이고, 겹(0~4)마다 커진다. 달리면 뒤로 눕는다
       const n = clamp(s.streak || 0, 0, 4), f = Math.sin(time * 23) * 0.07 + Math.sin(time * 37 + 1) * 0.04, moving = s.clip === 'move' || s.moving;
       size(p.X, 1 + n * 0.2); p.X.sy *= 1 + f; p.X.sx *= 1 - f * 0.6; p.X.sz *= 1 - f * 0.6; p.X.rz += Math.sin(time * 13) * 7 + (moving ? 22 : 0);
       p.T.rz += Math.sin(time * (moving ? 19 : 3)) * (moving ? 9 : 4) + (moving ? 10 : -12);
@@ -136,7 +136,7 @@
       k.on('X').add(k.ball(0.075, [1, 1, 1], 9), FIRE + '!', [0.2, 0.62, 0.47]).add(k.ball(0.045, [1, 1, 1], 7), CORE + '!', [0.2, 0.6, 0.47]);
       k.on('L').mitt([0.14, 0.48, -0.45], -1, [0, 0, 20], 0.95);
     },
-    always(p, time, s, fx) { if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.beaconKeeper.rig, [], [0, 1.1, 0]), 0.42, 0.5, time, s.seed || 0, { sheets: 2, lean: s.moving || s.clip === 'move' ? 25 : 0 }); }, // 굴뚝 속의 불(머리 위 불길 게이지가 여기서 자란다)
+    after(p, time, s, fx) { if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.beaconKeeper.rig, [], [0, 1.1, 0]), 0.42, 0.5, time, s.seed || 0, { sheets: 2, lean: s.moving || s.clip === 'move' ? 25 : 0 }); }, // 굴뚝 속의 불(머리 위 불길 게이지가 여기서 자란다)
     idle(p, time) { p.H.ry = 0; p.H.rz = Math.sin(time * 1.3) * 3; p.A.y += Math.sin(time * 2.6) * 0.02; }, // 고개는 돌리지 않고 까딱이기만 한다
     attack(p, t, s, fx) { // 불씨 던지기: 짧게 젖혔다 던진다. 놓는 때는 0.133초(선딜 4스텝), 끝은 0.34초(후딜 6스텝)
       p.A.rz += key(t, [[0, 0], [0.07, 55, 'out'], [0.133, -40, 'in'], [0.22, -25], [0.34, 0]]); p.A.x += key(t, [[0, 0], [0.07, -0.1], [0.133, 0.24, 'in'], [0.34, 0]]); p.A.y += key(t, [[0, 0], [0.07, 0.16], [0.133, 0.08], [0.34, 0]]);
@@ -193,7 +193,8 @@
       if (clip === 'die' || !K.pin) return; const g = cartUnit.rig;
       for (const [b, z] of [['A', 1], ['L', -1]]) { if (b === 'A' && p.A.free) continue; const v = [CART.bar[0], CART.bar[1] + 0.02, z * 0.2]; K.pin(p[b], g[b], v, [[p.B, g.B]], carry(p.S, g.S, v)); }
     },
-    always(p, time, s, fx) { p.A.free = 0; FK.blaze(p, time, s, fx, FK.hairAt([CART.man + 0.02, 0.76, 0], 0.25, 0.96), 0.46, 0.66, cartUnit.rig, 3); },
+    always(p) { p.A.free = 0; },
+    after(p, time, s, fx) { FK.blaze(p, time, s, fx, FK.hairAt([CART.man + 0.02, 0.76, 0], 0.25, 0.96), 0.46, 0.66, cartUnit.rig, 3); },
     idle(p, time) { p.H.ry += Math.sin(time * 0.8) * 10; },
     move(p, time, s, fx) { // 몸을 숙여 민다. 바퀴가 구르고 수레가 덜컹거린다(묵직하게)
       const w = time / 0.56, k = w - Math.floor(w), side = Math.floor(w) % 2 ? 1 : -1, up = Math.sin(k * PI);

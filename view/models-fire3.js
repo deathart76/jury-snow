@@ -78,7 +78,8 @@
     },
     // 날개 치기: a 가 양수면 위로
     flap(p, a) { p.A.rx -= a; p.L.rx += a; },
-    always(p, time, s, fx) { M.UNITS.moth.flap(p, Math.sin(time * 7) * 7); size(p.X, 1 + Math.sin(time * 6.3) * 0.14); if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.moth.rig, ['X'], [-0.38, 0.25, 0]), 0.2 * p.X.sx, 0.3 * p.X.sx, time, s.seed || 0, { sheets: 1, lean: 55 }); }, // 꽁무니의 작은 불(뒤로 누웠다)
+    always(p, time, s, fx) { M.UNITS.moth.flap(p, Math.sin(time * 7) * 7); size(p.X, 1 + Math.sin(time * 6.3) * 0.14); },
+    after(p, time, s, fx) { if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.moth.rig, ['X'], [-0.38, 0.25, 0]), 0.2 * p.X.sx, 0.3 * p.X.sx, time, s.seed || 0, { sheets: 1, lean: 55 }); }, // 꽁무니의 작은 불(뒤로 누웠다)
     move(p, time) { // 낮게 파닥파닥: 날개를 빠르게 치고 몸은 얕게 오르내린다
       const f = Math.sin(time * 31), b = Math.sin(time * 15.5 - 0.6);
       M.UNITS.moth.flap(p, 12 + f * 34); p.B.y = 0.07 + b * 0.04; p.B.rz = -9 + b * 3; p.B.rx = Math.sin(time * 5.1) * 5; p.H.rz = 5; p.X.y -= b * 0.015;
@@ -141,7 +142,8 @@
       // 옆의 작은 불길 둘(손처럼 흔든다)
       for (const [bone, s] of [['A', 1], ['L', -1]]) k.on(bone).add(k.sweep([[0.1, 0.33, s * 0.3], [0.15, 0.38, s * 0.37], [0.14, 0.5, s * 0.39]], [0.07, 0.065, 0.012], { steps: 5, round: 7 }), FK.GLOW);
     },
-    always(p, time, s, fx) { if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.willOWisp.rig, ['X'], [-0.59, 0.62, 0]), 0.26 * p.X.sx, 0.4 * p.X.sx, time, s.seed || 0, { sheets: 2, lean: s.moving || s.clip === 'move' ? 30 : 8 }); p.X.rz += Math.sin(time * 3.1) * 6; p.X.ry += Math.sin(time * 2.3) * 8; const w = Math.sin(time * 4.4) * 0.02; p.A.y += w; p.L.y -= w; p.B.y += 0.03 + Math.sin(time * 2.7) * 0.03; },
+    after(p, time, s, fx) { if (s.clip !== 'die') FK.lick(fx, FK.carry(p, M.UNITS.willOWisp.rig, ['X'], [-0.59, 0.62, 0]), 0.26 * p.X.sx, 0.4 * p.X.sx, time, s.seed || 0, { sheets: 2, lean: s.moving || s.clip === 'move' ? 30 : 8 }); },
+    always(p, time, s, fx) { p.X.rz += Math.sin(time * 3.1) * 6; p.X.ry += Math.sin(time * 2.3) * 8; const w = Math.sin(time * 4.4) * 0.02; p.A.y += w; p.L.y -= w; p.B.y += 0.03 + Math.sin(time * 2.7) * 0.03; },
     move(p, time) { // 좌우로 흔들리며 미끄러진다. 꼬리는 반 박자 늦게 따라온다
       const a = time * 8.5, sw = Math.sin(a);
       p.B.z = sw * 0.08; p.B.rx = Math.cos(a) * 10; p.B.rz = -12; p.B.y = Math.abs(Math.cos(a)) * 0.04; p.X.ry = Math.sin(a - 1.3) * 24; p.X.rz = 10; p.H.rz = 8;

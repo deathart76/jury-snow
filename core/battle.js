@@ -1989,7 +1989,7 @@
     unveil(u, steps) {
       if (this.teams < 3) { if (u.reveal < steps) u.reveal = steps; return; }
       u.showT = this.now + steps;
-      for (const id of [u.actTarget, u.target, u.job ? u.job.target : -1]) if (id >= 0) this.tell(u, this.units[id].team, u.showT);
+      for (const id of [u.actTarget, u.target, u.job ? u.job.target : -1]) if (id >= 0) this.tell(u, this.foeOf(id).team, u.showT);   // 미끼(decoys)를 겨누고 있을 수도 있다
     }
     // 편이 셋 이상일 때: team 편에게 until 스텝까지 보인다
     tell(u, team, until) { if (this.teams > 2 && u.told[team] < until) u.told[team] = until; }
@@ -3070,7 +3070,7 @@
         const wx = u.vx, wy = u.vy;
         let blocked = false;
         for (const e of this.bodies) {
-          if (e.team === u.team) continue;
+          if (e.team === u.team || e.under > 0) continue;
           const dx = e.x - u.x, dy = e.y - u.y, rr = u.r + e.r + 0.02;
           if (dx * dx + dy * dy > rr * rr) continue;
           const last = u.ramHits.get(e.id);
@@ -3286,7 +3286,7 @@
     // 밀려나다 뒤 눈사람과 부딪힘(12.5절)
     bumpFriend(u, f) {
       for (const o of this.bodies) {
-        if (o === u || o.team !== u.team || edge(u, o) > 0) continue;
+        if (o === u || o.team !== u.team || o.under > 0 || edge(u, o) > 0) continue;
         if ((o.x - u.x) * f.dx + (o.y - u.y) * f.dy <= 0) continue;
         const b = f.bump, s = b.src;
         if (b.base > 0) this.addDamage(o, this.harm(s, o, b.base, 'impact', this.dmgBuff(s), false, 1, 1), s, 'bump');
@@ -3346,7 +3346,7 @@
       const p = f.p;
       let stop = false;
       for (const e of this.bodies) {
-        if (e.team === u.team || f.hits.indexOf(e.id) >= 0 || edge(u, e) > 0.1) continue;
+        if (e.team === u.team || e.under > 0 || f.hits.indexOf(e.id) >= 0 || edge(u, e) > 0.1) continue;
         const x = e.x - u.x, y = e.y - u.y, on = x * f.dx + y * f.dy;
         if (on <= 0) continue;
         f.hits.push(e.id);
@@ -3364,7 +3364,7 @@
       if (f.free) return false;
       if (f.hits) return this.plowHit(u, f);
       for (const e of this.bodies) {
-        if (e.team === u.team || edge(u, e) > 0.1) continue;
+        if (e.team === u.team || e.under > 0 || edge(u, e) > 0.1) continue;
         if ((e.x - u.x) * f.dx + (e.y - u.y) * f.dy <= 0) continue;
         const p = f.p;
         this.from = 'slide';   // 화면용: 기술로 맞힌 것
@@ -4878,6 +4878,7 @@
     }
     freshen(g) {
       g.vx = g.vy = 0; g.stun = 0; g.immune = 0; g.forced = null;
+      g.barb = 0; g.barbT = -1; g.lullWard = 0; g.daredT = -9999; g.daredBy = -1;   // 가시, 자장가, 붙잡힘도 남기지 않는다
       g.pStun = g.pKnock = g.pSlow = g.pChill = g.pPile = g.pReveal = 0; g.slow = 0; g.slowT = 0; g.reveal = 0; g.chill = 0; g.queue.length = 0;
       g.then = null; g.pPull = null; g.pDread = null; g.dreads = []; g.dread = 0; g.dreadN = 0; g.dreadP = null; g.ratio = null; g.biteN = 0; g.drumT = 0; g.snowT = 0; g.tailT = 0; g.mittenT = 0; g.muteT = 0; g.muteBar = 0; g.dug = 0; g.pop = 0; g.trailT = 0; g.coat = 0; g.coatT = 0; g.coatBar = 0; g.spinT = 0; g.bladeT = 0; g.patchT = 0; g.dragTo = -1; g.dragF = null; g.lately = 0; g.pitIn = -1; g.pitSlow = 0; g.air = false; g.job = null; g.act = ''; g.fuse = -1; g.canReturn = false;
     }

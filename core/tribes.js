@@ -390,7 +390,7 @@
   // 몸이 조금이라도 걸치면 안이다. id 순
   function zoneInside(z) {
     const out = [];
-    for (const u of this.bodies) if (len(u.x - z.x, u.y - z.y) - u.r <= z.r) out.push(u);
+    for (const u of this.bodies) if (!(u.under > 0) && len(u.x - z.x, u.y - z.y) - u.r <= z.r) out.push(u);
     return out;
   }
   // team 을 주면 그 편이 아닌(적의) 장판만 지운다. 안 주면 편을 가리지 않는다
@@ -666,7 +666,7 @@
   //       (다시 채우면 뭉친 병사들이 서로 옮겨 주며 끝없이 탄다. 2026-12-26 측정에서 불씨를 두 배로 하자 불꽃이 전승했다)
   function addEmber(v, src, n, from) {
     const E = this.R.tribe.ember, body = E.bodyPermille[v.tribe];
-    if (!v.alive || !(n > 0)) return;
+    if (!v.alive || !(n > 0) || v.under > 0) return;   // 땅속(두더지)에는 안 붙는다
     if (v.wetT >= this.now) return;   // 비에 젖은 몸에는 불씨가 안 붙는다(옮겨붙는 불씨도)
     if (v.bark > 0) {   // 나무껍질: 붙으려던 불씨의 겹 수만큼 껍질이 벗겨지고 불씨는 안 붙는다. 다 벗겨지면 그다음부터는 그대로 붙는다
       v.bark = Math.max(0, v.bark - n);
@@ -687,7 +687,7 @@
     const E = b.R.tribe.ember;
     if (!(v.ember > 0) || !(E.fanR > 0)) return 0;
     const near = [];
-    for (const o of b.bodies) { if (o === v || o.team !== v.team || o.ember >= E.max) continue; const d = len(o.x - v.x, o.y - v.y); if (d <= E.fanR) near.push({ o: o, d: d }); }
+    for (const o of b.bodies) { if (o === v || o.team !== v.team || o.under > 0 || o.ember >= E.max) continue; const d = len(o.x - v.x, o.y - v.y); if (d <= E.fanR) near.push({ o: o, d: d }); }
     near.sort(function (x, y) { return x.d - y.d || x.o.id - y.o.id; });
     let k = 0;
     for (const q of near.slice(0, n)) {
@@ -709,7 +709,7 @@
       if (u.ember < E.spreadAt || b.now - u.emberSpreadT < E.spreadLock) continue;
       let to = null, best = E.spreadR;
       for (const o of b.bodies) {   // 같은 편 가운데 겹이 다 차지 않은 가장 가까운 하나(같으면 번호가 작은 쪽)
-        if (o === u || o.team !== u.team || o.ember >= E.max) continue;
+        if (o === u || o.team !== u.team || o.under > 0 || o.ember >= E.max) continue;
         const d = len(o.x - u.x, o.y - u.y);
         if (d <= best && (!to || d < best)) { to = o; best = d; }
       }
@@ -751,10 +751,13 @@
     if (u.alive || u.guide || u.hero || u.rose || u.again || u.inReserve) return null;
     const q = Object.assign({}, this.R.tribe.rise, p), z = this.addZone(kind, u.owner, u.x, u.y, q);
     z.rise = { unit: u.id, hpPermille: q.hpPermille, trample: q.trample, tr: 0 };
+    u.sprouting = true;   // 되살아나길 기다리는 중(화면과 대전이 읽는다. 졌다는 판정은 읽지 않는다)
     return z;
   }
   function endRise(b, z, why) {
     const u = b.units[z.rise.unit];
+    u.sprouting = false;
+    if (b.standing[u.team] === 0 && !b.hasReserve(u.team)) return;   // 병사를 다 잃어 진 편은 되살아나지 못한다(셋 이상이 싸울 때)
     if (why !== 'time' || b.over || u.alive || u.rose) return;
     rise(b, u, z);
   }

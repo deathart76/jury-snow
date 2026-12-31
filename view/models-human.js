@@ -505,10 +505,27 @@
   function strings(p, s, fx) { const g = M.UNITS.slinger.rig, k = p.root.sx, body = (v) => carry(p.B, g.B || [0, 0, 0], v), hand = body(carry(p.A, g.A, [0.1, 0.805, 0.055])); for (const e of YFORK.tip) rope(fx, body(carry(p.L, g.L, e)), hand, 0.046 * k, '#4b3550'); }
 
   // ───────── 기마전 기수: 세 아이가 어깨를 맞대 만든 말과 그 위의 기수. 뺏은 모자를 머리에 쌓아 쓴다. 위에서 보면 세모로 모인 부대 색 털모자 셋이다 ─────────
-  // 게임이 넘길 값: hats(쌓은 모자 수 0~5), whirl(회오리에 쓴 모자 수, 도는 동안만), whirlR(회오리의 둘레. 없으면 1.1)
+  // 게임이 넘길 값: hats(쌓은 모자 수 0~10), whirl(회오리에 쓴 모자 수, 도는 동안만), whirlR(회오리의 둘레. 없으면 1.1)
   const RIDER = { o: [-0.12, 0.52, 0], s: 0.88 }, STACK = ['X', 'D', 'W', 'KR2', 'KL2'], HATS = [OAT, COCOA, 'trim', NAVY, CAMEL];
   const HORSE = [{ b: 'S', legs: ['KR', 'KL'], o: [0.34, 0, 0], coat: CAMEL }, { b: 'N', legs: ['FR', 'FR2'], o: [-0.3, 0, 0.29], coat: OAT }, { b: 'J', legs: ['FL', 'FL2'], o: [-0.3, 0, -0.29], coat: COCOA }], PONY = 0.76;
-  const hatAt = (i) => [-0.14 - i * 0.004, 1.475 + i * 0.098, 0];
+  const hatAt = (i) => [-0.14 - i * 0.004, 1.475 + i * 0.098, 0], hatR = (i) => 0.232 - i * 0.008;
+  const heap = (s) => { const show = s.demo && s.hats === undefined, spin = s.whirl || (show && s.clip === 'skill' && s.t > 0.2 && s.t < 1.3 ? 3 : 0); return { spin, n: spin ? 0 : show ? 3 : s.hats || 0, fast: s.clip === 'move' || s.moving }; };
+  // i 번째 모자의 지금 자리와 기울기, 크기: 쌓여 있으면 머리 위에서 흔들리고(여섯부터는 서로 눌려 조금 촘촘해진다), 회오리 동안은 몸 둘레를 난다
+  const hatNow = (i, { spin, n, fast }, time, R) => {
+    const [x, y] = hatAt(i);
+    if (spin) { const a = time * 11 + i * PI * 2 / spin, r = R * (0.86 + (i % 2) * 0.14); return { x: x + Math.cos(a) * r - 0.02, y: 0.95 + Math.sin(time * 7 + i * 2) * 0.1, z: Math.sin(a) * r, rx: 24, ry: -a / RAD, rz: 0, k: 1.25, r }; }
+    const w = Math.sin(time * (fast ? 12 : 2.4) - i * 0.5) * (fast ? 1 : 0.55), up = fast ? Math.max(0, Math.sin(time * 12 - i * 0.6)) * 0.014 * i : 0, snug = Math.max(0, n - STACK.length) * 0.0016;
+    return { x: x + w * -0.008 * (i + 1), y: y + up - i * snug, z: 0, rx: 0, ry: 0, rz: w * (1.5 + i * 1.4), k: 1 };
+  };
+  // 관절은 다섯뿐이라 여섯째부터는 효과로 그린다(납작한 덩이 둘: 모자와 챙). 몸과 머리의 기울기가 다 정해진 뒤(beast)에 부른다
+  const moreHats = (p, time, s, fx) => {
+    const q = heap(s), all = Math.max(q.n, q.spin); if (all <= STACK.length || s.clip === 'die') return;
+    const g = M.UNITS.hatRider.rig, sag = s.sag > 0.02 ? s.sag : 0, B = { ...p.B, rz: p.B.rz - 5 * sag, sy: p.B.sy * (1 - 0.14 * sag) }, H = { ...p.H, rz: p.H.rz - 13 * sag, x: p.H.x + 0.02 * sag, y: p.H.y - 0.03 * sag };
+    for (let i = STACK.length; i < all; i++) {
+      const h = hatNow(i, q, time, s.whirlR || 1.1), r = hatR(i) * h.k, at = carry(B, g.B, carry(H, g.H, [h.x, h.y, h.z])), tilt = [h.rx + B.rx + H.rx, h.ry + B.ry + H.ry, h.rz + B.rz + H.rz], hue = HATS[i % HATS.length];
+      fx('ball', at[0], at[1] + 0.05 * h.k, at[2], [r * 0.96, 0.1 * h.k, r * 0.96], hue === 'trim' ? '#ffffff' : hue, tilt); fx('ball', at[0], at[1] + 0.012, at[2], [r * 1.13, 0.036 * h.k, r * 1.13], i % 2 ? OAT : COCOA, tilt);
+    }
+  };
   M.define('hatRider', {
     name: '기마전 기수', job: '모자를 뺏어 쌓았다가 한꺼번에 돌린다', line: '친구 셋의 어깨에 올라탄 모자 도둑', look: '부대 색 털모자를 쓴 세 아이가 만든 말, 그 위에 앉은 부대 색 망토의 기수, 머리에 층층이 쌓은 뺏은 모자', skillName: '모자 회오리',
     r: 0.6, top: 1.78, long: 1.2, xParent: 'H', headAt: () => [-0.12, 0],
@@ -532,20 +549,20 @@
       k.on('T'); for (const z of [-1, 1]) k.add(k.box(0.27, 0.09, 0.03, 0.013), 'P', [-0.37, 0.925, z * 0.045], [z * 12, z * 14, 24]); // 머리띠 꼬리
       arm(k, ONE, 1, [0.3, 0.66, 0.27], { sleeve: OAT, mitt: 'trim' }); arm(k, ONE, -1, [0.27, 0.42, -0.2], { sleeve: OAT, mitt: 'trim' });
       // 쌓아 쓰는 모자 다섯: 크림색, 갈색, 흰색, 남색, 낙타색 차례
-      k.at(); STACK.forEach((n, i) => { const [x, y] = hatAt(i), r = 0.232 - i * 0.008; k.on(n).add(k.lathe([[r, 0], [r * 0.96, 0.075], [r * 0.68, 0.14], [0, 0.155]], 13), HATS[i], [x, y, 0]).add(k.flatRing(r, 0.034, 14), i % 2 ? OAT : COCOA, [x, y + 0.012, 0]); });
+      k.at(); STACK.forEach((n, i) => { const [x, y] = hatAt(i), r = hatR(i); k.on(n).add(k.lathe([[r, 0], [r * 0.96, 0.075], [r * 0.68, 0.14], [0, 0.155]], 13), HATS[i], [x, y, 0]).add(k.flatRing(r, 0.034, 14), i % 2 ? OAT : COCOA, [x, y + 0.012, 0]); });
     },
     always(p, time, s, fx) {
-      if (s.clip === 'die') return; const show = s.demo && s.hats === undefined, spin = s.whirl || (show && s.clip === 'skill' && s.t > 0.2 && s.t < 1.3 ? 3 : 0), n = spin ? 0 : show ? 3 : s.hats || 0, fast = s.clip === 'move' || s.moving;
+      if (s.clip === 'die') return; const q = heap(s), { spin, n, fast } = q;
       STACK.forEach((b, i) => {
-        const o = p[b]; if (i >= Math.max(n, spin)) { size(o, 0.001); return; } if (!spin) { const w = Math.sin(time * (fast ? 12 : 2.4) - i * 0.5) * (fast ? 1 : 0.55); o.rz += w * (1.5 + i * 1.4); o.x += w * -0.008 * (i + 1); o.y += fast ? Math.max(0, Math.sin(time * 12 - i * 0.6)) * 0.014 * i : 0; return; }
-        const a = time * 11 + i * PI * 2 / spin, R = (s.whirlR || 1.1) * (0.86 + (i % 2) * 0.14), h = 0.95 + Math.sin(time * 7 + i * 2) * 0.1; o.x += Math.cos(a) * R - 0.02; o.z += Math.sin(a) * R; o.y += h - hatAt(i)[1]; o.ry -= a / RAD; o.rx += 24; size(o, 1.25);
-        fx('gust', 0, h + 0.06, 0, [R, 1.6, R], i % 2 ? '#ffffff' : M.HEX.paleIce, [0, -a / RAD + 4, 0]);
+        const o = p[b]; if (i >= Math.max(n, spin)) { size(o, 0.001); return; }
+        const h = hatNow(i, q, time, s.whirlR || 1.1), c = hatAt(i); o.x += h.x - c[0]; o.y += h.y - c[1]; o.z += h.z; o.rx += h.rx; o.ry += h.ry; o.rz += h.rz; if (spin) size(o, h.k);
       });
+      for (let i = 0; i < spin; i++) { const h = hatNow(i, q, time, s.whirlR || 1.1); fx('gust', 0, h.y + 0.06, 0, [h.r, 1.6, h.r], i % 2 ? '#ffffff' : M.HEX.paleIce, [0, h.ry + 4, 0]); }
       p.T.rz += Math.sin(time * (fast ? 19 : 3)) * (fast ? 10 : 4) + (fast ? -14 : 26);
     },
     idle(p, time) { p.S.y += Math.abs(Math.sin(time * 2.6)) * 0.012; p.N.y += Math.abs(Math.sin(time * 2.6 + 1)) * 0.012; p.J.y += Math.abs(Math.sin(time * 2.6 + 2)) * 0.012; p.A.rz += Math.sin(time * 2) * 6; },
     move(p, time, s, fx) { trot(p, time, fx, 1); p.B.rz -= 9; p.H.rz += 7; },
-    beast(p, time, t, s, clip) { raise(p, s, 120); if (clip === 'hit' || clip === 'stun') for (const [n, w] of [['S', 0.5], ['N', 0.4], ['J', 0.4]]) { p[n].rz += p.B.rz * w; p[n].rx += p.B.rx * w; } if (s.whirl && clip !== 'die') { p.A.rz += 70; p.L.rz += 90; p.B.ry += Math.sin(time * 9) * 10; } },
+    beast(p, time, t, s, clip, fx) { raise(p, s, 120); if (clip === 'hit' || clip === 'stun') for (const [n, w] of [['S', 0.5], ['N', 0.4], ['J', 0.4]]) { p[n].rz += p.B.rz * w; p[n].rx += p.B.rx * w; } if (s.whirl && clip !== 'die') { p.A.rz += 70; p.L.rz += 90; p.B.ry += Math.sin(time * 9) * 10; } moreHats(p, time, s, fx); },
     attack(p, t, s, fx) { // 말이 왈칵 다가서고 기수가 손을 뻗어 모자를 낚아챈다. 채는 때는 0.13초
       const go = key(t, [[0, 0], [0.06, -0.4, 'out'], [0.13, 1, 'in'], [0.22, 0.85], [0.5, 0]]), up = key(t, [[0.13, 0], [0.26, 1, 'out'], [0.38, 0.8], [0.5, 0]]); for (const n of ['S', 'N', 'J']) { p[n].x += go * 0.13; p[n].rz -= go * 7; } p.B.x += go * 0.2; p.B.rz -= go * 26 - up * 14; p.B.ry += go * 20; p.B.y += Math.max(0, go) * 0.03; p.A.rz += -go * 12 + up * 74; p.A.ry += go * 26; p.L.rz += go * 12; p.H.rz += go * 14; for (const h of HORSE) h.legs.forEach((n, i) => { p[n].rz += (i ? -1 : 1) * go * 22; }); burst(fx, t, 0.12, 0.36, 0.92, 0.95, 0.12, 7, 0.36, 0.1);
     },

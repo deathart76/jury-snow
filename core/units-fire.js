@@ -265,6 +265,73 @@
   ];
 
   U.addUnits('fire', FIRE);
+
+  // ───────── 다섯째 묶음(215~218): 도깨비불, 불나방 떼, 숯검댕이, 불여우 영웅. v33.3 에 공개. 장치는 core/skills-fire.js 의 다섯째 묶음 블록 ─────────
+  var FIRE5 = [
+    // 기동: 깜빡이며 빠르게 다니는 미끼. 홀리면 둘레의 적이 도깨비불만 쫓는다
+    {
+      id: 'willOWisp', no: 215, name: '도깨비불', tier: 1, price: 70, hand: 3, tribe: 'fire', group: 'move',
+      body: { size: 'S', radius: 0.36, weight: 1, hp: 62, armor: 0, speed: 6.2, accel: 30, sight: 9, line: 0, slides: false },
+      attack: { kind: 'direct', dtype: 'impact', damage: 4.0, range: 3, cooldown: 24, windup: 3, backswing: 3,
+        projSpeed: 16, acquire: 6, prefer: 'back', onHit: { ember: 1 } },
+      skillSlots: 1, equipped: ['lure'],
+      runes: [],
+      packs: [{ name: '홀리기', skills: ['lure'], runes: [null] }],
+      skills: [
+        // 즉시: 둘레 radius 칸의 적이 dur 스텝 동안 도깨비불을 친다(걸이 prey). 쓴 도깨비불은 드러난다. 한 명이 쓰면 다른 도깨비불은 share 스텝 동안 못 쓴다
+        { id: 'lure', name: '홀리기', use: '둘레의 적을 홀려 잠깐 이쪽만 쫓게 한다. 사수와 치유꾼을 앞줄 밖으로 끌어낼 때', cast: 'instant', who: 'one', windup: 6, cooldown: 600, auto: true, autoWhen: 'crowd',
+          p: { radius: 4, dur: 90, share: 300, autoCount: 4, autoRange: 3.5 } }
+      ]
+    },
+    // 기동: 싼 자폭. 붙어 타오르며 터지고, 닿기 전에 쓰러지면 작은 불밭이 남는다. 드러난 적에게는 더 빨리 날아든다
+    {
+      id: 'moth', no: 216, name: '불나방 떼', tier: 1, price: 22, hand: 2, tribe: 'fire', group: 'move',
+      body: { size: 'S', radius: 0.32, weight: 1, hp: 28, armor: 0, speed: 5.2, accel: 16, sight: 7, line: 0, slides: false },
+      attack: { kind: 'explode', dtype: 'impact', damage: 30, range: 0.3, cooldown: 0, windup: 9, backswing: 0,
+        rIn: 0.7, rOut: 1.4, acquire: 8, prefer: 'cluster', wallMult: 1, onHit: {} },
+      moth: { ember: 2, litPermille: 1350, zone: 'mothfire', radius: 1.0, dur: 90 },
+      skillSlots: 1, equipped: ['mothDash'],
+      runes: [],
+      packs: [{ name: '날아들기', skills: ['mothDash'], runes: [null] }],
+      skills: [
+        // 와락(불씨 꼬마의 rush)과 같은 틀: 짧게 날아들어 적에게 붙는다. id 는 따로다(화면이 스킬 글을 id 로 찾는다)
+        { id: 'mothDash', name: '날아들기', use: '짧게 날아들어 적에게 붙는다. 사수에게 닿기 전에 맞아 떨어질 때', cast: 'instant', who: 'all', windup: 2, cooldown: 360, auto: true, autoWhen: 'near',
+          p: { dist: 3, autoMin: 1.2, autoMax: 3.2, speed: 11, dtype: 'impact', damage: 1, ember: 1 } }
+      ]
+    },
+    // 지원: 재를 던져 치유를 끊는다(낱말은 찬바람과 같은 chill). 재가 묻은 적은 불씨가 오래 간다
+    {
+      id: 'sootThrower', no: 217, name: '숯검댕이', tier: 1, price: 65, hand: 1, tribe: 'fire', group: 'help',
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 60, armor: 0, speed: 3.2, accel: 16, sight: 8, line: 2, slides: false },
+      attack: { kind: 'direct', dtype: 'impact', damage: 4.5, range: 4.5, cooldown: 36, windup: 5, backswing: 6,
+        projSpeed: 13, acquire: 6, prefer: 'near', kite: 3, onHit: { chill: 120, soot: 120, ember: 1 } },
+      skillSlots: 1, equipped: ['sootCloud'],
+      runes: [],
+      packs: [{ name: '재 뿌리기', skills: ['sootCloud'], runes: [null] }],
+      skills: [
+        // 손으로 겨눠 쓴다: 고른 자리에 재 덩이를 던진다. 원(rOut) 안의 적은 chill·soot 스텝 동안 낫지 못하고 불씨가 붙는다
+        { id: 'sootCloud', name: '재 뿌리기', use: '고른 자리에 재를 뿌려 여럿의 치유를 끊는다. 치유꾼과 뿌리내린 줄이 모인 곳에', cast: 'point', who: 'one', range: 6, windup: 14, cooldown: 600, bot: { every: 300, crowd: { radius: 2.0, reach: 6, least: 100 } },
+          p: { dtype: 'impact', damage: 6, flight: 24, rOut: 2.0, chill: 180, soot: 180, ember: 1, backswing: 8 } }
+      ]
+    },
+    // 고유(영웅): 돌진형. 달린 자리에 불 자국이 남는다. 스킬로 불길을 끝까지 올리고, 끝나면 한동안 불씨만 남아 약해진다
+    {
+      id: 'fireHero', no: 218, name: '불여우 영웅', tier: 3, price: 1300, hand: 3, tribe: 'fire', group: 'own', hero: true,
+      body: { size: 'L', radius: 0.65, weight: 5, hp: 580, armor: 1, speed: 4.6, accel: 22, sight: 9, line: 0, slides: false },
+      attack: { kind: 'sweep', dtype: 'impact', damage: 34, range: 0.6, cooldown: 26, windup: 8, backswing: 8,
+        radius: 1.2, acquire: 6, prefer: 'near', onHit: { knock: 0.4, stun: 4, ember: 2 } },
+      trail: { minSpeed: 4.0, every: 6, zone: 'trail', radius: 0.8, dur: 60 },
+      skillSlots: 1, equipped: ['blaze'],
+      runes: [],
+      packs: [{ name: '불타오르기', skills: ['blaze'], runes: [null] }],
+      skills: [
+        // 즉시: dur 스텝 동안 불길이 끝까지 차 있고 걸음 ×speedPermille, 주는 피해 ×dmgPermille. 끝나면 cool 스텝 동안 불길 0, 걸음 ×coolSpeed, 주는 피해 ×coolDmg
+        { id: 'blaze', name: '불타오르기', use: '잠깐 불길을 끝까지 올려 빠르고 세게 몰아친다. 끝나면 한동안 약해지니 때를 골라서', cast: 'instant', who: 'one', windup: 4, cooldown: 900, auto: true, autoWhen: 'crowd',
+          p: { dur: 150, cool: 240, speedPermille: 1300, dmgPermille: 1300, coolSpeed: 850, coolDmg: 800, autoCount: 3, autoRange: 3 } }
+      ]
+    }
+  ];
+  U.addUnits('fire', FIRE5);
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   if (root) root.SnowUnits = U;
 })(typeof window !== 'undefined' ? window : null);

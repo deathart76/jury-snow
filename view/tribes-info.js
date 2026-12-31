@@ -34,7 +34,15 @@
       { id: 'rockets', tribe: 'fire', name: '불꽃놀이', say: '앞에서 불씨를 붙이고 뒤에서 불꽃을 쏴요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 24], ['rocketeer', 8], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
       { id: 'torches', tribe: 'fire', name: '횃불싸움', say: '쓰러뜨릴수록 달아올라 더 빨리 휘둘러요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['torcher', 8], ['matcher', 15], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
       { id: 'fireworks', tribe: 'fire', name: '불꽃놀이 수레', say: '수레가 자리를 잡고 불꽃을 넓게 흩뿌려요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['emberKid', 26], ['fireworkCart', 4], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
-      { id: 'beacons', tribe: 'fire', name: '봉화 올리기', say: '봉화로 밝힌 곳에 성냥과 풍등을 퍼부어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 22], ['beaconKeeper', 4], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] }
+      { id: 'beacons', tribe: 'fire', name: '봉화 올리기', say: '봉화로 밝힌 곳에 성냥과 풍등을 퍼부어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['matcher', 22], ['beaconKeeper', 4], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
+      { id: 'sproutlings', tribe: 'sprout', name: '새순 돋기', say: '쓰러져도 씨앗에서 다시 돋는 새순 병정이 앞을 막아요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['sproutling', 8], ['pea', 23], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'moles', tribe: 'sprout', name: '두더지 굴', say: '땅속으로 가서 뒷줄 발밑에서 솟아올라요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 20], ['mole', 4], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'pipers', tribe: 'sprout', name: '풀피리 자장가', say: '피리 소리로 적을 재우고 그사이에 콩을 쏴요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['stump', 12], ['pea', 22], ['reedPiper', 4], ['waterer', 4, undefined, ['springRain']]] },
+      { id: 'slimeHero', tribe: 'sprout', name: '슬라임 영웅', say: '영웅이 지나간 자리에 꽃길이 피어 친구들이 낫고 자라요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['flowerHero', 1], ['stump', 6], ['pea', 13], ['waterer', 2, undefined, ['springRain']]] },
+      { id: 'wisps', tribe: 'fire', name: '도깨비불 홀리기', say: '도깨비불이 적을 홀려 끌고 다니는 동안 성냥을 던져요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['willOWisp', 4], ['matcher', 21], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
+      { id: 'moths', tribe: 'fire', name: '불나방 떼', say: '불나방이 떼로 날아들어 터지며 불씨를 붙여요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['moth', 20], ['matcher', 18], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
+      { id: 'sooters', tribe: 'fire', name: '숯검댕 뿌리기', say: '재를 뿌려 치유를 끊고 불씨를 오래 붙여요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sootThrower', 4], ['matcher', 23], ['logger', 4, undefined, ['bonfire']], ['fireGoblin', 2], ['lanterner', 4, undefined, ['bigLantern']]] },
+      { id: 'foxHero', tribe: 'fire', name: '불여우 영웅', say: '영웅이 불타오르며 앞줄을 휩쓸고 불 자국을 남겨요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['fireHero', 1], ['matcher', 15], ['logger', 4, undefined, ['bonfire']], ['lanterner', 2, undefined, ['bigLantern']]] },
     ],
     // 인간: 고르는 목록(LIST)에 없고 랜덤으로만 나온다. 공개된 병종이 하나도 없으면 내 컴퓨터의 ?draft=1 에서만 보인다
     HUMAN: { id: 'human', name: '인간', face: 'kid', say: '겨울 놀이 나온 골목 아이들이에요. 적의 눈길을 끌고, 뭉쳐서 던지고, 땅 위의 것을 치워요', edge: '강한 상대도 약한 상대도 없어요' },
@@ -205,7 +213,7 @@
       quake: '고른 쪽으로 땅을 울려요. 한 줄로 선 적이 모두 멈춰 서고 불씨가 붙어요',
       peaLance: '고른 쪽으로 콩알을 한 줄로 쏘아 꿰뚫어요. 맞은 적은 조금 느려져요',
       sparkDash: '고른 쪽으로 적 사이를 튀어 넘으며 지나친 적 모두에게 불씨를 붙여요',
-      beeSwarm: '누른 자리에 벌 떼를 풀어요. {dur} 동안 그 둘레의 적은 치유를 못 받고 조금씩 쏘여요',
+      beeSwarm: '누른 자리에 벌 떼를 풀어요. {dur} 그 둘레의 적은 치유를 못 받고 조금씩 쏘여요',
       bambooLine: '누른 자리에 가로로 죽순이 솟아 적을 밀치고, 대나무 벽이 {dur} 길을 막아요. 눈덩이는 지나가요',
       ashCloud: '제 둘레에 {dur} 재 구름을 둘러요. 곁의 친구는 멀리서 날아오는 것을 덜 맞아요',
       fanWind: '고른 쪽으로 센 바람을 일으켜 적을 날려 보내요. {dur} 친구는 그 길에서 빨라지고 적의 불씨는 번져요',
@@ -404,7 +412,7 @@
         thrustAll: '창꾼 셋에게 적이 닿으면',
         manure: '덜 자란 친구 여럿이 모이면',
         barrage: '적 여럿이 모이면',
-        lullaby: '적 여럿이 다가오면',
+        lullaby: '적 여럿이 다가오면', rouse: '둘레에 씨앗이 있으면',
         fullBloom: '덜 자란 친구 여럿이 모이면'
     }
   };

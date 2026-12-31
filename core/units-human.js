@@ -184,14 +184,14 @@
       attack: { kind: 'melee', dtype: 'impact', damage: 17, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 7, prefer: 'back', onHit: { snatch: { dur: 45, ward: 240 } } },
       // hats: 제가 쓰러뜨렸거나 reach 칸 안에서 쓰러진 적의 모자를 줍는다(하나를 한 기수만). max 까지. 쓰러지면 사라진다. keep 은 마지막으로 모은 뒤 이 스텝이 지나면 사라지는 시간(0 이면 안 사라진다)
-      hats: { max: 5, reach: 3, keep: 0 },
+      hats: { max: 10, reach: 3, keep: 0 },
       skillSlots: 1, equipped: ['hatWhirl'],
       runes: [],
       packs: [{ name: '모자 회오리', skills: ['hatWhirl'], runes: [null] }],
       skills: [
-        // 모은 모자를 모두 써서 dur 스텝 동안 몸 둘레로 돌린다. every 스텝마다 둘레의 적이 맞는다. 모자 하나마다 radiusPer 칸 넓어지고 damagePer 만큼 더 아프다. 그동안 걸음이 빠르다
+        // 모은 모자를 모두 써서 dur 스텝 동안 몸 둘레로 돌린다. every 스텝마다 둘레의 적이 맞는다. 모자 하나마다 radiusPer 칸 넓어지고(가득 모아도 눈굴리기 대장의 발 구르기까지다) damagePer 만큼 더 아프다. 그동안 걸음이 빠르다
         { id: 'hatWhirl', name: '모자 회오리', use: '모은 모자를 모두 {dur} 돌려 둘레의 적을 친다. 모자가 많을수록 넓고 세다. 모자를 모아 적 한가운데로 뛰어들 때', cast: 'instant', who: 'one', windup: 6, cooldown: 300, bot: { every: 60, crowd: { radius: 2.2, reach: 4, least: 120 } },
-          p: { dur: 75, every: 10, radius: 1.6, radiusPer: 0.2, dtype: 'impact', damage: 4, damagePer: 3, speedPermille: 1200, mute: 60, ward: 240 } }
+          p: { dur: 150, every: 10, radius: 1.6, radiusPer: 0.12, dtype: 'impact', damage: 2, damagePer: 3, speedPermille: 1200, mute: 60, ward: 240 } }
       ]
     },
     // 지원: 외치고 돌아본다. 그 순간 걷거나 치거나 던지던 적이 걸린다. 곁의 숨은 적도 찾는다

@@ -326,7 +326,7 @@
         const ids = [], foes = [];
         for (const o of b.bodies) {
           if (o.team === u.team) { o.boon.song = { t: b.now + p.dur, p: p }; ids.push(o.id); continue; }
-          if (len(o.x - u.x, o.y - u.y) - o.r > p.radius) continue;
+          if (o.under > 0 || len(o.x - u.x, o.y - u.y) - o.r > p.radius) continue;   // 땅속에는 노래가 닿지 않는다
           b.addEffects(o, { slow: p.slow, slowDur: p.slowDur }, 0, 0, u);
           o.lagT = b.now + p.slowDur; o.lagP = p.lag; foes.push(o.id);
         }

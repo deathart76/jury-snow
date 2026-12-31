@@ -270,9 +270,10 @@
   function tickPotatoes(b) {
     for (let i = 0; i < b.potatoes.length; i++) {
       const q = b.potatoes[i], u = b.units[q.at];
-      if (u.alive && --q.t > 0) continue;
+      const gone = !u.alive || u.under > 0;   // 쓰러졌거나 흙에 묻히면(두더지) 고구마는 식어 사라진다
+      if (!gone && --q.t > 0) continue;
       let to = null, best = q.p.r;
-      if (u.alive && q.n > 0) {
+      if (!gone && q.n > 0) {
         for (const o of b.bodies) {   // 같은 편 가운데 이 고구마를 든 적이 없고 지금 빈손인 가장 가까운 하나(같으면 번호가 작은 쪽)
           if (o === u || !o.alive || o.air || o.team !== u.team || q.had.indexOf(o.id) >= 0 || holding(b, o)) continue;
           const d = len(o.x - u.x, o.y - u.y);
@@ -406,6 +407,144 @@
   }
 
   SB.extend({ skills: SKILLS, hooks: { unit: onUnit, tick: onTick, hit: onHit, speed: onSpeed, fall: onFall, hash: onHash, observe: onObserve, effects: onEffects, land: onLand } });
+
+  // ───────── 다섯째 묶음(도깨비불, 불나방 떼, 숯검댕이, 불여우 영웅). 그 병종이 없는 판에서는 아무 일도 하지 않는다 ─────────
+  // 화면용 사건: { k: 'lure', id, team, x, y, r, dur, ids }, { k: 'mothfire', id, x, y, r }(닿기 전에 쓰러짐), { k: 'soot', id, team, x, y, r, ids }(재 뿌리기가 떨어짐), { k: 'blaze', what: 'on'|'cool'|'end', id, dur }
+  // 새 유닛 필드: lureT·lureBy(홀려 쫓는 중), sootT(재가 묻은 것이 끝나는 스텝), blazeT·coolT·blazeP(불타오르기)
+  ST.addZoneKinds({
+    // 불나방이 떨어진 자리의 작은 불밭
+    mothfire: { kno: 130, every: 15, cap: 1, capPer: 'unit', burn: false, clear: true, burnsZones: true, burnWalls: 30, foes: { ember: 1 } }
+  });
+  // 홀릴 수 있는 적: radius 안의 다른 편. 길잡이, 공중, 들이받는 병종(ram. 붙잡은 적을 보지 않는다)은 빼고 센다
+  const lurable = (b, u, p) => b.live.filter((e) => e.team !== u.team && !e.guide && !e.air && e.atk.kind !== 'ram' && edge(u, e) <= p.radius);
+  const LURE_RETRY = 30;   // 저절로 쓰려던 홀리기에 홀릴 적이 없을 때 다시 보기까지(스텝)
+  const SKILLS5 = {
+    // 날아들기(불나방 떼): 하는 일은 와락과 같고 id 만 다르다
+    mothDash: SKILLS.rush,
+    // 홀리기: 둘레의 적이 dur 스텝 동안 이 도깨비불을 친다. 치게 하려면 보여야 하므로 그동안 드러난다
+    lure: {
+      fit(b, u, p) { return lurable(b, u, p).length > 0; },   // 손으로 누를 때. 없으면 엔진이 까닭(empty)을 알리고 재사용을 안 쓴다
+      fire(b, u, job, p) {
+        const found = lurable(b, u, p), ids = [];
+        if (!found.length) {   // 선딜 사이에 나갔거나, 저절로 쓰기가 홀릴 수 없는 것만 보고 골랐다
+          if (job.hand) return 'refund';
+          u.cds[u.castI] = LURE_RETRY;   // 저절로 쓰기는 fit 을 안 본다. 0 으로 돌려주면 선딜만 되풀이하므로 잠깐 쉰다
+          return;
+        }
+        for (const e of found) { e.lureT = b.now + p.dur; e.lureBy = u.id; e.target = -1; ids.push(e.id); }
+        b.lureOn = true;
+        // share 는 재사용만 올린다. 같은 사람의 다른 도깨비불이 벌써 잡아 둔 홀리기(선딜 포함)는 여기서 거둔다
+        for (const o of b.live) {
+          if (o === u || o.owner !== u.owner || !o.job || o.skills[o.castI].id !== 'lure') continue;
+          const hand = o.job.hand;   // 선딜을 거두면 o.job 이 비워지므로 먼저 적어 둔다
+          if (o.act === 'windup' && o.actKind === 'skill') b.dropWindup(o, 'refund');
+          if (hand) b.ev({ k: 'no', player: o.owner, skill: 'lure', why: 'cool' });   // 손으로 누른 것을 거둘 때는 까닭을 알린다(곧 share 로 재사용이 걸린다)
+          o.job = null;
+        }
+        b.shareSkill(u, 'lure', p.share);
+        b.expose(u);
+        b.unveil(u, p.dur);
+        for (const id of ids) b.tell(u, b.units[id].team, b.now + p.dur);
+        b.ev({ k: 'lure', id: u.id, team: u.team, x: u.x, y: u.y, r: p.radius + u.r, dur: p.dur, ids: ids });
+      }
+    },
+    // 재 뿌리기: 곡사로 던진다. 떨어진 뒤의 일은 land5 가 한다
+    sootCloud: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.shells.push({ id: b.nextShot++, kind: 'sootCloud', x: job.x, y: job.y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rOut, rOut: p.rOut,
+          owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
+          hit: null, lock: LOCK.bigBall, lockSteps: -1, fn: 0, fd: 1, wallMult: 1, soot: p });   // lockSteps -1: 작은 피해가 겹침 잠금을 차지해 같은 편의 큰 곡사를 헛치게 하지 않는다
+        b.expose(u);
+        b.ev({ k: 'lob', id: u.id, x: job.x, y: job.y });
+      }
+    },
+    // 불타오르기
+    blaze: {
+      fire(b, u, job, p) {
+        u.blazeT = b.now + p.dur; u.blazeP = p; u.coolT = NEVER5; b.blazeOn = true;
+        if (u.gk === 'flame') u.flame = b.R.tribe.flame.max;
+        b.expose(u);
+        b.ev({ k: 'blaze', what: 'on', id: u.id, dur: p.dur });
+      }
+    }
+  };
+
+  const NEVER5 = -9999;
+  function prey5(b, u) {
+    if (!b.lureOn || !(u.lureT >= b.now)) return null;
+    const t = b.units[u.lureBy];
+    return t.alive ? t : null;
+  }
+  function unit5(b, u, player, def) {
+    u.lureT = NEVER5; u.lureBy = -1; u.sootT = NEVER5; u.blazeT = NEVER5; u.coolT = NEVER5; u.blazeP = null;
+    if (def.moth) b.mothOn = true;
+    if ((def.skills || []).some((k) => k.id === 'lure')) b.lureOn = true;
+    if (def.attack && def.attack.onHit && def.attack.onHit.soot) b.sootOn = true;
+    if ((def.skills || []).some((k) => k.id === 'blaze')) b.blazeOn = true;
+  }
+  function tick5(b) {
+    if (b.sootOn) for (const u of b.live) if (u.sootT >= b.now && u.ember > 0 && b.now % 2 === 0) u.emberT++;   // 재가 묻은 몸의 불씨는 절반 빠르기로 닳는다
+    if (!b.blazeOn) return;
+    for (const u of b.units) {
+      if (!u.blazeP) continue;
+      if (!u.alive) { u.blazeT = u.coolT = NEVER5; u.blazeP = null; continue; }
+      if (u.blazeT >= b.now) { if (u.gk === 'flame') u.flame = b.R.tribe.flame.max; continue; }
+      if (u.coolT === NEVER5) { u.coolT = b.now + u.blazeP.cool; b.ev({ k: 'blaze', what: 'cool', id: u.id, dur: u.blazeP.cool }); }
+      if (u.coolT >= b.now) { if (u.gk === 'flame') u.flame = 0; continue; }
+      u.coolT = NEVER5; u.blazeT = NEVER5; u.blazeP = null;
+      b.ev({ k: 'blaze', what: 'end', id: u.id, dur: 0 });
+    }
+  }
+  function hit5(b, v, dmg, src, how) {
+    if (!b.blazeOn || !src.blazeP || src.team === v.team || how === 'ember') return dmg;
+    if (src.blazeT >= b.now) return Math.floor(dmg * src.blazeP.dmgPermille / 1000);
+    return src.coolT >= b.now ? Math.floor(dmg * src.blazeP.coolDmg / 1000) : dmg;
+  }
+  // 그 편에게 드러난 적인가(공격해서 드러났거나 봉화 안)
+  const shownTo = (b, t, team) => (b.teams > 2 ? t.told[team] > b.now : t.reveal > 0) || (b.beaconOn && t.litT >= b.now && t.litTeam === team);
+  function speed5(b, u, v) {
+    if (u.blazeP) { if (u.blazeT >= b.now) return v * u.blazeP.speedPermille / 1000; if (u.coolT >= b.now) return v * u.blazeP.coolSpeed / 1000; }
+    if (b.mothOn && u.def.moth && u.target >= 0 && shownTo(b, b.units[u.target], u.team)) return v * u.def.moth.litPermille / 1000;
+    return v;
+  }
+  // 불이 붙기 전에 쓰러진 불나방은 작은 불밭을 남긴다(불이 붙은 것은 엔진이 그대로 터뜨린다)
+  function fall5(b, u) {
+    u.lureT = NEVER5; u.lureBy = -1; u.sootT = NEVER5;   // 쓰러지면 걸려 있던 것이 지워진다(예비대로 다시 와도 남지 않게)
+    if (b.lureOn) for (const e of b.units) if (e.lureBy === u.id) { e.lureT = NEVER5; e.lureBy = -1; }   // 홀린 도깨비불이 쓰러지면 홀림도 끝난다
+    if (u.blazeP) { u.blazeT = u.coolT = NEVER5; u.blazeP = null; b.ev({ k: 'blaze', what: 'end', id: u.id, dur: 0 }); }
+    const M = u.def.moth;
+    if (!M || u.fuse !== -1) return;
+    b.addZone(M.zone, u.owner, u.x, u.y, { r: M.radius, dur: M.dur, by: u.id });
+    b.ev({ k: 'mothfire', id: u.id, x: u.x, y: u.y, r: M.radius });
+  }
+  // 재가 묻는다(치유를 끊는 것은 뒷일 낱말 chill 을 엔진이 처리한다)
+  function smear(b, v, steps) { v.sootT = Math.max(v.sootT, b.now + steps); b.sootOn = true; }
+  function effects5(b, v, h, by) { if (h.soot > 0 && by && by.team !== v.team) smear(b, v, h.soot); }
+  function land5(b, s) {
+    const src = b.units[s.src], M = s.kind === 'bomb' && src.def.moth, P = s.soot;
+    if (!M && !P) return;
+    const ids = [];
+    for (const v of b.live) {
+      if (v.team === s.team || v.air || v.guide || len(v.x - s.x, v.y - s.y) - v.r > s.rOut) continue;
+      if (P) { b.addEffects(v, { chill: P.chill }, 0, 0, src); smear(b, v, P.soot); }
+      b.addEmber(v, src, P ? P.ember : M.ember);
+      ids.push(v.id);
+    }
+    if (P) b.ev({ k: 'soot', id: src.id, team: s.team, x: s.x, y: s.y, r: s.rOut, ids: ids });
+  }
+  function hash5(b, add) {
+    if (b.lureOn) for (const u of b.units) { add(u.lureT); add(u.lureBy); }
+    if (b.sootOn) for (const u of b.units) add(u.sootT);
+    if (b.blazeOn) for (const u of b.units) { add(u.blazeT); add(u.coolT); }
+  }
+  function observe5(b, u, o) {
+    if (b.lureOn && u.lureT >= b.now) { o.lured = u.lureT - b.now; if (b.teams < 3) o.lureBy = u.lureBy; }   // 편이 셋 이상이면 보는 편이 도깨비불을 못 볼 수 있어 번호를 싣지 않는다
+    if (b.sootOn && u.sootT >= b.now) o.soot = u.sootT - b.now;
+    if (u.blazeT >= b.now) o.blaze = u.blazeT - b.now;
+    else if (u.coolT >= b.now) o.cooled = u.coolT - b.now;
+  }
+  SB.extend({ skills: SKILLS5, hooks: { unit: unit5, tick: tick5, hit: hit5, speed: speed5, fall: fall5, hash: hash5, observe: observe5, effects: effects5, land: land5, prey: prey5 } });
 
   const api = { skills: SKILLS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

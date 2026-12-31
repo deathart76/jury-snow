@@ -1,18 +1,18 @@
 // Jury Snow! 불꽃 진영 모형의 공통 틀. view/models.js 다음, view/models-fire.js 앞에 읽는다. 전역 이름은 window.SnowFireKit 하나.
 // 뜻: 불꽃 진영은 "불을 든 숯 사람"이 아니라 "옷을 입은 불꽃"으로 보여야 한다. 몸매·소품·동작·맞는 때는 그대로 두고 세 가지만 바꾼다.
 //  1) 몸 색: 숯빛(CHAR) 몸과 머리를 불의 노랑(FIRE)으로, 얼굴판과 배를 속불(CORE)로 칠한다. 숯색은 발받침과 소품에만 남긴다. 몸통은 불투명하다.
-//  2) 불꽃 머리: 모자·두건을 띠로 줄이고, 정수리에 단단한 노란 밑동(tuft)을 작게 올린 뒤 그 위에 반투명 불꽃(blaze)을 always 에서 얹는다.
+//  2) 불꽃 머리: 모자·두건을 띠로 줄이고, 정수리에 단단한 노란 밑동(tuft)을 작게 올린 뒤 그 위에 반투명 불꽃(blaze)을 after 에서 얹는다.
 //     반투명 불꽃은 models.js 의 fx('flame')(겹칠수록 짙어지는 물방울)와 fx('flameCore')(붉은 심)이고, 머리 위 불길 게이지(battle-tribe.js 의 flame)와 같은 것이다.
 //     그래서 flameAt 을 머리칼의 밑동(hairAt)에 두면 게이지가 머리칼이 자라는 것처럼 한 덩어리로 이어진다.
 //  3) 소품의 불(횃불, 풍등 속불)도 같은 효과(lick)로 그린다.
-// 지킬 것: 병사 한 명이 always 에서 그리는 효과 도형은 다섯 개까지(머리칼 3 = 겹 둘 + 심, 소품 2 = 겹 하나 + 심). 주황·빨강을 몸에 고정색으로 칠하지 않는다.
+// 지킬 것: 병사 한 명이 after 에서 그리는 효과 도형은 다섯 개까지(머리칼 3 = 겹 둘 + 심, 소품 2 = 겹 하나 + 심). 주황·빨강을 몸에 고정색으로 칠하지 않는다.
 //
 // 쓰는 법
 //   const F = window.SnowFireKit, HEADC = [0.02, 0.62, 0], HEADR = 0.2, SY = 0.96;
 //   M.define('id', { flameAt: F.hairAt(HEADC, HEADR, SY), ...
 //     build(k) { k.on('H').add(k.ball(HEADR, [1, SY, 1], 12), F.FIRE, HEADC);   // 머리는 FIRE, 얼굴판은 F.CORE
 //       F.band(k, HEADC, HEADR, SY); F.tuft(k, HEADC, HEADR, SY); ... },          // 모자 대신 부대 색 띠 + 머리칼 밑동(둘 다 지금 마디에 붙는다)
-//     always(p, time, s, fx) { F.blaze(p, time, s, fx, F.hairAt(HEADC, HEADR, SY), HEADR * 2, HEADR * 3, M.UNITS.id.rig, 3); },   // 너비, 높이(칸), 마디 자리, 겹 수(소품의 불이 있으면 2)
+//     after(p, time, s, fx) { F.blaze(p, time, s, fx, F.hairAt(HEADC, HEADR, SY), HEADR * 2, HEADR * 3, M.UNITS.id.rig, 3); },   // 너비, 높이(칸), 마디 자리, 겹 수(소품의 불이 있으면 2)
 //   });
 //   연기: F.smoke(fx, [x, y, z], time, s) — 굴뚝·자루처럼 불 대신 연기가 어울리는 곳(덩이 둘).
 //   소품의 불: F.lick(fx, F.carry(p, rig, ['X', 'A'], [x, y, z]), 너비, 높이, time, seed, { sheets: 1 }) — 마디를 안쪽부터 적는다(몸 B 는 저절로 더한다).
@@ -41,7 +41,7 @@ window.SnowFireKit = (() => {
     for (let i = 0; i < sheets; i++) fx('flame', at[0], at[1], at[2], [w * SHEETS[i][1], h * SHEETS[i][0] * f, w * SHEETS[i][1]], GLOW, rot);
     if (core) fx('flameCore', at[0], at[1] + 0.01, at[2], [w * 0.34, h * 0.42 * f, w * 0.34], EMBER, rot);
   };
-  // 불꽃 머리칼: always(p, time, s, fx) 에서 부른다. 가만히 있으면 끝이 일렁이고, 움직이면 뒤로 흐르고, 쓰러지면 "피식" 줄어 꺼지며 연기 한 줄이 오른다
+  // 불꽃 머리칼: after(p, time, s, fx) 에서 부른다(always 는 공격·스킬 자세보다 먼저라 크게 움직일 때 불이 떨어진다). 가만히 있으면 끝이 일렁이고, 움직이면 뒤로 흐르고, 쓰러지면 "피식" 줄어 꺼지며 연기 한 줄이 오른다
   const blaze = (p, time, s, fx, at, w, h, rig = {}, sheets = 2) => {
     const dead = s.clip === 'die', t = s.t || 0, seed = s.seed || 0;
     if (dead) { // 0.22초 만에 꺼지고, 그 자리에서 잿빛 연기(smoke) 덩이 둘이 오른다

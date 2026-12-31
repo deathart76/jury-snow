@@ -37,6 +37,8 @@
   }
   // 날고 있는 폴짝이를 지켜보다 내려앉으면(강제 이동이 끝나면) 내려앉은 효과를 낸다. 쓰러졌으면 없던 일
   function onTick(b) {
+    if (b.seedOn && b.patches.length) tickSeeds(b);
+    if (b.bores && b.bores.length) tickBores(b);
     if (b.shoots && b.shoots.length) {   // 솟기를 기다리는 죽순 줄
       const wait = [];
       for (const f of b.shoots) { if (b.now >= f.at) sproutLine(b, f); else wait.push(f); }
@@ -62,6 +64,8 @@
   }
   // 쓰러뜨린 쪽은 그 스텝에 마지막으로 피해를 넣은 병사다(엔진의 pBy)
   function onFall(b, u, by) {
+    if (u.under > 0) u.under = 0;
+    if (u.def.seed) b.plantSeed(u, 'seed', u.def.seed);
     if (u.knots > 0) setKnots(u, 0);
     if (!by || !by.alive || by.team === u.team || u.guide || !by.def.grows || by.knots >= by.def.grows.max) return;
     setKnots(by, by.knots + 1);
@@ -93,8 +97,8 @@
   function onEffects(b, v, h, by) { if (h.barb > 0 && by && by.team !== v.team && by.def.barb) addBarb(b, v, h.barb, by); }
 
   // ───────── 거름 ─────────
-  // 자랄 수 있는 아군: 게이지가 자람이고 아직 덜 자랐다
-  function canGrow(b, u, o) { return o.team === u.team && o.alive && o.gk === 'grow' && o.grow < b.R.tribe.grow.max; }
+  // 자랄 수 있는 아군: 게이지가 자람이고 아직 덜 자랐다(땅속은 뺀다)
+  function canGrow(b, u, o) { return o.team === u.team && o.alive && !(o.under > 0) && o.gk === 'grow' && o.grow < b.R.tribe.grow.max; }
   function growInside(b, u, p, x, y) { return b.bodies.filter(function (o) { return canGrow(b, u, o) && len(o.x - x, o.y - y) - o.r <= p.radius; }); }
 
   // ───────── 엔진의 저절로 표로 못 고르는 스킬의 저절로 쓰기 ─────────
@@ -104,9 +108,10 @@
   function tickAuto(b) {
     for (const u of b.live) {
       if ((b.now + u.phase) % 10 !== 0) continue;
-      const t = skillAt(u, 'autoThrust'), m = skillAt(u, 'autoGrow');
+      const t = skillAt(u, 'autoThrust'), m = skillAt(u, 'autoGrow'), s = skillAt(u, 'autoRouse');
       if (t >= 0) autoThrust(b, u, t);
       if (m >= 0) autoGrow(b, u, m);
+      if (s >= 0) autoRouse(b, u, s);
     }
   }
   // 일제히 찌르기: 창이 닿는 적을 둔 같은 사람의 창꾼이 autoThrust 명 이상이면 그들이 함께 찌른다
@@ -135,12 +140,103 @@
     }
     if (bn >= p.autoGrow) { u.job = { x: best.x, y: best.y, target: -1 }; u.castI = i; }
   }
+  // ───────── 씨앗(새순 병정) ─────────
+  // 병종 자료 seed: { r, dur, hpPermille, trample }. 쓰러지면 그 자리에 씨앗 장판이 남고 dur 스텝 뒤 한 번만 다시 돋는다(core/tribes.js 의 plantSeed).
+  // 밟히거나(trample), 불이 닿거나(burn), 삽으로 치우면(clear) 못 돋는다. 다시 뭉치는 눈으로 예비대에 든 병사는 씨앗을 안 남긴다
+  // 씨앗은 산 병사로 치지 않는다: 산 병사도 올 예비대도 없으면 씨앗이 있어도 진다
+  function tickSeeds(b) {
+    const s = b.opt.storm ? b.storm() : null;
+    for (const z of b.patches.slice()) {
+      if (z.kind !== 'seed') continue;
+      if (b.standing[z.team] === 0 && !b.hasReserve(z.team)) b.removeZone(z, 'lost');
+      else if (s && s.permille > 0 && len(z.x - s.x, z.y - s.y) > s.r) b.removeZone(z, 'storm');
+    }
+  }
+  // 다시 돋은 병사는 예비대처럼 본대를 따라간다(본대가 캠프 곁이면 그 자리에 선다)
+  function onSpawn(b, u) {
+    if (!u.def.seed) return;
+    u.barb = 0; u.barbT = -1; u.lullWard = 0; u.daredT = -9999; u.daredBy = -1; u.litT = -1;   // 죽기 전에 걸려 있던 것은 남기지 않는다
+    const p = b.players[u.owner], to = b.whereToJoin(p);
+    if (to) b.cmdGo({ type: 'amove', player: p.id, x: to.x, y: to.y }, [u]);
+  }
+  // 그 편이 볼 수 있는 씨앗: 우리 것은 모두, 상대 것은 그 자리가 시야 안일 때
+  function sprouts(team) {
+    const b = this;
+    return b.seedOn ? b.patches.filter(function (z) { return z.kind === 'seed' && (z.team === team || b.seesPoint(team, z.x, z.y)); }).map(function (z) { return { id: z.rise.unit, zone: z.id, owner: z.owner, team: z.team, x: z.x, y: z.y, r: z.r, left: Math.max(0, z.until - b.now), dur: z.until - z.born }; }) : [];
+  }
+  // 둘레의 우리 편 씨앗. 가까운 순(같으면 먼저 생긴 순)으로 max 개까지
+  function seedsNear(b, u, p) {
+    const l = b.patches.filter(function (z) { return z.kind === 'seed' && z.team === u.team && z.until > b.now + 1 && len(z.x - u.x, z.y - u.y) <= p.radius; });
+    l.sort(function (x, y) { return len(x.x - u.x, x.y - u.y) - len(y.x - u.x, y.y - u.y) || x.id - y.id; });
+    return l.slice(0, p.max);
+  }
+  function autoRouse(b, u, i) { if (freeFor(b, u, i) && seedsNear(b, u, u.skills[i].p).length >= u.skills[i].p.autoRouse) { u.job = { x: u.x, y: u.y, target: -1 }; u.castI = i; } }
+
+  // ───────── 땅굴(두더지 굴꾼) ─────────
+  // u.under 가 1 이면 땅속이다: 못 겨누고 안 맞는다(눈폭풍만 닿는다). 눈벽·구덩이·몸 밑을 지나고 바위에는 막힌다. 상대는 흙 두둑(mounds)을 본다.
+  // 가는 중(go) → 자리에 닿으면 pop 스텝 동안 흙이 들썩이고(slams 에 예고) → 솟아 둘레를 친다. 적의 불밭 밑에서는 못 솟아 온 길로 한 번 되돌아간다
+  function boreMove(u, name, dx, dy, dist, steps, p) {
+    const d = len(dx, dy) || 1;
+    u.forced = { kind: 'bore', name: name, dx: dx / d * dist / steps, dy: dy / d * dist / steps, left: steps, total: steps, p: p, bump: 0, free: true, hits: [], over: true };
+    u.vx = u.vy = 0; u.air = true;
+  }
+  function boreGo(b, u, x, y, p) { const d = len(x - u.x, y - u.y); boreMove(u, 'bore', x - u.x, y - u.y, d, Math.max(1, Math.ceil(d / p.speed * SB.util.SPS)), p); }
+  function inFire(b, u, x, y) { return b.patches.some(function (z) { return z.team !== u.team && ST.zoneKinds[z.kind].burnsZones && len(z.x - x, z.y - y) <= z.r + u.r; }); }
+  function tickBores(b) {
+    const keep = [];
+    for (const f of b.bores) {
+      const u = b.units[f.id], p = f.p;
+      if (!u.alive || !(u.under > 0)) continue;
+      if (u.forced) { keep.push(f); continue; }
+      if (f.st === 1) { surface(b, u, p); continue; }
+      keep.push(f);
+      if (!f.back && inFire(b, u, u.x, u.y)) {
+        f.back = true;
+        const x = f.x - u.x, y = f.y - u.y, d = len(x, y), n = Math.ceil(d / 0.25);
+        let k = 1;
+        while (k < n && inFire(b, u, u.x + x * k / n, u.y + y * k / n)) k++;
+        if (d > EPS) { b.ev({ k: 'bore', what: 'back', id: u.id, x: u.x, y: u.y }); boreGo(b, u, u.x + x * k / n, u.y + y * k / n, p); continue; }
+      }
+      f.st = 1;
+      boreMove(u, 'borePop', 1, 0, 0, p.pop, p);
+      b.ev({ k: 'bore', what: 'pop', id: u.id, team: u.team, x: u.x, y: u.y, r: p.radius + u.r, t: p.pop });
+    }
+    b.bores = keep;
+  }
+  // 땅 위로 나온다. 벽이나 몸과 겹치면 엔진이 여느 때처럼 밀어낸다
+  function emerge(b, u) { u.under = 0; u.air = false; u.forced = null; u.path = null; b.settle(u); }
+  function surface(b, u, p) {
+    emerge(b, u);
+    const ids = around(b, u, p, 'burrow', { stun: p.stun });
+    u.struck = b.now;
+    b.toBack(u, p.rest);
+    b.ev({ k: 'bore', what: 'out', why: 'pop', id: u.id, team: u.team, x: u.x, y: u.y, r: p.radius + u.r, ids: ids });
+  }
+  // 눈 파헤치기와 찾았다!가 땅속의 두더지를 파낸다: 멈칫하고 드러난다
+  function digUp(u, by) {
+    const f = this.bores.find(function (o) { return o.id === u.id; });
+    emerge(this, u);
+    this.addEffects(u, { stun: f.p.foundStun, reveal: f.p.foundReveal }, 0, 0, by);
+    this.ev({ k: 'bore', what: 'out', why: 'found', id: u.id, team: u.team, x: u.x, y: u.y, r: 0, ids: [], by: by.id });
+  }
+  // 그 편이 볼 수 있는 흙 두둑: 우리 것은 모두, 상대 것은 그 자리가 시야 안일 때
+  function mounds(team) {
+    const out = [];
+    if (this.bores) for (const f of this.bores) {
+      const u = this.units[f.id];
+      if (!u.alive || !(u.under > 0) || (u.team !== team && !this.seesPoint(team, u.x, u.y))) continue;
+      out.push({ id: u.id, owner: u.owner, team: u.team, x: u.x, y: u.y, r: u.r, dx: u.forced ? u.forced.dx : 0, dy: u.forced ? u.forced.dy : 0, pop: f.st === 1, left: f.st === 1 && u.forced ? u.forced.left : -1 });
+    }
+    return out;
+  }
+
   // 새 장치가 있는 판만 켠다(없는 판의 진행과 hash 는 그대로다)
   function onUnit(b, u, player, def) {
-    u.knots = 0; u.barb = 0; u.barbT = -1;
+    u.knots = 0; u.barb = 0; u.barbT = -1; u.under = 0;
+    if (def.seed) b.seedOn = true;
     if (def.grows) b.knotOn = true;
     if (def.barb) b.barbOn = true;
-    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoThrust || k.p.autoGrow); })) b.sproutAutoOn = true;
+    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoThrust || k.p.autoGrow || k.p.autoRouse); })) b.sproutAutoOn = true;
   }
   function onObserve(b, u, o) {
     if (u.def.grows) o.knots = u.knots;
@@ -149,6 +245,8 @@
   function onHash(b, add) {
     if (b.knotOn) for (const u of b.units) add(u.knots);
     if (b.barbOn) for (const u of b.units) { add(u.barb); add(u.barbT); }
+    if (b.seedOn) for (const u of b.units) add(u.rose ? 1 : 0);
+    if (b.bores) { add(b.bores.length); for (const f of b.bores) { add(f.id); add(f.st); add(f.back ? 1 : 0); add(f.x); add(f.y); const m = b.units[f.id].forced; add(b.units[f.id].under); add(m ? m.left : -1); } }
     if (b.shoots) { add(b.shoots.length); for (const f of b.shoots) { add(f.id); add(f.at); add(f.x); add(f.y); } }
     if (!b.leaps) return;
     add(b.leaps.length);
@@ -197,6 +295,31 @@
           b.strike(u, t, u.atk.damage * p.damagePermille / 1000, p.dtype, { stun: p.stun }, false, 1, 1);
           b.from = '';
           b.ev({ k: 'thrust', id: u.id, target: t.id });
+        }
+      },
+      // 깨우기: 둘레 radius 칸의 우리 편 씨앗을 max 개까지 바로 돋운다. 없으면 쓰지 않는다
+      rouse: {
+        fit(b, u, p) { return seedsNear(b, u, p).length > 0; },
+        fire(b, u, job, p) {
+          const l = seedsNear(b, u, p);
+          if (!l.length) return 'refund';
+          for (const z of l) z.until = b.now + 1;
+          b.expose(u);
+          b.ev({ k: 'rouse', id: u.id, x: u.x, y: u.y, r: p.radius, zones: l.map(function (z) { return z.id; }), ids: l.map(function (z) { return z.rise.unit; }) });
+        }
+      },
+      // 땅굴 파기(손): 고른 자리까지 땅속으로 가서 솟는다
+      burrow: {
+        warn: true,
+        canStart(b, u, job, p) { return len(job.x - u.x, job.y - u.y) >= p.minRange; },
+        fire(b, u, job, p) {
+          const to = b.clampSpot(job.x, job.y, u.r);
+          if (u.ember > 0) b.clearEmber(u);   // 흙에 묻혀 불씨가 꺼진다
+          u.reveal = 0; u.showT = 0; u.told.fill(0); u.lastAct = b.now; u.target = -1;
+          u.under = 1;
+          (b.bores || (b.bores = [])).push({ id: u.id, p: p, st: 0, back: false, x: u.x, y: u.y });   // x, y 는 들어간 자리
+          b.ev({ k: 'bore', what: 'in', id: u.id, team: u.team, x: u.x, y: u.y });
+          boreGo(b, u, to.x, to.y, p);
         }
       },
       // 꽃가루 구름: 고른 자리에 장판 pollen
@@ -296,7 +419,7 @@
       heave: {
         fire(b, u, job, p) {
           const sk = u.skills[u.castI], t = job.target >= 0 ? b.units[job.target] : null;
-          if (!t || !t.alive || t.team === u.team) return 'refund';
+          if (!t || !t.alive || t.team === u.team || t.under > 0) return 'refund';   // 선딜 사이에 땅속에 든 적은 못 든다
           b.expose(u);
           if (edge(u, t) > sk.range + b.R.attack.meleeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
           if (!b.canHeave(t, p)) { b.ev({ k: 'heave', what: 'hot', id: u.id, target: t.id }); return 'half'; }   // 뜨거워서 못 든다
@@ -360,7 +483,130 @@
         }
       }
     },
-    hooks: { unit: onUnit, tick: onTick, hit: onHit, effects: onEffects, fall: onFall, hash: onHash, observe: onObserve }
+    methods: { digUp: digUp, mounds: mounds, sprouts: sprouts },
+    hooks: { unit: onUnit, spawn: onSpawn, tick: onTick, hit: onHit, effects: onEffects, fall: onFall, hash: onHash, observe: onObserve }
+  });
+
+  // ───────── 다섯째 묶음의 장치: 자장가(풀피리꾼), 활짝 피우기(슬라임 영웅) ─────────
+  // 새 병종이 있는 판만 켠다(lullOn, bloomOn). 없는 판의 진행과 hash 는 그대로다
+  // 화면용 사건: { k: 'lullaby', what: 'on'(r, t) | 'pulse'(x, y, r, ids) | 'sleep'(to, t) | 'wake'(to) | 'end'(cut), id }, { k: 'bloom', id, x, y, r, ids }
+  const hasSkill = function (def, id) { return (def.skills || []).some(function (k) { return k.id === id; }); };
+  function onUnit5(b, u, player, def) {
+    u.lullSong = 0; u.songP = null; u.lull = 0; u.lullT = 0; u.lullAt = -9999; u.lullWard = 0; u.nap = 0; u.napBy = -1;
+    if (hasSkill(def, 'lullaby')) b.lullOn = true;
+    if (hasSkill(def, 'fullBloom')) b.bloomOn = true;
+  }
+  // 조는 적은 맞으면 깬다
+  function onHit5(b, v, dmg, src, how) {
+    if (b.lullOn && v.nap > 0 && dmg > 0 && src.team !== v.team) {
+      v.nap = 0; v.stun = 0;
+      if (v.tiredNext) b.tire(v);   // 멈칫 뒤로 미뤄 둔 썰매의 지침을 푼다(버텨라 북과 같다). 안 풀면 다시는 돌격하지 못한다
+      b.ev({ k: 'lullaby', what: 'wake', id: v.napBy, to: v.id });
+    }
+    return dmg;
+  }
+  function onFall5(b, u) {
+    if (u.lullSong > 0) b.ev({ k: 'lullaby', what: 'end', id: u.id, cut: true });
+    u.lullSong = 0; u.nap = 0; u.lull = 0;
+  }
+  function pulse(b, u, p) {
+    const ids = [];
+    for (const e of b.bodies) {
+      if (e.team === u.team || !e.alive || e.under > 0 || edge(u, e) > p.radius) continue;
+      if (e.nap > 0 || e.lullWard > b.now || b.now - e.lullAt < p.every) continue;   // 여럿이 불어도 한 적에게는 every 스텝에 한 겹
+      const hot = e.gk === 'flame' && e.flame * 100 > b.R.tribe.flame.max * p.hot;
+      e.lullAt = b.now; e.lullT = p.hold;
+      e.lull = Math.min(hot ? p.max - 1 : p.max, e.lull + 1);
+      b.addEffects(e, { slow: p.slow * e.lull, slowDur: p.every + 5 }, 0, 0, u);
+      ids.push(e.id);
+      if (e.lull < p.max) continue;
+      const was = e.stun;
+      b.setStun(e, p.sleep);
+      if (was > 0 || e.stun !== p.sleep) continue;   // 남의 멈칫 중이거나 멈칫 면역 따위로 안 걸렸으면 겹을 남겨 두고 다음 박에 다시 본다
+      e.nap = p.sleep; e.napBy = u.id; e.lull = 0; e.lullWard = b.now + p.sleep + p.ward;
+      b.ev({ k: 'lullaby', what: 'sleep', id: u.id, to: e.id, t: p.sleep });
+    }
+    b.ev({ k: 'lullaby', what: 'pulse', id: u.id, x: u.x, y: u.y, r: p.radius + u.r, ids: ids });
+  }
+  function tickLull(b) {
+    for (const u of b.live) {
+      if (u.nap > 0 && u.stun !== --u.nap) u.nap = 0;   // 졸음은 제가 건 멈칫에만 묶인다. 다른 길로 풀리면 함께 지운다
+      if (u.lullT > 0 && --u.lullT === 0) u.lull = 0;
+    }
+    for (const u of b.live) {
+      if (!(u.lullSong > 0)) continue;
+      const p = u.songP;
+      if (u.stun > 0 || u.forced || u.muteT > 0) { u.lullSong = 0; b.ev({ k: 'lullaby', what: 'end', id: u.id, cut: true }); continue; }
+      if (u.cd < 2) u.cd = 2;   // 부는 동안은 쏘지 않는다(제 콩알로 졸린 적을 깨우지 않게)
+      if (--u.lullSong % p.every === 0) pulse(b, u, p);
+      if (u.lullSong === 0) b.ev({ k: 'lullaby', what: 'end', id: u.id });
+    }
+  }
+  // 자장가의 저절로 쓰기. 가까운 아군이 불고 있거나 불려는 중이면 겹쳐 불지 않고 기다린다
+  function lulling(o) { return o.lullSong > 0 || ((!!o.job || (o.act === 'windup' && o.actKind === 'skill')) && o.skills[o.castI].id === 'lullaby'); }
+  function tickLullAuto(b) {
+    for (const u of b.live) {
+      if ((b.now + u.phase) % 10 !== 0) continue;
+      const i = u.skills.findIndex(function (k) { return k.id === 'lullaby' && k.auto; });
+      if (i < 0 || !freeFor(b, u, i)) continue;
+      const p = u.skills[i].p;
+      if (b.bodies.some(function (o) { return o !== u && o.team === u.team && lulling(o) && len(o.x - u.x, o.y - u.y) <= p.radius; })) continue;
+      let n = b.marks(u.team).filter(function (w) { return edge(u, w) <= p.autoRange; }).length;
+      for (const e of b.bodies) if (e.team !== u.team && edge(u, e) <= p.autoRange && b.visible(u.team, e)) n++;
+      if (n < p.autoCount) continue;
+      u.job = { x: u.x, y: u.y, target: -1 }; u.castI = i;
+    }
+  }
+  function youngAround(b, u, p) { return b.bodies.filter(function (o) { return o !== u && o.team === u.team && o.alive && !(o.under > 0) && o.gk === 'grow' && o.grow < p.young && len(o.x - u.x, o.y - u.y) - o.r <= p.radius; }); }
+  // 활짝 피우기의 저절로 쓰기(엔진의 틈을 따른다)
+  function tickBloom(b) {
+    for (const u of b.live) {
+      if ((b.now + u.phase) % 10 !== 0) continue;
+      const i = skillAt(u, 'autoBloom');
+      if (i < 0 || !freeFor(b, u, i)) continue;
+      const p = u.skills[i].p;
+      if (youngAround(b, u, p).length < p.autoBloom) continue;
+      if (!b.bodies.some(function (e) { return e.team !== u.team && len(e.x - u.x, e.y - u.y) <= p.foeNear && b.visible(u.team, e); })) continue;
+      u.job = { x: u.x, y: u.y, target: -1 }; u.castI = i;
+    }
+  }
+  function onTick5(b) {
+    if (b.lullOn) { tickLull(b); tickLullAuto(b); }
+    if (b.bloomOn) tickBloom(b);
+  }
+  function onHash5(b, add) {
+    if (b.lullOn) for (const u of b.units) { add(u.lullSong); add(u.lull); add(u.lullT); add(u.lullAt); add(u.lullWard); add(u.nap); }
+  }
+  function onObserve5(b, u, o) {
+    if (b.lullOn) { if (u.lull > 0) o.lull = u.lull; if (u.nap > 0) o.nap = u.nap; if (u.lullSong > 0) o.lullSong = u.lullSong; }
+  }
+
+  SB.extend({
+    skills: {
+      // 자장가: 켜면 p.dur 스텝 동안 분다. 일은 tickLull 이 한다
+      lullaby: {
+        fire(b, u, job, p) {
+          u.lullSong = p.dur; u.songP = p;
+          b.expose(u);
+          b.ev({ k: 'lullaby', what: 'on', id: u.id, r: p.radius + u.r, t: p.dur });
+        }
+      },
+      // 활짝 피우기: 둘레의 아군을 가득 자라게 하고 조금 고친다. 자라거나 나을 아군이 없으면 쓰지 않는다
+      fullBloom: {
+        fit(b, u, p) { return youngAround(b, u, Object.assign({}, p, { young: Infinity })).some(function (o) { return o.grow < b.R.tribe.grow.max || (p.healPermille > 0 && o.hp < o.maxHp && o.chill <= 0); }); },
+        fire(b, u, job, p) {
+          const list = youngAround(b, u, Object.assign({}, p, { young: Infinity }));
+          if (!list.length) return 'refund';
+          for (const o of list) {
+            o.grow = b.R.tribe.grow.max;
+            if (p.healPermille > 0 && o.chill <= 0) b.addHeal(o, Math.floor(o.maxHp * p.healPermille / 1000), u);
+          }
+          b.expose(u);
+          b.ev({ k: 'bloom', id: u.id, x: u.x, y: u.y, r: p.radius, ids: list.map(function (o) { return o.id; }) });
+        }
+      }
+    },
+    hooks: { unit: onUnit5, tick: onTick5, hit: onHit5, fall: onFall5, hash: onHash5, observe: onObserve5 }
   });
 
   // 장판 종류 셋(봄비, 꽃밭, 나무 그늘). 자료는 core/units-sprout.js 에 있다

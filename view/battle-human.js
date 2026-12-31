@@ -80,7 +80,7 @@
     // 모형에 넘길 값(view/models-human.js 가 읽는다)
     of(u, s, dt) {
       const t = b.now / SPS, out = {};
-      if (u.def.hats) { out.hats = u.hats; if (u.hatT >= b.now) { out.whirl = u.hatN; out.whirlR = 1 + 0.1 * u.hatN; } }
+      if (u.def.hats) { out.hats = u.hats; if (u.hatT >= b.now) { out.whirl = u.hatN; out.whirlR = 1 + 0.075 * u.hatN; /* 규칙의 반지름(1.6 + 모자마다 0.12)과 같은 비율 */ } }
       if (u.def.hide) out.tuck = ease(s, 'tuck', u.dug > 0 ? 1 : 0, 14, dt);
       if (u.def.yut) out.yut = u.yut;
       if (u.type === 'tugTeam') out.pull = ease(s, 'pull', ropes.some((q) => q.id === u.id && q.ids.length && t - q.t < ROPE_SEC) ? 1 : 0, 12, dt);

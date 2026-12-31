@@ -81,7 +81,7 @@
       k.on('X').add(k.facet(k.ball(0.105, [1.1, 0.9, 1], 7)), ASH, [SWEEP.hand[0] + 0.03, SWEEP.hand[1] + 0.13, SWEEP.hand[2]]); if (k.near) k.add(k.ball(0.04, [1, 0.7, 1], 6), SOOT, [SWEEP.hand[0] + 0.07, SWEEP.hand[1] + 0.2, SWEEP.hand[2] - 0.03]);
       k.on('L').mitt([0.14, 0.44, -0.34], -1, [0, 0, 20], 0.85);
     },
-    always(p, time, s, fx) { // 손에 든 재 뭉치의 불씨와, 자루 주둥이에서 새는 옅은 연기
+    after(p, time, s, fx) { // 손에 든 재 뭉치의 불씨와, 자루 주둥이에서 새는 옅은 연기
       const rig = M.UNITS.sootThrower.rig; FK.smoke(fx, FK.carry(p, rig, [], [-0.2, 0.9, 0]), time, s, { r: 0.13, rise: 0.55, hex: ['#5f5a69', '#8a8594'] });
       if (s.clip !== 'die' && p.X.sx > 0.5) FK.lick(fx, FK.carry(p, rig, ['X', 'A'], [SWEEP.hand[0] + 0.03, SWEEP.hand[1] + 0.17, SWEEP.hand[2]]), 0.16, 0.22, time, s.seed || 0, { sheets: 1 });
       const fast = s.clip === 'move' || s.moving; p.S.rz += Math.sin(time * (fast ? 15.7 : 2.2)) * (fast ? 5 : 1.5); }, // 자루는 걸음마다 덜렁인다
