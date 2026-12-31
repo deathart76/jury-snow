@@ -459,6 +459,27 @@
         b.ev({ k: 'lob', id: u.id, x: job.x, y: job.y });
       }
     },
+    // 불꼬리 질주: 불똥 달리기와 같은 길(한 줄을 치고 튀어 넘어간다)에 불 자국을 깐다
+    tailDash: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.strikeLine(u, job.x, job.y, p, 'tailDash', { ember: p.ember });
+        for (let i = 1; i <= p.zones; i++) { const at = b.clampSpot(u.x + u.fx * p.dist * i / (p.zones + 1), u.y + u.fy * p.dist * i / (p.zones + 1), p.zoneR); b.addZone(p.zone, u.owner, at.x, at.y, { r: p.zoneR, dur: p.zoneDur, by: u.id }); }
+        b.dash(u, u.fx, u.fy, p, 'jump', true);
+        u.forced.over = true; u.air = true;
+      }
+    },
+    // 여우불: 곡사로 던진다. 떨어진 뒤 불씨를 터뜨리는 일은 land5 의 pop 이 한다
+    foxFire: {
+      warn: true,
+      fire(b, u, job, p) {
+        b.shells.push({ id: b.nextShot++, kind: 'foxFire', x: job.x, y: job.y, sx: u.x, sy: u.y, t: p.flight, dur: p.flight, rIn: p.rIn, rOut: p.rOut,
+          owner: u.owner, team: u.team, src: u.id, type: u.type, base: p.damage, dtype: p.dtype, buff: b.dmgBuff(u), low: u.hill < 0,
+          hit: null, lock: LOCK.leap, fn: 0, fd: 1, wallMult: 1, pop: p.pop, sear: p.sear });
+        b.expose(u);
+        b.ev({ k: 'lob', id: u.id, x: job.x, y: job.y });
+      }
+    },
     // 불타오르기
     blaze: {
       fire(b, u, job, p) {
@@ -521,7 +542,23 @@
   // 재가 묻는다(치유를 끊는 것은 뒷일 낱말 chill 을 엔진이 처리한다)
   function smear(b, v, steps) { v.sootT = Math.max(v.sootT, b.now + steps); b.sootOn = true; }
   function effects5(b, v, h, by) { if (h.soot > 0 && by && by.team !== v.team) smear(b, v, h.soot); }
+  // 여우불이 떨어졌다: 둘레의 적에게 붙은 불씨를 한꺼번에 터뜨린다. 사건 { k: 'foxFire', id, team, x, y, r, ids 터진 적, ns 저마다 터진 겹, burnt 치유가 막힌 적 }
+  function popEmber(b, s) {
+    const src = b.units[s.src], ids = [], ns = [], burnt = [];
+    b.from = 'foxFire';
+    for (const v of b.live) {
+      if (v.team === s.team || v.air || v.guide || v.under > 0 || len(v.x - s.x, v.y - s.y) - v.r > s.rOut) continue;
+      if (s.sear > 0) { v.pChill = Math.max(v.pChill, s.sear); burnt.push(v.id); }   // 데어서 막히는 것이라 냉기를 막는 것(안티프리즈)으로는 못 피한다
+      if (!(v.ember > 0)) continue;
+      ids.push(v.id); ns.push(v.ember);
+      b.addDamage(v, v.ember * s.pop * 10, src, 'skill');
+      b.clearEmber(v);
+    }
+    b.from = '';
+    b.ev({ k: 'foxFire', id: src.id, team: s.team, x: s.x, y: s.y, r: s.rOut, ids: ids, ns: ns, burnt: burnt });
+  }
   function land5(b, s) {
+    if (s.pop > 0) { popEmber(b, s); return; }
     const src = b.units[s.src], M = s.kind === 'bomb' && src.def.moth, P = s.soot;
     if (!M && !P) return;
     const ids = [];

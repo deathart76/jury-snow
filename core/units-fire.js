@@ -318,16 +318,22 @@
     {
       id: 'fireHero', no: 218, name: '불여우 영웅', tier: 3, price: 1300, hand: 3, tribe: 'fire', group: 'own', hero: true,
       body: { size: 'L', radius: 0.65, weight: 5, hp: 580, armor: 1, speed: 4.6, accel: 22, sight: 9, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 34, range: 0.6, cooldown: 26, windup: 8, backswing: 8,
+      attack: { kind: 'sweep', dtype: 'impact', damage: 30, range: 0.6, cooldown: 26, windup: 8, backswing: 8,
         radius: 1.2, acquire: 6, prefer: 'near', onHit: { knock: 0.4, stun: 4, ember: 2 } },
       trail: { minSpeed: 4.0, every: 6, zone: 'trail', radius: 0.8, dur: 60 },
-      skillSlots: 1, equipped: ['blaze'],
+      skillSlots: 3, equipped: ['blaze'],
       runes: [],
-      packs: [{ name: '불타오르기', skills: ['blaze'], runes: [null] }],
+      packs: [{ name: '재빠른 불여우', skills: ['blaze', 'tailDash', 'foxFire'], runes: [null] }],
       skills: [
         // 즉시: dur 스텝 동안 불길이 끝까지 차 있고 걸음 ×speedPermille, 주는 피해 ×dmgPermille. 끝나면 cool 스텝 동안 불길 0, 걸음 ×coolSpeed, 주는 피해 ×coolDmg
         { id: 'blaze', name: '불타오르기', use: '잠깐 불길을 끝까지 올려 빠르고 세게 몰아친다. 끝나면 한동안 약해지니 때를 골라서', cast: 'instant', who: 'one', windup: 4, cooldown: 900, auto: true, autoWhen: 'crowd',
-          p: { dur: 150, cool: 240, speedPermille: 1300, dmgPermille: 1300, coolSpeed: 850, coolDmg: 800, autoCount: 3, autoRange: 3 } }
+          p: { dur: 150, cool: 240, speedPermille: 1300, dmgPermille: 1300, coolSpeed: 850, coolDmg: 800, autoCount: 3, autoRange: 3 } },
+        // 불꼬리 질주: 고른 쪽으로 길이 range(몸 가장자리에서), 너비 width 의 줄에 선 적을 치고 불씨를 ember 겹 붙인 뒤, 그 줄을 따라 dist 칸 달려 끝에 선다(눈벽과 몸을 넘는다). 길에는 불 자국 장판을 zones 개 남긴다
+        { id: 'tailDash', name: '불꼬리 질주', use: '고른 쪽으로 적 사이를 꿰뚫고 내달리며 할퀴고 불씨를 붙인다. 지나간 길에는 불길이 남는다. 뭉친 무리를 들락날락할 때', cast: 'dir', who: 'one', windup: 4, cooldown: 270, bot: { line: { reach: 6, half: 0.9, least: 120 } },
+          p: { dtype: 'impact', damage: 26, range: 6, width: 1.6, ember: 2, dist: 6, speed: 18, zone: 'trail', zones: 3, zoneR: 0.8, zoneDur: 90, backswing: 0 } },
+        // 여우불: 고른 자리에 떨어져 rOut 칸 안의 적을 치고, 붙어 있던 불씨를 한 겹에 pop 만큼 한꺼번에 터뜨린다. 터진 불씨는 사라진다. 불씨가 없던 적까지 sear 스텝 동안 치유가 막힌다
+        { id: 'foxFire', name: '여우불', use: '고른 자리에 여우불을 떨어뜨려 적의 몸에 붙은 불씨를 한꺼번에 터뜨린다. 데인 적은 한동안 치유를 받지 못한다. 서로 고쳐 주며 버티는 무리에게', cast: 'point', who: 'one', range: 8, windup: 9, cooldown: 360, bot: { crowd: { radius: 2.2, reach: 8, least: 120 } },
+          p: { dtype: 'impact', damage: 24, flight: 18, rIn: 2.5, rOut: 2.5, pop: 11, sear: 120, backswing: 6 } }
       ]
     }
   ];

@@ -348,7 +348,8 @@ window.SnowModels = (() => {
     }
     if (u.always) u.always(p, time, s, fx);
     const blink = (time * 0.31 + (s.seed || 0)) % 1; if (blink > 0.965) p.E.sy = 0.12;
-    if ((act === 'attack' || act === 'skill' || (['flare', 'find', 'appear', 'win', 'raise', 'song', 'dropped', 'loom', 'slam', 'jump', 'patch'].includes(act) && u[act])) && t < u.dur[act]) u[act](p, t, s, fx, out);
+    if (clip === 'kit') { const o = u.kits && u.kits[s.kit]; if (o) o.clip(p, t, s, fx, out); }   // 영웅의 새 스킬(battle-herokit.js)
+    else if ((act === 'attack' || act === 'skill' || (['flare', 'find', 'appear', 'win', 'raise', 'song', 'dropped', 'loom', 'slam', 'jump', 'patch'].includes(act) && u[act])) && t < u.dur[act]) u[act](p, t, s, fx, out);
     else if (clip === 'hit') {
       const a = key(t, [[0, 0], [0.04, 1, 'out'], [0.12, 1], [0.3, 0]]);
       squash(p.B, 1 - a * 0.17); p.B.x -= a * 0.07; p.B.rz += a * 13; p.H.rz += a * 9; p.T.y += a * 0.05; p.E.sy = a > 0.2 ? 0.2 : 1; p.E.sz = 1 + a * 0.25; out.flash = t < 0.08 ? 0.6 : 0.6 * (1 - span(t, 0.1, 0.2));

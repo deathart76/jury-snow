@@ -280,7 +280,7 @@
       speed(b, u, p, v) { return u.alone ? v * p.speedPermille / 1000 : v; }
     }
   };
-  const AIMED = { bigIcicle: 1, weakIcicle: 1, deepThorn: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
+  const AIMED = { bigIcicle: 1, weakIcicle: 1, deepThorn: 1, gunslinger: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
   const SONG = { chargeDrum: 1, holdDrum: 1 };   // 가락(치는 동안 둘레 아군이 받는 것)
   // 돌격 가락을 받은 병사는 밀림·멈칫이 없다. 버팀 가락은 받는 순간 풀어 줄 뿐이다
   function steady(u) { return u.drumT > 0 && !u.drumP.cut; }
@@ -1076,7 +1076,7 @@
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
-  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1, marble: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1, sootCloud: 1 };
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1, marble: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1, sootCloud: 1, giantBall: 1, foxFire: 1 };
 
   class Battle {
     constructor(cfg) {
@@ -3268,7 +3268,7 @@
       const out = [];
       for (const u of this.bodies) {
         if (u.under > 0 && u.forced && u.forced.name === 'borePop') { const f = u.forced, r = f.p.radius + u.r; out.push({ id: u.id, team: u.team, x: u.x, y: u.y, rIn: r, rOut: r, t: f.left, dur: f.total, bore: true }); continue; }   // 두더지가 솟을 자리. 그 자리가 보이는 편에게만 그린다
-        const sk = u.hero ? u.skills.find(function (k) { return k.id === 'hopSlam'; }) : null;
+        const sk = u.hero ? u.skills.find(function (k) { return k.id === 'hopSlam' || k.id === 'descend'; }) : null;
         if (!sk) continue;
         const p = sk.p, f = u.forced, dur = sk.windup + p.flight;
         if (f && f.kind === 'leap') out.push({ id: u.id, team: u.team, x: u.x + f.dx * f.left, y: u.y + f.dy * f.left, rIn: p.rIn, rOut: p.rOut, t: f.left, dur: dur });
@@ -4203,7 +4203,7 @@
     }
     // 받는 피해 +, 받는 피해 -, 주는 피해 - 는 저마다 가장 센 것 하나만 듣는다(겹침 규칙 1). 비율 피해('weak')는 받는 피해 +로 커지지 않는다
     addDamage(v, dmg, src, how, base) {
-      if (v.under > 0) return;   // 땅속에는 눈폭풍 말고는 안 닿는다
+      if (v.under > 0 || (v.forced && v.forced.name === 'descend')) return;   // 땅속과 하늘 높이 뛰어오른 몸(강림)에는 눈폭풍 말고는 안 닿는다
       for (const h of HOOKS.hit) dmg = h(this, v, dmg, src, how);
       if (this.finale >= 0) dmg = Math.floor(dmg * this.R.finale.permille / 1000);
       if (src && src.owner >= 0) { const more = this.stormMight(src.owner); if (more) dmg = Math.floor(dmg * (1000 + more) / 1000); }
@@ -4500,7 +4500,7 @@
       if (this.now < S.stages[0].from || this.now % S.every !== 0) return;
       const s = this.storm();
       for (const u of this.live) {
-        if (len(u.x - s.x, u.y - s.y) <= s.r) continue;
+        if (len(u.x - s.x, u.y - s.y) <= s.r || u.stormProof >= this.now) continue;   // stormProof: 눈보라를 견디는 몸(안티프리즈)
         const dmg = Math.max(1, Math.floor(u.maxHp * s.permille * S.every / (1000 * SPS)));
         if (!u.guide) this.count(u.owner, u.type, 'stormLoss', Math.max(0, Math.min(dmg, u.hp - u.pd)) / u.maxHp * u.price);
         u.pd += dmg; u.ph = 0;   // 폭풍 속에서는 같은 스텝에 받은 치유도 붙지 않는다
@@ -4568,8 +4568,8 @@
     }
     breakFlask(u, x, y, fell) {
       const k = this.R.items.kinds.blizzard, hit = this.bodies.filter(function (o) { return o.team !== u.team && o.alive && len(o.x - x, o.y - y) - o.r <= k.radius; });
-      for (const o of hit) if (k.slow > o.pSlow || (k.slow === o.pSlow && k.dur > o.pSlowT)) { o.pSlow = k.slow; o.pSlowT = k.dur; }
-      for (const o of hit) { o.pStun = Math.max(o.pStun, k.stun); this.addDamage(o, this.harm(u, o, k.damage, 'impact', 0, false, 1, 1), u, 'flask'); }
+      for (const o of hit) if (!(o.stormProof >= this.now) && (k.slow > o.pSlow || (k.slow === o.pSlow && k.dur > o.pSlowT))) { o.pSlow = k.slow; o.pSlowT = k.dur; }   // 눈보라를 견디는 몸은 느려지지도 얼지도 않는다. 맞는 피해는 같다
+      for (const o of hit) { if (!(o.stormProof >= this.now)) o.pStun = Math.max(o.pStun, k.stun); this.addDamage(o, this.harm(u, o, k.damage, 'impact', 0, false, 1, 1), u, 'flask'); }
       u.flask = null;
       this.flaskEv('burst', u, x, y, { ids: hit.map(function (o) { return o.id; }), fell: fell });
     }

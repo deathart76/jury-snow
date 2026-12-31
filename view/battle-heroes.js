@@ -188,7 +188,7 @@
     for (const u of b.live) {
       if (!human(u) || !shown(u)) continue;
       const p = at(u);
-      if (u.def.aura) H.aura(crowd, { x: p.x, z: p.z, radius: u.def.aura.radius, time: t, kind: u.def.persona });
+      if (u.def.aura && !(u.boon && u.boon.care && u.boon.care.t >= b.now)) H.aura(crowd, { x: p.x, z: p.z, radius: u.def.aura.radius, time: t, kind: u.def.persona });
       if (u.heroOn !== 'escort') continue;
       const P = u.skills[0].p, left = Math.max(0, (u.heroT - b.now) / SPS);
       const list = jumps.filter((q) => q.id === u.id && shown(b.units[q.to])).map((q) => Object.assign({ n: q.n, t: age(q) }, at(b.units[q.to])));

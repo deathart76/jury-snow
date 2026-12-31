@@ -338,7 +338,12 @@
         if (u.def.noReturn && (army.length <= FEW || (foes.length && worth(army) > worth(foes) * WON))) this.heroBack[u.id] = false;
         if (!this.heroBack[u.id]) continue;
         if (u.hp >= u.maxHp * Math.min(care.full, v.R.camp.capPermille / 1000 - 0.02) || (!heal && !near.length)) { this.heroBack[u.id] = false; continue; }
-        if (heal) { if (dist(u, v.camp) > 2 && u.order.type !== 'move') this.say('move', [u], { x: v.camp.x, y: v.camp.y }); this.hold(v, u, 6); continue; }
+        if (heal) {
+          const wing = dist(u, v.camp) > 8 && !u.job && u.stun <= 0 && u.skills.find(function (k, i) { return k.bot && k.bot.travel && u.cds[i] <= 0; });   // 단숨에 멀리 가는 스킬이 있으면 그것으로 빠진다
+          if (wing) this.say('skill', [u], { skill: wing.id, x: v.camp.x, y: v.camp.y });
+          else if (dist(u, v.camp) > 2 && u.order.type !== 'move') this.say('move', [u], { x: v.camp.x, y: v.camp.y });
+          this.hold(v, u, 6); continue;
+        }
         const c = mid(near), d = dist(u, c) || 1;
         this.say('move', [u], { x: u.x + (u.x - c.x) / d * 4, y: u.y + (u.y - c.y) / d * 4 });
         this.hold(v, u, 20);
@@ -642,6 +647,11 @@
           const c = hint.crowd, p = this.crowdAt(foes, [], c.radius, by[id], c.reach);
           if (p && p.value >= c.least) cast(id, by[id].filter(function (u) { return dist(u, p) < c.reach && (!c.pals || army.filter(function (o) { return o !== u && dist(o, u) - o.r <= c.radius; }).length >= c.pals); }), { x: p.x, y: p.y });
         }
+        else if (hint.travel) {   // 단숨에 멀리 가는 스킬: 무리에서 떨어졌으면 무리 한가운데로(합류할 때, 진지에서 나을 만큼 낫고 돌아올 때)
+          const u = by[id][0], pals = army.filter(function (o) { return !o.hero && dist(o, v.camp) > 8; }), c = pals.length >= 3 && !(this.heroBack && this.heroBack[u.id]) ? mid(pals) : null;
+          if (c && dist(u, c) > hint.travel.far) cast(id, [u], { x: c.x, y: c.y });
+        }
+        else if (hint.cold) cast(id, by[id].filter(function (u) { return u.slow > 0 || u.chill > 0 || (v.storm && v.storm.r > 0 && dist(u, v.storm) > v.storm.r); }));
         else if (hint.near) {   // 곁의 적 하나를 찍는 스킬: 닿는 적 가운데 가장 값진 쪽
           let who = null, prey = null;
           for (const u of by[id]) for (const e of foes) if (!e.guide && gap(u, e) <= hint.near.reach && (!prey || val(e) > val(prey))) { who = u; prey = e; }

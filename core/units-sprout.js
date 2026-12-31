@@ -348,16 +348,24 @@
     {
       id: 'flowerHero', no: 116, name: '슬라임 영웅', tier: 3, price: 1300, hand: 3, hero: true, tribe: 'sprout', group: 'own',
       body: { size: 'L', radius: 0.70, weight: 5, hp: 850, armor: 2, speed: 3.5, accel: 24, sight: 9, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 30, range: 5.5, cooldown: 24, windup: 6, backswing: 6,
+      attack: { kind: 'direct', dtype: 'snow', damage: 37, range: 5.5, cooldown: 24, windup: 6, backswing: 6,
         projSpeed: 15, acquire: 7, prefer: 'near', onHit: { slow: 20, slowDur: 30 }, splash: { radius: 1, num: 1, den: 2 }, kite: 4 },
       trail: { minSpeed: 1, every: 18, zone: 'bloom', radius: 1.2, dur: 210 },
-      skillSlots: 1, equipped: ['fullBloom'],
+      skillSlots: 3, equipped: ['fullBloom'],
       runes: [],
-      packs: [{ name: '활짝 피우기', skills: ['fullBloom'], runes: [null] }],
+      packs: [{ name: '말랑 대장', skills: ['fullBloom', 'gulp', 'boing'], runes: [null] }],
       skills: [
         // 둘레의 아군(자람 게이지)을 바로 가득 자라게 하고 조금 고친다. 저절로는 덜 자란 아군이 autoBloom 명 넘게 둘레에 있고 적이 foeNear 칸 안에 있을 때
         { id: 'fullBloom', name: '활짝 피우기', use: '둘레의 아군을 한꺼번에 꽃 피운다. 크게 맞붙기 바로 앞에', cast: 'instant', who: 'one', windup: 12, cooldown: 900, auto: true,
-          p: { radius: 5, healPermille: 80, autoBloom: 4, young: 66000, foeNear: 8, backswing: 8 } }
+          p: { radius: 5, healPermille: 80, autoBloom: 4, young: 66000, foeNear: 8, backswing: 8 } },
+        // 꿀꺽 삼키기: dur 스텝 동안 몸에서 radius 칸 안으로 들어온 적의 눈덩이(직사, dtype 'snow')를 max 개까지 삼킨다. 불씨가 붙은 것·고드름·구슬은 못 삼킨다
+        // 하나마다 제 체력이 heal 만큼 찬다. 그동안에도 걷고 던진다. 멈칫하면 끊긴다
+        // 그동안 douse 스텝마다 몸에서 wet 칸 안의 아군(저도)에게 붙은 불씨를 꺼 준다
+        { id: 'gulp', name: '꿀꺽 삼키기', use: '몸을 부풀려 둘레로 날아오는 눈덩이를 삼키고 그만큼 기운을 차린다. 불붙은 것은 못 삼키지만, 촉촉한 몸으로 둘레 아군의 불씨를 꺼 준다. 끝나면 끈적하게 뱉어 둘레의 적을 치고 한동안 공격을 느리게 한다. 눈덩이가 쏟아지는 앞줄에서', cast: 'instant', who: 'one', windup: 8, cooldown: 600, bot: { crowd: { radius: 4, reach: 7, least: 200, pals: 3 } },
+          p: { dur: 150, radius: 3, max: 40, heal: 4, douse: 8, wet: 6.5, spitR: 3.5, dtype: 'impact', damage: 24, per: 1, slow: 30, slowDur: 90, glue: 350, glueDur: 120, backswing: 0 } },
+        // 통통 튀기: 고른 쪽으로 dist 칸씩 hops 번 튄다(눈벽과 몸을 넘는다). 내려앉을 때마다 몸에서 radius 칸 안의 적을 치고 느리게 하고, 그 자리에 꽃길(장판 zone)을 둔다
+        { id: 'boing', name: '통통 튀기', use: '고른 쪽으로 통통 튀어 들어가며 내려앉을 때마다 둘레를 치고 끈적하게 느리게 한다. 내려앉은 자리에는 꽃길이 남는다. 앞줄을 밀고 들어갈 때', cast: 'dir', who: 'one', windup: 8, cooldown: 420, bot: { line: { reach: 7, half: 1.4, least: 140 } },
+          p: { hops: 3, dist: 2.3, speed: 7, radius: 1.5, dtype: 'impact', damage: 24, slow: 40, slowDur: 45, glue: 500, glueDur: 150, zone: 'bloom', zoneR: 1.4, zoneDur: 210, backswing: 0 } }
       ]
     }
   ]);

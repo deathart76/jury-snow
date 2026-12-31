@@ -622,6 +622,118 @@
     hooks: { unit: onUnit5, tick: onTick5, hit: onHit5, fall: onFall5, hash: onHash5, observe: onObserve5 }
   });
 
+  // ───────── 슬라임 영웅의 스킬 둘: 꿀꺽 삼키기(gulp), 통통 튀기(boing) ─────────
+  // 그 스킬이 든 판만 켠다(gulpOn, boingOn). 없는 판의 진행과 hash 는 그대로다
+  // 화면용 사건: { k: 'gulp', what: 'on'(x, y, r, dur) | 'eat'(x, y 삼킨 자리, n 지금까지 삼킨 수) | 'end'(n, cut), id }
+  //   'douse'(ids 불씨가 꺼진 아군) | 'spit'(x, y, r, ids 끈적해진 적, n 삼킨 수). 끈적한 동안은 observe 의 glue(남은 스텝)
+  //   통통 튀기는 뜀마다 dash 사건의 kind 'jump' 와 land 사건의 skill 'boing'(x, y, r, ids, n 남은 뜀)을 낸다. 끊기면 { k: 'boing', what: 'cut', id }
+  function onUnit6(b, u, player, def) {
+    u.gulpT = 0; u.gulpP = null; u.gulpN = 0; u.glueT = 0; u.glueP = 0; u.glueN = 0;
+    if (hasSkill(def, 'gulp')) b.gulpOn = true;
+    if (hasSkill(def, 'boing') && !b.boings) b.boings = [];
+  }
+  // 적이 던진 눈덩이만 삼킨다. 고드름과 구슬 같은 단단한 것, 불씨가 붙은 뜨거운 것은 못 삼킨다
+  function edible(s) { return s.dtype === 'snow' && !(s.hit && s.hit.ember > 0); }
+  // 촉촉한 몸: 둘레 아군에게 붙은 불씨를 끈다(저도 꺼진다)
+  function douse(b, u, reach) {
+    const ids = [];
+    for (const o of b.live) if (o.team === u.team && o.ember > 0 && len(o.x - u.x, o.y - u.y) - o.r <= reach) { b.clearEmber(o); ids.push(o.id); }
+    if (ids.length) b.ev({ k: 'gulp', what: 'douse', id: u.id, ids: ids });
+  }
+  // 끈적임: 공격 재사용이 덜 돈다(선딜과 후딜은 그대로). 엔진이 이 스텝의 재사용을 이미 한 칸 줄인 뒤다
+  function glue(b, ids, p) { if (p.glue > 0) for (const id of ids) { const o = b.units[id]; o.glueT = Math.max(o.glueT, p.glueDur); o.glueP = p.glue; } }
+  function tickGlue(b) {
+    for (const u of b.live) {
+      if (!(u.glueT > 0)) continue;
+      if (--u.glueT === 0) { u.glueN = 0; continue; }
+      u.glueN += u.glueP;
+      if (u.glueN >= 1000 && u.cd > 0) { u.glueN -= 1000; u.cd++; }
+    }
+  }
+  // 다 삼켰으면 퉤 뱉는다: 둘레의 적을 치고(삼킨 수만큼 더) 끈적하게 만든다. 멈칫하거나 쓰러져 끊기면 못 뱉는다
+  function spit(b, u) {
+    const p = u.gulpP; if (!(p.spitR > 0)) return;
+    const ids = around(b, u, { radius: p.spitR, dtype: p.dtype, damage: p.damage + p.per * u.gulpN }, 'gulp', { slow: p.slow, slowDur: p.slowDur });
+    glue(b, ids, p); b.expose(u);
+    b.ev({ k: 'gulp', what: 'spit', id: u.id, x: u.x, y: u.y, r: p.spitR + u.r, ids: ids, n: u.gulpN });
+  }
+  function endGulp(b, u, cut) { u.gulpT = 0; if (!cut) spit(b, u); b.ev({ k: 'gulp', what: 'end', id: u.id, n: u.gulpN, cut: cut }); }
+  function tickGulp(b) {
+    const open = [];
+    for (const u of b.live) {
+      if (!(u.gulpT > 0)) continue;
+      if (u.stun > 0 || --u.gulpT === 0 || u.gulpN >= u.gulpP.max) { endGulp(b, u, u.stun > 0); continue; }
+      if (u.gulpP.douse > 0 && u.gulpT % u.gulpP.douse === 0) douse(b, u, u.gulpP.wet);
+      open.push(u);
+    }
+    if (!open.length || !b.shots.length) return;
+    const keep = [];
+    for (const s of b.shots) {
+      const u = edible(s) ? open.find(function (o) { return o.team !== s.team && o.gulpN < o.gulpP.max && len(s.x - o.x, s.y - o.y) <= o.gulpP.radius + o.r; }) : null;
+      if (!u) { keep.push(s); continue; }
+      u.gulpN++;
+      b.credit(u.id, 'guard', s.base);
+      if (u.gulpP.heal > 0 && u.chill <= 0 && u.hp < u.maxHp) b.addHeal(u, u.gulpP.heal * 10, u);
+      b.ev({ k: 'gulp', what: 'eat', id: u.id, x: s.x, y: s.y, n: u.gulpN });
+    }
+    b.shots = keep;
+  }
+  // 한 번 튄다. hop 은 지금 뛰는 강제 이동(엔진의 것)이라, 남의 밀림이나 멈칫으로 바뀌면 끊긴 것을 안다
+  function hopOn(b, u, f) {
+    b.dash(u, f.dx, f.dy, f.p, 'jump', true);
+    u.forced.over = true; u.air = true;
+    f.hop = u.forced; f.left--;
+  }
+  function tickBoing(b) {
+    if (!b.boings || !b.boings.length) return;
+    const keep = [];
+    for (const f of b.boings) {
+      const u = b.units[f.id], h = f.hop, p = f.p;
+      if (!u.alive) continue;
+      if (u.forced === h) { keep.push(f); continue; }
+      if (!h.done && h.left > 0 && (u.forced || u.stun > 0)) { b.ev({ k: 'boing', what: 'cut', id: u.id }); continue; }   // 뜬 채로 맞아 떨어졌다: 내려앉는 효과가 없다
+      const ids = around(b, u, p, 'boing', { slow: p.slow, slowDur: p.slowDur });
+      if (p.glue > 0) glue(b, ids, p);
+      u.struck = b.now;
+      if (p.zone) b.addZone(p.zone, u.owner, u.x, u.y, { r: p.zoneR, dur: p.zoneDur, by: u.id });
+      b.ev({ k: 'land', skill: 'boing', id: u.id, x: u.x, y: u.y, r: p.radius + u.r, ids: ids, n: f.left });
+      if (f.left > 0 && !u.forced && u.stun <= 0) { hopOn(b, u, f); keep.push(f); }
+    }
+    b.boings = keep;
+  }
+  function onHash6(b, add) {
+    if (b.gulpOn) for (const u of b.units) { add(u.gulpT); add(u.gulpN); }
+    if (b.gulpOn || b.boings) for (const u of b.units) { add(u.glueT); add(u.glueN); }
+    if (b.boings) { add(b.boings.length); for (const f of b.boings) { add(f.id); add(f.left); } }
+  }
+  SB.extend({
+    skills: {
+      gulp: {
+        fire(b, u, job, p) {
+          u.gulpT = p.dur; u.gulpP = p; u.gulpN = 0;
+          b.expose(u);
+          b.ev({ k: 'gulp', what: 'on', id: u.id, x: u.x, y: u.y, r: p.radius + u.r, dur: p.dur });
+        }
+      },
+      boing: {
+        warn: true,
+        fire(b, u, job, p) {
+          b.face(u, job.x, job.y);
+          const f = { id: u.id, p: p, dx: u.fx, dy: u.fy, left: p.hops, hop: null };
+          hopOn(b, u, f);
+          b.boings.push(f);
+        }
+      }
+    },
+    hooks: {
+      unit: onUnit6,
+      tick: function (b) { if (b.gulpOn) tickGulp(b); if (b.gulpOn || b.boings) tickGlue(b); tickBoing(b); },
+      fall: function (b, u) { if (u.gulpT > 0) endGulp(b, u, true); },
+      hash: onHash6,
+      observe: function (b, u, o) { if (u.gulpT > 0) o.gulp = u.gulpT; if (u.glueT > 0) o.glue = u.glueT; }
+    }
+  });
+
   // 장판 종류 셋(봄비, 꽃밭, 나무 그늘). 자료는 core/units-sprout.js 에 있다
   ST.addZoneKinds(SU.TRIBE_ZONES.sprout);
 
