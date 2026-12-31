@@ -353,7 +353,7 @@
       for (let j = 0; j < rows; j++) for (let i = 0; i < n - (j ? 1 : 0); i++) { const k = ((i + 0.5 + j * 0.5) / n - 0.5) * 2 * w.hl; crowd.fx('block', w.x + w.ux * k, (0.27 + j * 0.46) * up * (w.hp < 0.25 ? 0.7 : 1), w.y + w.uy * k, [w.hl * 2 / n * 0.98, 0.5 * up, w.ht * 1.9], b.now - w.seen > 3 ? ((i + j) % 2 ? '#c3d2ea' : '#cddaf0') : (i + j) % 2 ? '#e3eefc' : '#ffffff', [0, yaw, 0]); }
     }
     for (const [p, i] of V.prints) { const foe = p.team !== me; if (foe && !(b.printSeen(me, p) && (seenAt(p.x, p.y) || G.noFog))) continue; crowd.foot(p.x, p.y, i.yaw, i.side, 1 - (b.now + alpha - p.born) / (p.until - p.born), foe); }
-    for (const f of b.flares) if (f.team === me) crowd.zone({ x: f.x, z: f.y, radius: f.r * 1.1, hex: '#fff3c4', alpha: 0.5 * clamp((f.until - b.now) / 20, 0, 1) });
+    for (const f of b.flares) if (f.team === me && !b.patches.some((z) => z.flare === f)) crowd.zone({ x: f.x, z: f.y, radius: f.r * 1.1, hex: '#fff3c4', alpha: 0.5 * clamp((f.until - b.now) / 20, 0, 1) });
   }
 
   // 화면에서 보아 벽 바로 뒤에 선 병사가 있나

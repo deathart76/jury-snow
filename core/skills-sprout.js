@@ -35,7 +35,9 @@
     u.struck = b.now;
     b.ev({ k: 'land', skill: 'leap', id: u.id, x: u.x, y: u.y, r: p.radius + u.r, ids: ids });
   }
-  // 날고 있는 폴짝이를 지켜보다 내려앉으면(강제 이동이 끝나면) 내려앉은 효과를 낸다. 쓰러졌으면 없던 일
+  // 날고 있는 폴짝이를 지켜보다 내려앉으면(엔진이 그 뜀을 제 힘으로 끝내면: 다 갔거나 판의 끝·바위에 막혔다) 내려앉은 효과를 낸다. 쓰러졌으면 없던 일.
+  // 뜀이 밖에서 끊겼으면(멈칫·졸음에 걸렸다, 밀치기·끌기가 뜀을 덮었다) 내려앉는 효과도 없다. 뜀을 끊는 것이 반격 수단이다(2026-12-31, 리뷰 S2B-08).
+  // 가리는 법: 기록이 그 뜀의 강제 이동(f)을 들고 있고, 엔진의 endSlides 가 제 힘으로 끝낸 미끄러짐에만 done 을 적는다
   function onTick(b) {
     if (b.seedOn && b.patches.length) tickSeeds(b);
     if (b.bores && b.bores.length) tickBores(b);
@@ -50,7 +52,8 @@
     for (const f of b.leaps) {
       const u = b.units[f.id];
       if (!u.alive) continue;
-      if (u.forced) { keep.push(f); continue; }
+      if (u.forced === f.f) { keep.push(f); continue; }
+      if (!f.f.done) continue;   // 끊긴 뜀: 효과 없이 기록만 지운다
       land(b, u, f.p);
     }
     b.leaps = keep;
@@ -105,13 +108,17 @@
   // 엔진의 틈(10 스텝마다, 손이 비고 쿨이 찬 유닛, 저절로를 켠 사람, 손으로 쓸 몫은 남김)을 그대로 따른다
   function freeFor(b, u, i) { return u.slot >= 0 && !u.job && u.stun <= 0 && !u.forced && u.fuse < 0 && u.act !== 'windup' && u.order.type !== 'move' && u.order.type !== 'follow' && u.cds[i] <= 0 && b.autoOn(u.owner, u.slot, u.skills[i].id) && !b.saved(u, i); }
   function skillAt(u, key) { return u.skills.findIndex(function (k) { return k.auto && k.p[key] > 0; }); }
+  // 꽃가루 구름의 저절로 쓰기: 쓸 수 있으면 쓴다(겨눌 것이 없다)
+  function autoPollen(b, u, i) { if (freeFor(b, u, i)) { u.job = { x: u.x, y: u.y, target: -1 }; u.castI = i; } }
+  const PUFF16 = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239], [0, 1], [-0.3827, 0.9239], [-0.7071, 0.7071], [-0.9239, 0.3827], [-1, 0], [-0.9239, -0.3827], [-0.7071, -0.7071], [-0.3827, -0.9239], [0, -1], [0.3827, -0.9239], [0.7071, -0.7071], [0.9239, -0.3827]];   // 열여섯 방위(core/tribes.js 의 DIR16 과 같다)
   function tickAuto(b) {
     for (const u of b.live) {
       if ((b.now + u.phase) % 10 !== 0) continue;
-      const t = skillAt(u, 'autoThrust'), m = skillAt(u, 'autoGrow'), s = skillAt(u, 'autoRouse');
+      const t = skillAt(u, 'autoThrust'), m = skillAt(u, 'autoGrow'), s = skillAt(u, 'autoRouse'), q = skillAt(u, 'autoPollen');
       if (t >= 0) autoThrust(b, u, t);
       if (m >= 0) autoGrow(b, u, m);
       if (s >= 0) autoRouse(b, u, s);
+      if (q >= 0) autoPollen(b, u, q);
     }
   }
   // 일제히 찌르기: 창이 닿는 적을 둔 같은 사람의 창꾼이 autoThrust 명 이상이면 그들이 함께 찌른다
@@ -236,7 +243,7 @@
     if (def.seed) b.seedOn = true;
     if (def.grows) b.knotOn = true;
     if (def.barb) b.barbOn = true;
-    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoThrust || k.p.autoGrow || k.p.autoRouse); })) b.sproutAutoOn = true;
+    if ((def.skills || []).some(function (k) { return k.p && (k.p.autoThrust || k.p.autoGrow || k.p.autoRouse || k.p.autoPollen); })) b.sproutAutoOn = true;
   }
   function onObserve(b, u, o) {
     if (u.def.grows) o.knots = u.knots;
@@ -322,10 +329,16 @@
           boreGo(b, u, to.x, to.y, p);
         }
       },
-      // 꽃가루 구름: 고른 자리에 장판 pollen
+      // 꽃가루 구름: 겨누지 않는다. 제 둘레 start 칸에서 송이 puffs 개가 서로 다른 쪽(열여섯 방위)으로 떠가기 시작한다. 첫 방향은 쓴 스텝과 병사 번호로 정해진다(같은 판은 같은 쪽).
+      // 싸우는 기술이 아니라 쓴 병사를 드러내지 않는다(저절로 서른 초마다 쓰므로 그때마다 자리가 들키면 안 된다)
       pollenCloud: {
-        warn: true,
-        fire(b, u, job, p) { b.addZone(p.zone, u.owner, job.x, job.y, { r: p.radius, dur: p.dur, by: u.id }); b.expose(u); }
+        fire(b, u, job, p) {
+          const base = Math.floor(SB.util.mulberry32((b.now * 131 + u.id * 977 + 5) >>> 0)() * 16) % 16, v = p.drift / SB.util.SPS;
+          for (let i = 0; i < p.puffs; i++) {
+            const h = (base + Math.round(i * 16 / p.puffs)) % 16, at = b.clampSpot(u.x + PUFF16[h][0] * p.start, u.y + PUFF16[h][1] * p.start, p.radius);
+            b.addZone(p.zone, u.owner, at.x, at.y, { r: p.radius, dur: p.dur, by: u.id, drift: { h: h, v: v, every: p.turn } });
+          }
+        }
       },
       // 가시 깊이 박기: 고른 적에게 피해를 주고 가시를 가득 쌓는다
       deepThorn: {
@@ -444,7 +457,7 @@
           if (t && t.alive !== false && len(t.x - u.x, t.y - u.y) > EPS) { dx = t.x - u.x; dy = t.y - u.y; b.face(u, t.x, t.y); }   // 저절로 쓰면 적 쪽으로
           b.dash(u, dx, dy, p, 'jump', true);
           u.forced.over = true; u.air = true;
-          (b.leaps || (b.leaps = [])).push({ id: u.id, p: p });
+          (b.leaps || (b.leaps = [])).push({ id: u.id, p: p, f: u.forced });   // f: 이 뜀의 강제 이동(끊겼는지 가린다)
         }
       },
       // 콩깍지 창(손): 고른 쪽으로 한 줄의 적을 꿰뚫고 느리게 한다
@@ -466,7 +479,7 @@
           b.face(u, job.x, job.y);
           b.dash(u, job.x - u.x, job.y - u.y, Object.assign({}, p, { dist: d < p.dist ? d : p.dist }), 'jump', true);
           u.forced.over = true; u.air = true;
-          (b.leaps || (b.leaps = [])).push({ id: u.id, p: p });
+          (b.leaps || (b.leaps = [])).push({ id: u.id, p: p, f: u.forced });   // f: 이 뜀의 강제 이동(끊겼는지 가린다)
         }
       },
       // 가지 휩쓸기(손): 고른 쪽 부채꼴의 적을 멀리 밀어낸다(눈 끼얹기와 같은 부채꼴 틀)

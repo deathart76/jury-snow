@@ -75,7 +75,7 @@
 //   관측의 pits 는 보이는 구덩이만, rollers 는 시야 안의 것만, shells 의 boulder·bigBoulder 는 안개 속이어도 모두 들어 있다
 // ■ 방향 스킬(cast 'dir': 굴리기, 긴 낚싯줄, 꿰뚫는 고드름)은 skill {x,y} 의 그 점 쪽으로 나간다. 거리는 상관없다(걸어가지 않는다)
 // ■ 눈토끼 영웅(rules.md 13.8절): 한 사람에 한 마리, 영웅만 있는 부대는 못 만든다(checkArmy 가 까닭을 돌려준다). 병사(영웅과 길잡이를 뺀 유닛)가 없고 들어올 예비대도 없는 편은 바로 진다
-//   영웅은 처음에 없고 첫 예비대와 함께 온다(RULES.reserve.heroWave). 오기 전에는 b.reserves 에 unit 'rabbitHero' 로 들어 있고 b.heroes() 에는 없다
+//   영웅은 처음에 없고 첫 예비대로 온다(RULES.reserve.heroWave). 그 무리는 다른 부대의 첫 무리보다 일찍 온다(heroStep). 오기 전에는 b.reserves 에 unit 'rabbitHero' 로 들어 있고 b.heroes() 에는 없다
 //   b.heroes() → [{ id, owner, team, alive, wait(부활까지 남은 스텝. 살아 있거나 부활이 없으면 0), total(부활에 걸리는 스텝), canReturn(부활을 기다리는 중) }]
 //   b.skillState(사람, 유닛 번호 배열?) → 칸마다 스킬마다 한 줄 [{ slot(길잡이는 -1), unit, skill, name, ready(지금 쓸 수 있는 수), count(그 스킬을 든 수), wait(가장 먼저 되는 유닛의 남은 스텝, 0 이면 준비됨), cooldown, canAuto, auto }]
 //   b.autoOn(사람, 칸, 스킬 id) → 자동으로 쓰는지. players[].auto[칸] 은 그 칸에서 하나라도 켜져 있으면 true
@@ -1214,6 +1214,9 @@
         });
         if (k > 0 && got.length) { for (const u of got) hold(u, wave); wave++; }
       }
+      // 영웅이 든 첫 무리는 일찍 온다. 당긴 만큼은 다음 무리에 되돌린다(썰매 편지와 같은 셈)
+      const p = all.length ? this.players[all[0].owner] : null, first = V.heroStep;
+      if (p && first < V.earliestStep && all.some(function (u) { return u.hero && u.inReserve && u.wave === 0; })) { p.nextCall = first; p.early = V.earliestStep - first; }
     }
     makeUnit(player, slot, def, pick) {
       const R = this.R, B = def.body;
@@ -3250,7 +3253,7 @@
         let stop = o.stop;
         if (!stop && f.bump) stop = this.bumpFriend(u, f);
         if (!stop && f.kind === 'slide') stop = this.slideHit(u, f);
-        if ((stop || f.left <= 0) && u.forced === f) { u.forced = null; if (f.over) u.air = u.under > 0; }
+        if ((stop || f.left <= 0) && u.forced === f) { f.done = true; u.forced = null; if (f.over) u.air = u.under > 0; }   // done: 엔진이 제 힘으로 끝낸 미끄러짐(다 갔거나 막혔다). 멈칫이나 밀림에 끊긴 것과 가릴 때 본다
       }
     }
 
@@ -5015,9 +5018,9 @@
       const row = function (list, wait) { for (const r of b.bySlot(list)) out.push({ wave: wave, slot: r.slot, unit: r.unit, count: r.count, wait: wait }); wave++; };
       for (const c of p.reserveCall) row(c.list, Math.max(0, c.at + 1 - this.now));
       if (!this.opt.autoReserve) return out;
-      let wait = Math.max(0, p.nextCall - this.now);
+      let wait = Math.max(0, p.nextCall - this.now), late = p.early;   // late: 당겨 온 만큼 그다음 무리에 되돌릴 몫
       const left = b.reserveLeft(owner), last = Array.from(new Set(left.map(function (u) { return u.wave; }))).sort(function (x, y) { return x - y; });
-      for (const k of last) { const l = left.filter(function (u) { return u.wave === k; }); if (l.length) { row(l, wait + V.arriveDelay + 1); wait += V.callCooldown; } }
+      for (const k of last) { const l = left.filter(function (u) { return u.wave === k; }); if (l.length) { row(l, wait + V.arriveDelay + 1); wait += V.callCooldown + late; late = 0; } }
       return out;
     }
 

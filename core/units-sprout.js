@@ -22,8 +22,8 @@
     bees: { every: 15, cap: 1, burn: true, clear: false, foes: { chill: 20, hurt: 12 } },
     // 가시밭: 찔레지기의 가시밭 깔기가 남긴다. 안의 적은 느려지고, 움직이는 동안 찔린다(hurtMove 는 내부 정수, 보이는 값 2). 서 있으면 안 찔린다. 불이 닿으면 타고 삽으로 치운다. 병사 하나에 하나
     thorns: { kno: 101, every: 10, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { slow: 35, slowDur: 15, hurtMove: 50 } },
-    // 꽃가루 구름: 꽃가루꾼이 남긴다. 안의 적은 every 스텝마다 재채기한다(멈칫과 드러남). 불이 닿으면 터져 안의 모든 병사(편을 가리지 않는다)가 다친다(burst.damage 는 내부 정수, 보이는 값 6). 병사 하나에 하나
-    pollen: { kno: 100, every: 45, cap: 1, capPer: 'unit', burn: true, clear: true, foes: { stun: 5, reveal: 60 }, burst: { damage: 60 } },
+    // 꽃가루 구름: 꽃가루꾼이 날린 송이. 떠 있는 동안 그 편에게 둘레(r + sight 칸)가 보인다. 병사 하나에 cap 송이, 한 사람에 모두 합쳐 capAll 송이. 안의 적은 every 스텝마다 재채기한다(멈칫과 드러남). 불이 닿으면 터져 안의 모든 병사(편을 가리지 않는다)가 다친다(burst.damage 는 내부 정수, 보이는 값 6. 송이마다 따로 터지되, 같은 스텝에 함께 터진 송이들 사이에서 한 병사는 한 번만 다친다)
+    pollen: { kno: 100, every: 45, cap: 3, capPer: 'unit', capAll: 12, burn: true, clear: true, foes: { stun: 5, reveal: 60 }, burst: { damage: 60 }, sight: 2.4 },
     // 씨앗: 새순 병정이 쓰러진 자리. 하는 일은 되살아남뿐이다(core/tribes.js 의 rise). 불이 닿으면 타고 삽으로 치운다
     seed: { kno: 140, every: 30, burn: true, clear: true }
   };
@@ -242,7 +242,7 @@
           p: { reachPlus: 0.8, damagePermille: 1500, stun: 6, dtype: 'impact', backswing: 8, autoThrust: 3 } }
       ]
     },
-    // 지원: 꽃가루를 뿜어 재채기시킨다. 평타에 맞은 적은 드러난다
+    // 지원: 꽃가루를 날려 보낸다. 꽃가루는 스스로 떠가며 퍼지고(어디로 갈지는 고를 수 없다) 지나는 둘레를 보여 준다. 닿은 적은 재채기한다. 평타에 맞은 적은 드러난다
     {
       id: 'pollener', no: 112, name: '꽃가루꾼', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'help',
       body: { size: 'S', radius: 0.40, weight: 2, hp: 101, armor: 0, speed: 2.24, accel: 16, sight: 8, line: 2, slides: false },
@@ -250,11 +250,12 @@
         projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { reveal: 90 }, kite: 3.5 },
       skillSlots: 1, equipped: ['pollenCloud'],
       runes: [],
-      packs: [{ name: '꽃가루 뿜기', skills: ['pollenCloud'], runes: [null] }],
+      packs: [{ name: '꽃가루 날리기', skills: ['pollenCloud'], runes: [null] }],
       skills: [
-        // 손으로 겨눠 쓴다(저절로 없음)
-        { id: 'pollenCloud', name: '꽃가루 구름', use: '고른 자리에 꽃가루를 뿜어 그 안의 적이 재채기하게 한다. 쏘려는 적과 숨은 적에게. 불이 닿으면 터진다', cast: 'point', who: 'one', range: 6, windup: 12, cooldown: 660, bot: { every: 360, crowd: { radius: 2.6, reach: 6, least: 140 } },
-          p: { zone: 'pollen', radius: 2.6, dur: 150, backswing: 8 } }
+        // 겨누지 않는다(저절로도 쓴다: core/skills-sprout.js 의 autoPollen). 제 둘레에서 송이 puffs 개가 서로 다른 쪽으로 drift 칸/초로 떠가며 퍼지고 dur 스텝 남는다.
+        // 어디로 갈지는 판의 난수가 정하고 turn 스텝마다 조금씩 틀어진다(플레이어가 고르지 못한다). 송이마다 그 편에게 둘레가 보인다(장판 pollen 의 sight)
+        { id: 'pollenCloud', name: '꽃가루 구름', use: '꽃가루를 날려 보낸다. 꽃가루는 둥실둥실 떠가며 퍼지고, 지나는 곳이 환히 보인다. 닿은 적은 재채기한다. 어디로 갈지는 고를 수 없다. 불이 닿으면 터진다', cast: 'instant', who: 'one', windup: 12, cooldown: 900, auto: true,
+          p: { zone: 'pollen', radius: 2.0, dur: 900, puffs: 3, drift: 0.45, turn: 60, start: 1.0, autoPollen: 1, backswing: 8 } }
       ]
     },
     // 사수: 큰 몸 잡이. 같은 적에게 가시가 박힐수록 더 아프다(barb)

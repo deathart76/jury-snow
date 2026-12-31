@@ -173,7 +173,7 @@
   function addGrow(b, u, n) { u.grow = Math.max(0, Math.min(b.R.tribe.grow.max, u.grow + n)); }
   function onHash(b, add) {
     if (b.tribeOn) for (const u of b.units) { add(u.flame); add(u.grow); add(u.fought); add(u.contactT); }
-    for (const z of b.patches) { add(z.id); add(z.kno); add(z.owner); add(z.by); add(z.x); add(z.y); add(z.r); add(z.until); add(z.rise ? z.rise.tr : -1); }
+    for (const z of b.patches) { add(z.id); add(z.kno); add(z.owner); add(z.by); add(z.x); add(z.y); add(z.r); add(z.until); add(z.rise ? z.rise.tr : -1); if (z.drift) { add(z.drift.h); add(z.drift.n); add(z.drift.next); } }
     if (b.rootOn) for (const u of b.units) { add(u.rooted ? 1 : 0); add(u.rootN); add(u.uprootT); add(u.rootAge); add(u.rootZone); add(u.rootCold); }
     if (b.barkOn) for (const u of b.units) { add(u.bark); add(u.barkT); }   // 나무껍질이 한 번이라도 생긴 판에서만 넣는다(껍질이 없는 판의 요약값은 그대로)
     if (b.trailOn) for (const u of b.units) add(u.trailN);
@@ -309,6 +309,7 @@
       if (b.patches.indexOf(z) < 0) continue;   // 앞의 장판이 이 장판을 지웠다
       if (b.now >= z.until) { b.removeZone(z, 'time'); continue; }
       if (z.p.follow !== undefined && !follow(b, z)) continue;
+      if (z.drift) driftZone(b, z);
       const K = zoneKinds[z.kind], age = b.now - z.born, due = K.tick && K.every > 0 && age > 0 && age % K.every === 0;
       if (!z.rise && !due) continue;
       const inside = b.zoneInside(z);
@@ -316,11 +317,27 @@
       if (due) { if (K.burnsZones) burnOthers(b, z); if (K.washes) washOthers(b, z); K.tick(b, z, inside); }
     }
   }
+  // 떠다니는 장판(p.drift = { h, v, every }): 스텝마다 열여섯 방위 가운데 h 쪽으로 v 칸씩 간다. every 스텝마다 방향이 한 칸(22.5도) 틀어지거나 그대로다. 판의 가장자리에서는 튕긴다.
+  // 어느 쪽으로 틀지는 장판 번호와 몇 번째 틀기인지로 정해진다(같은 판은 같은 길). 플레이어가 고르지 못한다. 바람이 생기면 여기서 그 방향을 더한다
+  const DIR16 = [[1, 0], [0.9239, 0.3827], [0.7071, 0.7071], [0.3827, 0.9239], [0, 1], [-0.3827, 0.9239], [-0.7071, 0.7071], [-0.9239, 0.3827], [-1, 0], [-0.9239, -0.3827], [-0.7071, -0.7071], [-0.3827, -0.9239], [0, -1], [0.3827, -0.9239], [0.7071, -0.7071], [0.9239, -0.3827]];
+  function driftZone(b, z) {
+    const d = z.drift, F = b.field;
+    if (b.now >= d.next) {
+      const q = SB.util.mulberry32((z.id * 9973 + d.n * 131 + 17) >>> 0)();
+      d.h = (d.h + (q < 1 / 3 ? 15 : q < 2 / 3 ? 0 : 1)) % 16; d.n++; d.next = b.now + d.every;
+    }
+    let x = z.x + DIR16[d.h][0] * d.v, y = z.y + DIR16[d.h][1] * d.v;
+    if (x < z.r || x > F.w - z.r) { d.h = (24 - d.h) % 16; x = Math.min(F.w - z.r, Math.max(z.r, x)); }   // 좌우의 끝에서 튕긴다
+    if (y < z.r || y > F.h - z.r) { d.h = (16 - d.h) % 16; y = Math.min(F.h - z.r, Math.max(z.r, y)); }   // 위아래의 끝에서 튕긴다
+    z.x = x; z.y = y;
+    if (z.flare) { z.flare.x = x; z.flare.y = y; }
+  }
   // 장판이 유닛을 따라다닌다(p.follow = 유닛 id). 그 유닛이 쓰러졌으면 장판이 사라지고 거짓을 돌려준다
   function follow(b, z) {
     const u = b.units[z.p.follow];
     if (!u || !u.alive) { b.removeZone(z, 'owner'); return false; }
     z.x = u.x; z.y = u.y;
+    if (z.flare) { z.flare.x = z.x; z.flare.y = z.y; }
     return true;
   }
   // 겹치는 적 장판 가운데 burn 이 참인 것을 지운다
@@ -359,9 +376,19 @@
       const mine = this.patches.filter(function (z) { return z.kind === kind && z.owner === id && (!perUnit || z.by === by); });
       for (let i = 0; i < mine.length - K.cap + 1; i++) this.removeZone(mine[i], 'cap');
     }
+    if (K.capAll > 0) {   // 한 사람의 같은 종류를 모두 합쳐 capAll 개까지(여러 병사가 깔아 쌓이는 꽃가루). 넘으면 가장 오래된 것부터 사라진다
+      const all = this.patches.filter(function (z) { return z.kind === kind && z.owner === id; });
+      for (let i = 0; i < all.length - K.capAll + 1; i++) this.removeZone(all[i], 'cap');
+    }
     const z = { id: this.nextZone++, kind: kind, kno: kindNo(kind), owner: id, by: by, team: this.players[id].team, x: x, y: y, r: r, born: this.now, until: this.now + dur, p: p };
     this.patches.push(z);
+    if (p.drift) z.drift = { h: p.drift.h, v: p.drift.v, every: p.drift.every, next: this.now + p.drift.every, n: 0 };   // 떠다니는 장판(아래 driftZone)
     this.ev({ k: 'zone', what: 'on', id: z.id, kind: kind, player: id, team: z.team, x: x, y: y, r: r, dur: dur });
+    if (K.sight > 0) {   // 시야를 여는 장판(꽃가루): 그 편에게 둘레 r + sight 칸이 보인다(엔진의 b.flares 라 숨은 적도 보인다). 장판이 사라지면 함께 꺼지고, 떠다니면 따라간다. 이 장판의 until 을 뒤에 바꾸려면 z.flare.until 도 같이 바꿔야 한다
+      z.flare = { x: x, y: y, r: r + K.sight, team: z.team, until: z.until };
+      this.flares.push(z.flare);
+      this.ev({ k: 'sight', what: 'on', id: by, zone: z.id, team: z.team, x: x, y: y, r: z.flare.r, dur: dur });
+    }
     if (K.burnsZones) burnOthers(this, z);   // 생길 때도 겹치는 적 장판을 지운다
     if (K.washes) washOthers(this, z);
     if (K.start) for (const u of this.zoneInside(z)) {   // 생기는 순간 안에 있던 아군에게 한 번(start: { clearEmber, wet }). 틱을 기다리지 않는다
@@ -377,14 +404,22 @@
     if (i < 0) return false;
     this.patches.splice(i, 1);
     this.ev({ k: 'zone', what: 'end', id: z.id, kind: z.kind, why: why, team: z.team, x: z.x, y: z.y, r: z.r });   // 끝난 그때의 자리(따라다니는 장판은 생긴 자리와 다르다)
+    if (z.flare) {   // 시야도 함께 꺼진다(때가 다 되어 엔진이 먼저 걷어 갔으면 목록에는 이미 없다)
+      const k = this.flares.indexOf(z.flare);
+      if (k >= 0) this.flares.splice(k, 1);
+      this.ev({ k: 'sight', what: 'end', zone: z.id, team: z.team, x: z.x, y: z.y, r: z.flare.r });
+    }
     if (z.rise) endRise(this, z, why);
     if (why === 'burn' && zoneKinds[z.kind].burst) burst(this, z, zoneKinds[z.kind].burst);
     return true;
   }
-  // 불이 닿아 터지는 장판(burst: { damage }): 안의 모든 병사(편을 가리지 않는다, 길잡이 제외)가 damage(내부 정수, 방어를 따지지 않는다)만큼 다친다. 누구의 공도 아니다
+  // 불이 닿아 터지는 장판(burst: { damage }): 안의 모든 병사(편을 가리지 않는다, 길잡이 제외)가 damage(내부 정수, 방어를 따지지 않는다)만큼 다친다. 누구의 공도 아니다.
+  // 같은 스텝에 같은 종류가 여럿 터져도 한 병사는 한 번만 다친다(갓 날린 꽃가루 송이 셋은 겹쳐 있어, 불 하나에 세 번 다치지 않게). 사건의 ids 는 이번에 다친 병사만이다.
+  // b.burstAt·b.burstHit 는 그 스텝 안에서만 뜻이 있는 메모라 hash 에 넣지 않는다(스텝이 바뀌면 버린다)
   function burst(b, z, B) {
-    const ids = [];
-    for (const u of b.zoneInside(z)) if (!u.guide) { u.pd += B.damage; ids.push(u.id); }
+    if (b.burstAt !== b.now) { b.burstAt = b.now; b.burstHit = {}; }
+    const ids = [], hit = b.burstHit[z.kind] || (b.burstHit[z.kind] = {});
+    for (const u of b.zoneInside(z)) if (!u.guide && !hit[u.id]) { hit[u.id] = 1; u.pd += B.damage; ids.push(u.id); }
     b.ev({ k: 'zoneBurst', id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, ids: ids });
   }
   // 몸이 조금이라도 걸치면 안이다. id 순
