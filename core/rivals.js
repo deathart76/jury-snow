@@ -27,45 +27,45 @@
     ],
     // 보통: 어느 추천 부대로도 비슷하게 어렵도록 시뮬레이션으로 고른 목록(balance-log.md)
     normal: [
-      [['thrower', 28], ['shield', 7], ['healer', 5], ['blower', 3], ['shovel', 6]],
-      [['cannon', 8], ['shield', 8], ['trapper', 6], ['shovel', 12], ['healer', 4]],
-      [['captain', 3], ['shovel', 16], ['thrower', 20], ['healer', 6]],
-      [['wolfRider', 9], ['shovel', 18], ['thrower', 13], ['healer', 5]],
-      [['catapult', 3], ['shield', 8], ['thrower', 20], ['healer', 5], ['shovel', 12]],
-      [['sled', 12], ['shovel', 18], ['healer', 5], ['thrower', 10]],
-      [['shield', 5], ['shovel', 18], ['thrower', 18], ['healer', 4], ['drummer', 2]]
+      [['thrower', 29], ['shield', 7], ['healer', 5], ['blower', 3], ['shovel', 6]],
+      [['cannon', 9], ['shield', 9], ['trapper', 7], ['shovel', 14], ['healer', 4]],
+      [['captain', 3], ['shovel', 18], ['thrower', 22], ['healer', 7]],
+      [['wolfRider', 10], ['shovel', 20], ['thrower', 14], ['healer', 6]],
+      [['catapult', 3], ['shield', 8], ['thrower', 21], ['healer', 5], ['shovel', 13]],
+      [['sled', 13], ['shovel', 20], ['healer', 6], ['thrower', 11]],
+      [['shield', 6], ['shovel', 19], ['thrower', 19], ['healer', 4], ['drummer', 2]]
     ],
     // 어려움: 같은 방법으로 고른 더 센 목록
     hard: [
-      [['thrower', 26], ['shield', 7], ['healer', 5], ['sniper', 5], ['shovel', 5]],
-      [['sniper', 8], ['shield', 7], ['thrower', 23], ['healer', 5]],
-      [['sled', 9], ['shield', 5], ['healer', 5], ['thrower', 24]],
-      [['cannon', 9], ['shield', 7], ['trapper', 8], ['shovel', 10], ['healer', 4]],
-      [['wolfRider', 12], ['shovel', 14], ['thrower', 14], ['healer', 5], ['drummer', 1]],
+      [['thrower', 27], ['shield', 8], ['healer', 5], ['sniper', 5], ['shovel', 5]],
+      [['sniper', 9], ['shield', 7], ['thrower', 24], ['healer', 5]],
+      [['sled', 10], ['shield', 6], ['healer', 6], ['thrower', 28]],
+      [['cannon', 10], ['shield', 8], ['trapper', 9], ['shovel', 12], ['healer', 4]],
+      [['wolfRider', 13], ['shovel', 15], ['thrower', 15], ['healer', 6], ['drummer', 1]],
       [['wolfRider', 9], ['shovel', 24], ['thrower', 13], ['healer', 4]],
-      [['captain', 2], ['shovel', 16], ['thrower', 24], ['healer', 5], ['drummer', 2]]
+      [['captain', 2], ['shovel', 16], ['thrower', 25], ['healer', 5], ['drummer', 2]]
     ]
   };
 
   // 새 진영의 부대. 솜씨마다 같은 목록이고, 쉬움은 수를 줄여 온다
   const TRIBES = {
     sprout: [
-      [['stump', 12], ['pea', 28], ['waterer', 4]],
-      [['sporer', 3], ['stump', 11], ['pea', 22], ['waterer', 7]],
-      [['elderTree', 2], ['stump', 8], ['pea', 24], ['waterer', 4], ['sporer', 3]],
-      [['frogRider', 14], ['pea', 24], ['waterer', 6]],
-      [['stump', 12], ['pea', 26], ['beeKeeper', 3], ['waterer', 4]]
+      [['stump', 14], ['pea', 32], ['waterer', 4]],
+      [['sporer', 4], ['stump', 12], ['pea', 22], ['waterer', 8]],
+      [['elderTree', 3], ['stump', 9], ['pea', 19], ['waterer', 4], ['sporer', 3]],
+      [['frogRider', 16], ['pea', 27], ['waterer', 7]],
+      [['stump', 13], ['pea', 28], ['beeKeeper', 4], ['waterer', 5]]
     ],
     fire: [
-      [['emberKid', 24], ['matcher', 14], ['logger', 4], ['fireGoblin', 2], ['lanterner', 4]],
+      [['emberKid', 25], ['matcher', 15], ['logger', 4], ['fireGoblin', 2], ['lanterner', 4]],
       [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
-      [['foxRider', 14], ['matcher', 18], ['logger', 4], ['fireGoblin', 2]],
-      [['matcher', 30], ['coalGuard', 6], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]]
+      [['foxRider', 16], ['matcher', 21], ['logger', 4], ['fireGoblin', 2]],
+      [['matcher', 34], ['coalGuard', 7], ['logger', 5], ['fireGoblin', 2], ['lanterner', 2]]
     ],
     human: [
-      [['boss', 8], ['kid', 24], ['cocoa', 4], ['bigSling', 4], ['plow', 2]],
+      [['boss', 8], ['kid', 25], ['cocoa', 4], ['bigSling', 4], ['plow', 2]],
       [['kid', 33], ['boss', 8], ['cocoa', 5], ['plow', 2]],
-      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]],
+      [['sledBros', 12], ['kid', 26], ['boss', 6], ['cocoa', 4], ['bigSling', 2]],
       [['hatHero', 1], ['kid', 21], ['boss', 4], ['cocoa', 4]]
     ]
   };
