@@ -35,7 +35,8 @@
   function tribeHit(b, v, dmg, src, how) {
     const T = b.R.tribe;
     if (!T.enabled || v.tribe === undefined || src.tribe === undefined) return dmg;
-    if (how === 'ember') return v.gk === 'grow' ? Math.floor(dmg * mult(T.grow.takeLow, T.grow.takeHigh, v.grow, T.grow.max) / 1000) : dmg;   // 불씨의 지속 피해: 닿음, 싸움 표시, 붙인 유닛의 배율은 없고 맞는 쪽 새싹의 받는 피해 배율만 곱한다
+    // 불씨의 지속 피해: 닿음, 싸움 표시, 붙인 유닛의 배율은 없고 맞는 쪽 새싹의 받는 피해 배율만 곱한다. 생나무: 그 배율의 위 끝은 emberHigh(없으면 takeHigh)라 자란 만큼 불씨가 덜 아프다
+    if (how === 'ember') return v.gk === 'grow' ? Math.floor(dmg * mult(T.grow.takeLow, T.grow.emberHigh === undefined ? T.grow.takeHigh : T.grow.emberHigh, v.grow, T.grow.max) / 1000) : dmg;
     // 상성의 피해 차등(edge: { beats, deal, take }): 우위인 진영이 먹이를 때리면 deal‰, 먹이가 우위를 때리면 take‰. 들어온 피해에 가장 먼저 곱한다(이 곱으로 0 이 되지는 않게 한다. 뒤의 게이지 배율은 그대로 내림한다)
     const E = T.edge;
     if (E && dmg > 0) { if (E.beats[src.tribe] === v.tribe) dmg = Math.floor(dmg * E.deal / 1000); else if (E.beats[v.tribe] === src.tribe) dmg = Math.max(1, Math.floor(dmg * E.take / 1000)); }
@@ -410,17 +411,7 @@
       this.ev({ k: 'sight', what: 'end', zone: z.id, team: z.team, x: z.x, y: z.y, r: z.flare.r });
     }
     if (z.rise) endRise(this, z, why);
-    if (why === 'burn' && zoneKinds[z.kind].burst) burst(this, z, zoneKinds[z.kind].burst);
     return true;
-  }
-  // 불이 닿아 터지는 장판(burst: { damage }): 안의 모든 병사(편을 가리지 않는다, 길잡이 제외)가 damage(내부 정수, 방어를 따지지 않는다)만큼 다친다. 누구의 공도 아니다.
-  // 같은 스텝에 같은 종류가 여럿 터져도 한 병사는 한 번만 다친다(갓 날린 꽃가루 송이 셋은 겹쳐 있어, 불 하나에 세 번 다치지 않게). 사건의 ids 는 이번에 다친 병사만이다.
-  // b.burstAt·b.burstHit 는 그 스텝 안에서만 뜻이 있는 메모라 hash 에 넣지 않는다(스텝이 바뀌면 버린다)
-  function burst(b, z, B) {
-    if (b.burstAt !== b.now) { b.burstAt = b.now; b.burstHit = {}; }
-    const ids = [], hit = b.burstHit[z.kind] || (b.burstHit[z.kind] = {});
-    for (const u of b.zoneInside(z)) if (!u.guide && !hit[u.id]) { hit[u.id] = 1; u.pd += B.damage; ids.push(u.id); }
-    b.ev({ k: 'zoneBurst', id: z.id, kind: z.kind, x: z.x, y: z.y, r: z.r, ids: ids });
   }
   // 몸이 조금이라도 걸치면 안이다. id 순
   function zoneInside(z) {
@@ -439,7 +430,7 @@
 
   // ───────── 자료로 정하는 장판 종류 ─────────
   // K = { every, cap, capPer, burn, clear, burnsZones, washes(적의 wash 장판을 씻어 낸다), wash, start: { clearEmber, wet, warm }(생기는 순간 안의 아군에게 한 번), allies: { healPermille, grow, flame, clearEmber, warm, rest, cover, coverPermille, haste, hastePermille, hasteSkip, wet }, foes: { ember, emberEvery, slow, slowDur, chill, hurt, fan, fanEvery }, walls, burnWalls }
-  // (foes 의 stun, reveal 은 재채기. burst: { damage } 는 불에 지워질 때 터지는 장판)
+  // (foes 의 stun, reveal 은 재채기)
   // K = { every, cap, capPer, burn, clear, burnsZones, washes(적의 wash 장판을 씻어 낸다), wash, start: { clearEmber, wet }(생기는 순간 안의 아군에게 한 번), allies: { healPermille, grow, flame, clearEmber, rest, cover, coverPermille, haste, hastePermille, wet }, foes: { ember, emberEvery, slow, slowDur, chill, hurt, hurtMove, fan, fanEvery }, walls, burnWalls }
   // every 스텝마다 원 안의 유닛(길잡이 제외)에게 한 번씩 적용한다. 같은 편은 장판 주인과 같은 team
   function dataTick(K) {

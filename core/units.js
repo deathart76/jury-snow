@@ -303,7 +303,8 @@
         // 맞을 때마다 불길이 식으므로(contact.snow) 계속 맞으면 녹이는 힘이 사라진다
         snowball: { low: 1000, high: 700 } },
       // contact(맞을 때 자람이 바뀌는 양): 눈을 맞으면 자라던 것(2500)과 불에 맞으면 줄던 것(−150)은 상성의 피해 차등이 맡으면서 0 이 됐다. 값을 주면 다시 듣는다
-      grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, contact: { snow: 0, fire: 0 } },
+      // 생나무(emberHigh, 2026-12-31): 불씨의 지속 피해에는 받는 피해 배율의 위 끝으로 takeHigh 대신 이 값을 쓴다. 자람 0 에서 takeLow‰, 가득에서 emberHigh‰. 덜 자란 새싹은 그대로 타고, 자랄수록 물이 올라 덜 탄다
+      grow: { max: 100000, start: 0, rate: 55, dmgLow: 920, dmgHigh: 1080, takeLow: 1040, takeHigh: 960, emberHigh: 750, contact: { snow: 0, fire: 0 } },
       // 공용 틀(core/tribes.js)
       // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 9 면 한 번에 0.9, every 15 라 겹 하나가 초당 1.8). 맞는 몸의 진영에 따라 지속(bodyPermille)과 피해(hurtPermille)가 다르다(‰, 없으면 1000).
       // 냉기: 눈사람의 찬 몸에서는 불씨가 빨리 꺼지고 약하게 탄다(겹마다 9 → 7.92). 불꽃의 피해 수치를 내리지 않고 눈사람과 만났을 때만 듣게 한 것이다
