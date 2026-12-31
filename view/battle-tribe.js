@@ -13,11 +13,12 @@
     start(battle, team) { b = battle; me = team; zones = new Map(); hops = []; lands = []; lines = []; roots = new Map(); kindles = []; fed = new Map(); cold = new Map(); steams = []; winds = new Map(); pops = []; dares = []; tosses = []; lifts = []; rings = []; swings = []; barks = new Map(); chips = []; pullSaid = -99; on = !!b.patches && b.players.some((p) => p.tribe && p.tribe !== 'snow'); }
   };
 
-  // 불꽃 하나: 노란 겉불과 흰 속불. h 는 높이(칸)
+  // 불꽃 하나. h 는 높이(칸). 반투명한 노란 물방울 세 겹 안에 붉은 심을 넣는다(Jury Run 의 로켓 불꽃과 같은 방식). 겹칠수록 짙어진다
+  const GLOW = '#ffcf33', EMBER = '#ff5224', SHEETS = [[1.12, 1], [0.9, 0.84], [0.68, 0.68]];
   function flame(x, y, z, h, t, seed) {
-    if (h < 0.04) return; const f = 1 + 0.16 * Math.sin(t * 17 + seed * 9) + 0.09 * Math.sin(t * 29 + seed * 5), sway = Math.sin(t * 7 + seed * 6) * 0.07 * h, w = 0.07 + h * 0.15;
-    crowd.fx('ball', x, y + w * 0.95, z, [w, w * 1.05, w], FIRE); crowd.fx('ball', x + sway, y + w * 0.9 + h * 0.42 * f, z, [w * 0.52, h * 0.5 * f, w * 0.52], FIRE, [0, 0, -sway * 60 / Math.max(0.2, h)]); // 둥근 밑동에 길고 가는 끝
-    crowd.fx('ball', x + sway * 0.3, y + w, z + 0.01, [w * 0.62, w * 0.95 * f, w * 1.05], CORE);
+    if (h < 0.04) return; const f = 1 + 0.16 * Math.sin(t * 17 + seed * 9) + 0.09 * Math.sin(t * 29 + seed * 5), lean = [Math.sin(t * 5 + seed * 4) * 7, 0, -Math.sin(t * 7 + seed * 6) * 9], w = 0.2 + h * 0.46;
+    for (const [tall, wide] of SHEETS) crowd.fx('flame', x, y, z, [w * wide, (h * 1.05 + 0.12) * tall * f, w * wide], GLOW, lean);
+    crowd.fx('flameCore', x, y + 0.02, z, [w * 0.4, (h * 0.5 + 0.06) * f, w * 0.4], EMBER, lean);
   }
   // 머리 위의 새싹: k 는 자란 정도(0~1)
   function sprout(x, y, z, k, t, seed, hue) {
@@ -175,8 +176,8 @@
       if (LOOK[z.kind]) LOOK[z.kind](z, a, t, floor);
     }
     for (const u of b.live) {
-      const s = V.units.get(u.id); if (!s || !s.seen || u.guide || (u.stealth && u.stealth.on && u.team !== me)) continue; const x = s.rx, y = s.ry, top = (G.M.UNITS[u.type] || {}).top || 1.3;
-      if (u.gk === 'flame') { const g = fed.has(u.id) ? clamp(1 - Math.abs(t - fed.get(u.id) - 0.15) / 0.3, 0, 1) : 0; const at = (G.M.UNITS[u.type] || {}).flameAt, c = at ? Math.cos(s.yaw || 0) : 0, n = at ? Math.sin(s.yaw || 0) : 0; /* 모형이 불 붙는 자리를 알려 주면 거기에(성냥 머리, 꼬리 끝), 아니면 머리 위에 */ flame(at ? x + at[0] * c + at[2] * n : x, at ? at[1] : top - 0.06, at ? y - at[0] * n + at[2] * c : y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max + 0.55 * g, t, s.seed); if (g > 0) floor.lay(x, y, u.r + 0.35 * g, FIRE, 0.5 * g, 0.0126); }
+      const s = V.units.get(u.id); if (!s || !s.seen || u.guide || (u.stealth && u.stealth.on && u.team !== me)) continue; const x = s.rx, y = s.ry, big = u.hero ? 1.5 : 1, top = ((G.M.UNITS[u.type] || {}).top || 1.3) * big; // 영웅은 그림이 1.5배다
+      if (u.gk === 'flame') { const g = fed.has(u.id) ? clamp(1 - Math.abs(t - fed.get(u.id) - 0.15) / 0.3, 0, 1) : 0; const at = (G.M.UNITS[u.type] || {}).flameAt, c = at ? Math.cos(s.yaw || 0) : 0, n = at ? Math.sin(s.yaw || 0) : 0; /* 모형이 불 붙는 자리를 알려 주면 거기에(성냥 머리, 꼬리 끝), 아니면 머리 위에 */ flame(at ? x + (at[0] * c + at[2] * n) * big : x, at ? at[1] * big : top - 0.06, at ? y - (at[0] * n - at[2] * c) * big : y, 0.16 + 0.75 * u.flame / b.R.tribe.flame.max + 0.55 * g, t, s.seed); if (g > 0) floor.lay(x, y, u.r + 0.35 * g, FIRE, 0.5 * g, 0.0126); }
       else if (u.gk === 'grow') sprout(x, top - 0.04, y, u.grow / b.R.tribe.grow.max, t, s.seed, G.M.TEAMS[G.hue(b, V.player, u.owner)].color);
       if (u.rooted || u.uprootT > 0) { const o = roots.get(u.id) || roots.set(u.id, { t }).get(u.id), k = u.rooted ? clamp((t - o.t) / 0.4, 0, 1) : u.uprootT / u.def.root.uproot, pull = u.rooted ? 0 : 1; const c = cold.has(u.id), ck = c ? clamp((t - cold.get(u.id)) / 0.12, 0, 1) : 0; floor.lay(x, y, u.r + 0.5 * k, c ? '#7cc4f2' : '#a98565', c ? 0.6 : 0.42, 0.011); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + s.seed * 6 + pull * 0.16 * Math.sin(t * 34 + i * 2), l = (0.55 + 0.2 * (i % 2)) * k, d = u.r * 0.8 + l / 2; crowd.fx('ball', x + Math.cos(a) * d, 0.06 + pull * 0.22 * (1 - k), y + Math.sin(a) * d, [l * 0.6, 0.075, 0.09], c ? ICE : ROOT, [0, -a * DEG, 0]); if (c && i % 2) crowd.fx('shard', x + Math.cos(a) * (u.r + 0.32), 0.16, y + Math.sin(a) * (u.r + 0.32), 0.42 * ck, ICE, [Math.sin(a) * 24, 0, -Math.cos(a) * 24]); } } else if (roots.size) roots.delete(u.id);
       if (u.wetT >= b.now) { const k = clamp((u.wetT - b.now) / 30, 0.35, 1); for (let i = 0; i < 4; i++) { const q = (t * 1.3 + i * 0.25 + s.seed) % 1, g = i * PI / 2 + s.seed * 6; crowd.fx('ball', x + Math.cos(g) * (u.r + 0.06), top * (1 - q) + 0.05, y + Math.sin(g) * (u.r + 0.06), [0.09 * k, 0.16 * k, 0.09 * k], '#4fb0ec'); } } // 비에 젖었다: 물방울이 흘러내리는 동안 불씨가 안 붙는다

@@ -1,11 +1,11 @@
-// 새싹(대나무 창꾼·가시 장미꾼·거름꾼·풀피리꾼·꽃토끼 영웅)과 불꽃(횃불싸움꾼·불꽃놀이 수레·봉화지기·도깨비불·불나방 떼·숯검댕이·불꽃토끼 영웅)의 화면 효과. 판정은 읽기만 한다
+// 새싹(대나무 창꾼·가시 장미꾼·거름꾼·풀피리꾼·슬라임 영웅)과 불꽃(횃불싸움꾼·불꽃놀이 수레·봉화지기·도깨비불·불나방 떼·숯검댕이·불슬라임 영웅)의 화면 효과. 판정은 읽기만 한다
 //   부르는 자리는 view/battle-human.js 와 같다(start, event, of, frame, shell). 안 보이는 자리의 것은 그리지 않는다
 (function (G) {
   'use strict';
   const V = G.V, crowd = G.W.crowd, clamp = G.clamp, SPS = 30, PI = Math.PI, DEG = 180 / PI;
   const FIRE = '#ffe27a', CORE = '#fffbe6', LEAF = '#5fb84a', YOUNG = '#8fd66a', THORN = '#4d6b35', SOIL = '#7a5638', BAMBOO = '#b9d67a', WOOD = '#8a5a34';
   const THRUST = 0.22, SPIKE = 0.45, MANURE = 0.9, SPARK = 0.55, NOTE = 0.9, BLOOM = 0.9, LURE = 0.7, SOOT = 0.9, ASH = '#5b5f6b';
-  let b = null, me = 0, thrusts = [], spikes = [], heaps = [], sparks = [], notes = [], blooms = [], lures = [], soots = [], lit = new Map();
+  let b = null, me = 0, thrusts = [], spikes = [], heaps = [], sparks = [], notes = [], blooms = [], lures = [], soots = [], lit = new Map(), popped = new Set();   // popped: 스스로 터진 불나방. 쓰러지는 몸짓을 따로 보이지 않는다
   const seen = (x, y) => G.noFog || b.seesPoint(me, x, y);
   const at = (id) => { const u = b.units[id], s = V.units.get(id); return u && s && (u.team === me || s.seen) ? { x: s.rx, y: s.ry, u, s } : null; };
   const loud = (x, y) => clamp(1.25 - Math.hypot(x - G.W.x, y - G.W.y) / Math.max(22, G.W.w / G.W.px * 0.7), 0, 1);
@@ -38,16 +38,20 @@
     lure(e) { if (e.team === me || seen(e.x, e.y)) { lures.push({ x: e.x, y: e.y, r: e.r, own: e.team === me, t: b.now / SPS }); G.sound('smoke', loud(e.x, e.y) * 0.8); } },
     mothfire(e) { if (seen(e.x, e.y)) V.puff(e.x, e.y, 0.3, 8, e.r, 0.15, FIRE, 0.4); },
     soot(e) { if (e.team === me || seen(e.x, e.y)) { soots.push({ x: e.x, y: e.y, r: e.r, own: e.team === me, t: b.now / SPS }); G.sound('smoke', loud(e.x, e.y) * 0.7); } },
+    die(e) { const u = b.units[e.id]; if (e.self && u && u.type === 'moth') popped.add(e.id); else popped.delete(e.id); },
     blaze(e) { const o = at(e.id); if (!o) return; V.puff(o.x, o.y, 0.6, e.what === 'on' ? 18 : 8, 1.4, 0.22, e.what === 'on' ? FIRE : '#c9ccd6', 0.5); if (e.what === 'on') G.sound('smoke', loud(o.x, o.y)); },
     beacon(e) { if (seen(e.x, e.y)) { V.puff(e.x, e.y, 0.3, 8, 0.7, 0.16, e.what === 'on' ? FIRE : '#c9ccd6', 0.5); if (e.what === 'on') G.sound('smoke', loud(e.x, e.y)); } },
     boom(e) { const u = b.units[e.by]; if (u && u.type === 'fireworkCart' && seen(e.x, e.y) && sparks.length < 48) sparks.push({ x: e.x, y: e.y, r: e.r || 1.2, own: u.team === me, hue: G.M.TEAMS[G.hue(b, V.player, u.owner)].color, t: b.now / SPS }); }
   };
 
   G.More = {
-    start(battle, team) { b = battle; me = team; thrusts = []; spikes = []; heaps = []; sparks = []; notes = []; blooms = []; lures = []; soots = []; lit = new Map(); },
+    start(battle, team) { b = battle; me = team; thrusts = []; spikes = []; heaps = []; sparks = []; notes = []; blooms = []; lures = []; soots = []; lit = new Map(); popped = new Set(); },
+    popped: (u) => popped.has(u.id),
     event(e) { if (EVENTS[e.k]) EVENTS[e.k](e); },
     // 땅속의 두더지: 준비(반쯤 파고듦) → 흙무더기 → 솟으며 치기. 솟는 순간은 엔진의 마지막 6스텝에 맞춘다
     pose(u, s, t) {
+      // 자장가를 부는 동안은 걸으면서도 피리를 문다. 준비가 끝난 순간(HIT.skill)부터 엔진 시간으로 잇는다
+      if (u.lullSong > 0 && u.stun <= 0) { s.clip = ''; return { clip: 'skill', t: G.HIT.reedPiper.skill + (u.songP.dur - u.lullSong + V.alpha) / SPS, hold: true, moving: Math.hypot(u.vx, u.vy) > 0.35 }; }
       if (u.type !== 'mole') return null;
       const out = u.under > 0 && b.pose(u).clip === 'boreOut'; if (out && !(t - s.outT < 0.7)) s.outT = t;
       if (t - s.outT < 0.6 && u.stun <= 0) { s.clip = ''; return { clip: 'skill', t: t - s.outT, radius: 1.4 }; }
@@ -71,7 +75,9 @@
       s.seedling = 0; return null;
     },
     // 모형이 읽는 값: 창의 마디(0~4), 횃불의 겹(0~4), 땅속에 든 정도(0~1), 싹에서 솟는 정도(0~1)
-    of(u, s) { if (u.type === 'mole') return dug(u, s); if (u.type === 'sproutling' && s.seedling > 0) { s.seedling = Math.max(0, s.seedling - past(s) / 0.4); return { seedling: s.seedling }; } return u.knots > 0 ? { grown: u.knots } : u.heat > 0 ? { streak: u.heat } : null; },
+    of(u, s) {
+      if (u.type === 'fireHero') { const d = past(s) / 0.4, hot = u.blazeT >= b.now, cold = !hot && u.coolT >= b.now; s.blaze = clamp((s.blaze || 0) + (hot ? d : -d), 0, 1); s.ember = clamp((s.ember || 0) + (cold ? d : -d), 0, 1); return { blaze: s.blaze, ember: s.ember }; } // 불타오르는 정도와 식은 정도
+      if (u.type === 'mole') return dug(u, s); if (u.type === 'sproutling' && s.seedling > 0) { s.seedling = Math.max(0, s.seedling - past(s) / 0.4); return { seedling: s.seedling }; } return u.knots > 0 ? { grown: u.knots } : u.heat > 0 ? { streak: u.heat } : null; },
     // 날아가는 불꽃놀이(부대 색 탄과 노란 꼬리)와 재 뭉치(잿빛 덩이와 흩날리는 재)
     shell(s, k) {
       const u = b.units[s.src], soot = s.kind === 'sootCloud'; if (!u || (u.type !== 'fireworkCart' && !soot)) return false;
@@ -132,7 +138,7 @@
       soots = soots.filter((q) => t - q.t < SOOT);
       for (const q of soots) { const k = clamp((t - q.t) / SOOT, 0, 1), a = 1 - k; floor.lay(q.x, q.y, q.r, q.own ? '#6d7280' : '#ff7a4f', 0.34 * a, 0.0117); for (let i = 0; i < 16; i++) { const g = i * 2.4, d = q.r * Math.sqrt((i + 0.5) / 16) * Math.min(1, 0.3 + k * 2.5); crowd.fx('puff', q.x + Math.cos(g) * d, 0.25 + 0.7 * k, q.y + Math.sin(g) * d, 0.24 * a, i % 3 ? '#8a8f9c' : ASH); } }
       for (const u of b.live) {
-        if (u.nap > 0) { const o = at(u.id); if (o) for (let i = 0; i < 2; i++) { const k = (t * 0.6 + i / 2 + o.s.seed) % 1; zed(o.x + 0.25 + k * 0.35, ((G.M.UNITS[u.type] || {}).top || 1.3) + 0.15 + k * 0.6, o.y, 0.05 + 0.05 * k); } } // 졸고 있다
+        if (u.nap > 0) { const o = at(u.id); if (o) for (let i = 0; i < 2; i++) { const k = (t * 0.6 + i / 2 + o.s.seed) % 1; zed(o.x + 0.25 + k * 0.35, ((G.M.UNITS[u.type] || {}).top || 1.3) * (u.hero ? 1.5 : 1) + 0.15 + k * 0.6, o.y, 0.05 + 0.05 * k); } } // 졸고 있다
         if (u.lureT >= b.now) { const o = at(u.id); if (o) { const g = t * 5 + o.s.seed * 6; flame(o.x + Math.cos(g) * 0.3, ((G.M.UNITS[u.type] || {}).top || 1.3) + 0.12, o.y + Math.sin(g) * 0.3, 0.26, t, u.id); } } // 홀려서 불빛을 쫓는다
         if (u.sootT >= b.now) { const o = at(u.id); if (o) for (let i = 0; i < 5; i++) { const g = i / 5 * PI * 2 + o.s.seed * 6; crowd.fx('ball', o.x + Math.cos(g) * (u.r + 0.02), 0.35 + 0.22 * (i % 3), o.y + Math.sin(g) * (u.r + 0.02), 0.1, i % 2 ? ASH : '#3c3f49'); } } // 재가 묻어 치유를 못 받는다
         if (u.blazeT >= b.now) { const o = at(u.id); if (o) { floor.lay(o.x, o.y, u.r + 0.45, FIRE, 0.4, 0.0126); for (let i = 0; i < 6; i++) { const g = i / 6 * PI * 2 + t * 3; flame(o.x + Math.cos(g) * (u.r + 0.2), 0.05, o.y + Math.sin(g) * (u.r + 0.2), 0.75, t, i + u.id); } } }

@@ -75,7 +75,7 @@ window.SnowGame = window.SnowGame || {};
   // 공중에 떠 있는 동안의 모형 시각 [뛰는 때, 내려앉는 때](초)
   const AIR = { rabbitHero: [0.22, 0.72], wolfRider: [0.2, 0.55] };
   // 모형 동작에서 때리거나 놓는 순간(초). view/models.js 의 동작과 맞춘 값이다. 엔진의 선딜을 여기까지 늘이거나 줄여 맞춘다
-  const HIT = { sproutling: { attack: 0.2, skill: 0.27 }, mole: { attack: 0.2, skill: 0.2 }, reedPiper: { attack: 0.133, skill: 0.4 }, flowerHero: { attack: 0.2, skill: 0.467 },
+  const HIT = { sproutling: { attack: 0.2, skill: 0.27 }, mole: { attack: 0.2, skill: 0.2 }, reedPiper: { attack: 0.133, skill: 0.333 }, flowerHero: { attack: 0.2, skill: 0.4 }, willOWisp: { attack: 0.1, skill: 0.2 }, moth: { attack: 0.3, skill: 0.067 }, sootThrower: { attack: 0.167, skill: 0.467 }, fireHero: { attack: 0.267, skill: 0.133 },
     thrower: { attack: 0.2, skill: 0.5 }, shovel: { attack: 0.25, skill: 0.5 }, shield: { attack: 0.29, skill: 0.48 }, cannon: { attack: 0.4, skill: 0.9 }, sniper: { attack: 0.36, skill: 0.75 },
     healer: { attack: 0.26, skill: 0.4 }, sled: { attack: 0.24, skill: 0.34 }, scout: { attack: 0.18, skill: 1.15 }, bomber: { attack: 0.4, skill: 0.14 }, blower: { attack: 0.2, skill: 0.2 },
     trapper: { attack: 0.14, skill: 0.3 }, dogRider: { attack: 0.08, skill: 0.3 }, rabbitHero: { attack: 0.2, skill: 0.22 },

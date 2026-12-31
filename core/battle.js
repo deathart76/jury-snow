@@ -1076,7 +1076,7 @@
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
-  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1, marble: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1 };
+  const AIM_SHOTS = { packed: 1, pierce: 1, bounce: 1, kick: 1, slide: 1, weakIcicle: 1, marble: 1 }, AIM_BOOMS = { bigBall: 1, triple: 1, bigBoulder: 1, tickBoulder: 1, scatter: 1, leap: 1, tick: 1, bomb: 1, flash: 1, bigSpore: 1, bigLantern: 1, bigPotato: 1, fireworks: 1, kingMarble: 1, sootCloud: 1 };
 
   class Battle {
     constructor(cfg) {
@@ -2773,7 +2773,7 @@
       const A = u.atk;
       // 홀린(lureT) 치유 병종은 치유를 멈추고 붙잡은 적을 쫓아 alt 로 친다(도깨비불). lureT 가 없는 판에서는 아무 일도 없다
       const bait = u.lureT >= this.now && u.alt ? this.preyOf(u, u.alt, mode === 'hold') : null;
-      if (bait) { u.target = bait.id; if (edge(u, bait) <= u.alt.range) this.start(u, bait, 'alt'); else this.goTo(u, bait.x, bait.y, false); return true; }
+      if (bait) { u.target = bait.id; if (edge(u, bait) <= u.alt.range) this.start(u, bait, 'alt'); else { this.goTo(u, bait.x, bait.y, false); if (mode === 'idle') u.wander = true; } return true; }
       let t = u.target >= 0 ? this.units[u.target] : null;
       if (t && (t.team !== u.team || !this.needsHeal(t))) t = null;
       if (!t || (this.now + u.phase) % 10 === 0) {

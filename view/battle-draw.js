@@ -196,13 +196,14 @@
   function alarm(u) { const s = V.units.get(u.id); if (W.onScreen(W.toScreen(s.x, s.y), -10)) return; const p = V.pings.find((q) => !q.die && !q.boom && Math.hypot(q.x - u.x, q.y - u.y) < 8 && wall - q.t < 2.5); if (p) return; V.pings.push({ x: u.x, y: u.y, t: wall }); if (u.owner === V.player) G.sound('alarm', 0.5); }
 
   // ───────── 유닛의 동작 고르기 ─────────
+  const OWN = new Set(['fullBloom', 'blaze']);   // 범위(rOut)가 없어도 제 스킬 몸짓이 있는 영웅 스킬
   function pose(u, s) {
     const own = G.Heroes && G.Heroes.pose(u, s); if (own) return own; // 인간 영웅의 몸짓(battle-heroes.js)
     const dug = G.More.pose(u, s, now + V.alpha / SPS); if (dug) return dug; // 땅굴을 파고 솟는 두더지(battle-more.js)
     const song = u.stun > 8 ? undefined : G.Song.pose(u); if (song) { s.clip = 'song'; return song; }
     const def = G.M.UNITS[u.guide ? 'scout' : u.type], hit = G.HIT[u.guide ? 'scout' : u.type] || { attack: 0.25, skill: 0.5 }, speed = Math.hypot(u.vx, u.vy), out = {}, moving = speed > 0.35, set = (clip, t) => { out.clip = clip; out.t = t; return out; };
     const frac = V.alpha / SPS, st = u.siege ? u.siege.st : ''; if (st === 'set') out.deployed = true; s.deployed = st === 'set';
-    if (b.over && u.type === 'rabbitHero' && b.result.winner === u.team) return set('win', (wall + s.seed) % 1.2);
+    if (b.over && u.def.hero && def.dur.win && b.result.winner === u.team) return set('win', (wall + s.seed) % 1.2);
     if (u.forced && u.forced.air) { const [from, to] = G.AIR[u.type], t = lerp(from, to, clamp(1 - (u.forced.left - V.alpha) / u.forced.total, 0, 1)); s.clip = 'skill'; s.t0 = now + frac - t; out.radius = u.forced.p.radius; return set('skill', t); } // 덮치기와 깡충: 떠 있는 동안을 엔진에 맞춘다
     if (u.stun > 8 || (u.stun > 0 && s.clip === 'stun')) { if (s.clip !== 'stun') s.t0 = now; s.clip = 'stun'; return set('stun', now - s.t0); }
     { const j = G.Moves.leap(u); if (j >= 0) { s.clip = ''; return Object.assign(set('jump', j * 0.5), { moving: true }); } } // 뛰어넘는 중
@@ -211,7 +212,7 @@
     if (u.fuse >= 0) { s.clip = 'fuse'; return set('attack', clamp(1 - (u.fuse - V.alpha) / Math.max(1, u.atk.windup), 0, 1) * hit.attack); }
     if (G.Moves.still(u)) { s.clip = ''; return set('idle', now); }
     if (u.act === 'windup') {
-      const k = clamp(1 - (u.actT - V.alpha) / Math.max(1, u.actDur), 0, 1), skill = u.actKind === 'skill', clip = skill && !G.Moves.plain(u) && u.type !== 'thrower' && !(u.hero && u.cast && !u.cast.p.rOut) ? 'skill' : 'attack', at = hit[clip];
+      const k = clamp(1 - (u.actT - V.alpha) / Math.max(1, u.actDur), 0, 1), skill = u.actKind === 'skill', clip = skill && !G.Moves.plain(u) && u.type !== 'thrower' && !(u.hero && u.cast && !u.cast.p.rOut && !OWN.has(u.cast.id)) ? 'skill' : 'attack', at = hit[clip];
       s.clip = clip; s.t0 = now + frac - at; s.done = at; // 놓는 순간이 엔진과 맞게 준비 동작을 늘이거나 줄인다. 준비가 짧으면 뒤쪽만 보인다
       const need = u.actDur / SPS; return set(clip === 'skill' && u.type === 'scout' ? 'plant' : clip, need > at * 1.6 && k < 0.75 ? Math.min(at * 0.72, k * need) : k * at);
     }
@@ -256,7 +257,7 @@
       const low_ = G.More.buried(u, s, t); if (low_) { crowd.add(Object.assign({ team: color(u), x, z: y, yaw: s.yaw, scale: LOOK.size, time: t, seed: s.seed, marks: false }, low_)); s.seen = false; continue; }
       if (!u.alive) {
         if (s.dead < 0 || (u.inReserve && !u.again)) continue; const a = t - s.dead, type = u.guide ? 'scout' : u.type;
-        if (s.deadSeen && u.type !== 'bomber' && a < G.M.UNITS[type].dur.die) crowd.add({ type, team: color(u), x, z: y, yaw: s.yaw, scale: LOOK.size * (u.hero ? HERO : 1), clip: 'die', t: Math.max(0, a), time: t, seed: s.seed, marks: false, deployed: s.deployed });
+        if (s.deadSeen && u.type !== 'bomber' && !G.More.popped(u) && a < G.M.UNITS[type].dur.die) crowd.add({ type, team: color(u), x, z: y, yaw: s.yaw, scale: LOOK.size * (u.hero ? HERO : 1), clip: 'die', t: Math.max(0, a), time: t, seed: s.seed, marks: false, deployed: s.deployed });
         s.seen = false; continue;
       }
       const vis = u.team === me || shown(u); if (!vis) { s.seen = false; continue; }

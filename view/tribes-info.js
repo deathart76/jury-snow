@@ -403,7 +403,9 @@
         heave: '비싼 적 곁에 개미 셋이 모이면',
         thrustAll: '창꾼 셋에게 적이 닿으면',
         manure: '덜 자란 친구 여럿이 모이면',
-        barrage: '적 여럿이 모이면'
+        barrage: '적 여럿이 모이면',
+        lullaby: '적 여럿이 다가오면',
+        fullBloom: '덜 자란 친구 여럿이 모이면'
     }
   };
   T.of = (slots) => (slots && slots.length && root.SnowUnits.tribeOf(slots[0].unit || slots[0][0])) || 'snow'; // 부대의 진영은 병종이 말해 준다. 따로 저장하지 않는다
