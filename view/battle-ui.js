@@ -21,13 +21,13 @@
   // 담아 둔 부대(battle-box.js)를 칸에 푼다. lost: 불러오면서 알릴 것. solo: 대기실에서 짜는 동안 치워 둔 혼자 하기의 칸. draft: 대기실에서 짜다 만 부대
   // 진영은 고른 병종이 정하고, 칸이 비었을 때만 tribe 를 본다. 바꾸면 짜던 칸은 진영마다 따로 남겨 둔다
   let might = 0; // '눈폭풍의 아이'가 지금 더하는 피해(‰). 오르는 때에 알린다
-  const T = window.SnowTribes, nowTribe = () => (slots.length ? T.of(slots) : tribe); let tribe = 'snow'; const kept = {};
+  const T = window.SnowTribes, nowTribe = () => only || (slots.length ? T.of(slots) : tribe); let tribe = 'snow', only = null; const kept = {}; // only: 랜덤으로 나온 종족. 그 종족만 짤 수 있다
   function tribeBar() {
-    if (!T.open) return; const now = nowTribe(), bar = el('div', 'seg'); bar.id = 'tribe';
+    if (!T.open || only) return; const now = nowTribe(), bar = el('div', 'seg'); bar.id = 'tribe';
     for (const t of T.LIST) { const b = tag(el('button', '', t.name), `tribe:${t.id}`); b.setAttribute('aria-pressed', t.id === now); b.tip = `<div><strong>${t.name}</strong><p>${t.say}</p><p class="how">${t.edge}</p></div>`; b.onclick = () => { if (t.id === now) return; kept[now] = slots; tribe = t.id; slots = kept[tribe] || []; openKit = null; flagOpen = false; lost = []; U.setup(); }; bar.append(b); }
     $('left').prepend(bar);
   }
-  let lost = [], solo = null, draft = null, mates = null, keyNow = '';
+  let lost = [], solo = null, draft = null, mates = null, keyNow = '', clock = null;
   const copy = (l) => l.map((s) => s.map((v) => (Array.isArray(v) ? v.slice() : v)));
   function unpack(a) { lost = G.Box.troubles(a); slots = G.Box.mend(a); buff = a.buff; flag = G.Box.flagOf(a); openKit = null; flagOpen = false; }
   const HAND = { 1: '쉬워요', 2: '보통', 3: '손이 바빠요' }, BUFF = { tough: ['튼튼하게', 'toughPermille'], strong: ['세게', 'strongPermille'], both: ['둘 다', 'bothPermille'] };
@@ -60,17 +60,20 @@
   // 다 갖춘 내 부대를 엔진이 받는 모양으로. 덜 갖췄으면 null (방에서 부대를 낼 때 쓴다)
   U.army = (team = 0) => (G.valid(slots) ? G.pack(slots, buff, team, flag) : null);
   // 대기실에서 부대를 짜러 왔다. key: 'last', 저장 번호, 추천 부대의 id. 짜다 만 것이 있으면 그것부터 잇는다
-  U.dress = (key) => {
-    if (!solo) solo = { slots, buff, flag }; flagOpen = false; const a = G.Box.get(key), p = G.PRESETS.find((q) => q.id === key); keyNow = key; lost = []; openKit = null;
-    if (draft && draft.key === key) { slots = draft.slots; buff = draft.buff; flag = draft.flag; } else if (a) unpack(a); else if (p) { slots = copy(p.slots); buff = 'tough'; flag = p.flag || null; }
+  U.dress = (key, kin, left = null) => {
+    only = kin || null; clock = left; if (!solo) solo = { slots, buff, flag }; flagOpen = false; const a = G.Box.get(key), p = G.PRESETS.find((q) => q.id === key); keyNow = key; lost = []; openKit = null;
+    if (draft && draft.key === key && draft.kin === only) { slots = draft.slots; buff = draft.buff; flag = draft.flag; } else if (a) unpack(a); else if (p) { slots = copy(p.slots); buff = 'tough'; flag = p.flag || null; }
     U.setup();
   };
   // 짜던 것을 접고 대기실로. done 이면 이 부대를 쓴다
   U.undress = (done) => {
-    if (!G.net.pick) return; if (done && buff === 'tough' && G.PRESETS.some((p) => p.id === keyNow && isPreset(p) && G.Flag.same(flag, p.flag, nowTribe()))) { done = false; keyNow = null; } // 추천 부대를 그대로 두고 나왔으면 그 추천 부대를 쓴다. '내가 짠 부대'를 만들지 않는다
-    draft = done || keyNow === null ? null : { key: keyNow, slots, buff, flag }; if (done) G.Box.remember(slots, buff, flag); $('picker').hidden = true;
-    const pick = G.net.pick, army = done ? U.army(0) : null; if (solo) { slots = solo.slots; buff = solo.buff; flag = solo.flag; solo = null; } flagOpen = false; lost = []; openKit = null; mates = null; pick(army);
+    const sure = done; if (!G.net.pick) return; if (done && buff === 'tough' && G.PRESETS.some((p) => p.id === keyNow && isPreset(p) && G.Flag.same(flag, p.flag, nowTribe()))) { done = false; keyNow = null; } // 추천 부대를 그대로 두고 나왔으면 그 추천 부대를 쓴다. '내가 짠 부대'를 만들지 않는다
+    draft = done || keyNow === null ? null : { key: keyNow, kin: only, slots, buff, flag }; if (done) G.Box.remember(slots, buff, flag); $('picker').hidden = true;
+    const pick = G.net.pick, army = done ? U.army(0) : null; if (solo) { slots = solo.slots; buff = solo.buff; flag = solo.flag; solo = null; } flagOpen = false; lost = []; openKit = null; mates = null; only = null; clock = null; pick(army, sure);
   };
+  U.ready = () => G.valid(slots);
+  // 랜덤으로 나온 종족의 부대를 짤 때 남은 시간(초). null 이면 시간 제한이 없다
+  U.clock = (left) => { clock = left; const e = $('dressClock'); if (e) e.textContent = left === null ? '' : `${left}초`; };
   // 짜는 동안 방에 누가 있고 누가 준비했는지. list: [{ name, ready, me }], note: 방금 있었던 일
   U.mates = (list, note) => { mates = { list: list || (mates && mates.list) || [], note: note === undefined ? (mates && mates.note) || '' : note }; roll(); };
   function roll() { const e = $('mates'); if (e && mates) e.innerHTML = mates.list.map((q) => `<span class="${q.ready ? 'yes' : ''}"><b>${G.friends.esc(q.name)}</b>${q.me ? '나 · 짜는 중' : q.ready ? '골랐어요' : '고르는 중'}</span>`).join('') + (mates.note ? `<em role="status">${G.friends.esc(mates.note)}</em>` : ''); }
@@ -90,20 +93,20 @@
       const bad = G.Box.troubles(a), faces = el('div', 'faces', a.slots.map(([id, n]) => `<i>${D.byId[id] && G.usable.includes(D.byId[id]) ? face(id) : '<b class="gone">?</b>'}<span>${n}</span></i>`).join(''));
       if (i < 0) what.append(el('strong', '', '마지막에 짠 부대')); else { const e = input(); e.value = a.name; e.onchange = () => { G.Box.rename(i, e.value); e.value = G.Box.get(i).name; }; e.onkeydown = (k) => { if (k.key === 'Enter' && !k.isComposing) { k.preventDefault(); e.blur(); } }; what.append(e); }
       what.append(faces); if (bad.length) what.append(el('p', 'bad', `지금 규칙에 안 맞아요: ${bad.map(G.friends.esc).join(' · ')}`));
-      const load = el('button', 'yes', bad.length ? '불러와 고치기' : '불러오기'); load.onclick = () => { unpack(a); box.hidden = true; picking = 'go'; U.setup(); }; act.append(load);
+      const kin = T.of(a.slots), away = only ? kin !== only : kin === 'human', load = el('button', 'yes', away ? (only ? '다른 종족이에요' : '랜덤에서만 나와요') : bad.length ? '불러와 고치기' : '불러오기'); load.disabled = away; load.onclick = () => { unpack(a); box.hidden = true; picking = 'go'; U.setup(); }; act.append(load);
       if (i >= 0) { if (good) act.append(twice('지금 부대로 바꾸기', '정말 바꿀까요?', () => told(G.Box.put(i, slots, buff, a.name, flag), '바꿨어요.'))); act.append(twice('지우기', '정말 지울까요?', () => told(G.Box.drop(i), '지웠어요.'))); }
       return row;
     };
-    const list = $('shelf'); if (M.last) list.append(line(M.last, -1)); for (let i = 0; i < G.Box.MOST; i++) list.append(line(M.saved[i] || null, i)); const f = list.querySelector('button:not(:disabled)'); if (f) f.focus({ preventScroll: true });
+    const list = $('shelf'), last = only ? M.kin[only] || null : M.last; if (last) list.append(line(last, -1)); for (let i = 0; i < G.Box.MOST; i++) list.append(line(M.saved[i] || null, i)); const f = list.querySelector('button:not(:disabled)'); if (f) f.focus({ preventScroll: true });
   }
   U.setup = () => {
     const held = $('setup').hidden || !$('setup').firstElementChild ? null : (document.activeElement && document.activeElement.dataset.f) || picking; picking = '';
     const box = $('setup'); box.hidden = false; $('hud').hidden = true; $('result').hidden = true; $('help').hidden = $('lab').hidden = true; const scroll = box.scrollTop, tier = G.buffTier(slots), good = G.valid(slots), sheet = el('div', 'sheet'), dressing = !!G.net.pick; // 대기실에서 부대를 꾸미러 왔다
-    sheet.innerHTML = `${dressing ? '<div class="head"><h1>부대 짜기</h1><div id="mates"></div></div><p class="lead">친구에게는 싸움이 시작될 때까지 보이지 않아요.</p>' : '<div class="head"><h1>1:1 조작 연습</h1><label id="called">이름 <input maxlength="10" autocomplete="off" spellcheck="false" placeholder="안 적어도 돼요" data-f="called"></label><div class="seg" id="mode"><button id="friends">← 대기실로</button></div></div><p class="lead">부대를 고르고, 눈밭의 상대를 모두 쓰러뜨리면 이겨요. 상대가 누구를 데려왔는지는 만나 봐야 알아요.</p>'}
+    sheet.innerHTML = `${dressing ? `<div class="head"><h1>${only ? `${T.name(only)} ` : ''}부대 짜기</h1><div id="mates"></div>${only ? '<strong id="dressClock"></strong>' : ''}</div><p class="lead">${only ? (clock === null ? '랜덤으로 나온 종족이에요. 이 종족의 병종으로만 짜요.' : '이 종족의 병종으로만 짜요. 시간이 다 되면 지금 짠 부대로 싸워요.') : '친구에게는 싸움이 시작될 때까지 보이지 않아요.'}</p>` : '<div class="head"><h1>1:1 조작 연습</h1><label id="called">이름 <input maxlength="10" autocomplete="off" spellcheck="false" placeholder="안 적어도 돼요" data-f="called"></label><div class="seg" id="mode"><button id="friends">← 대기실로</button></div></div><p class="lead">부대를 고르고, 눈밭의 상대를 모두 쓰러뜨리면 이겨요. 상대가 누구를 데려왔는지는 만나 봐야 알아요.</p>'}
       <div class="cols"><section><div id="left"><h2>추천 부대</h2><div id="presets"></div></div></section><section><div class="head mine"><h2>내 부대</h2>${flagChip()}<button id="shelfB" data-f="shelf">저장한 부대 ▸</button></div>${lost.length ? `<p id="lost">안 맞던 것: ${lost.map(G.friends.esc).join(' · ')}</p>` : ''}<div id="slots"></div>
       ${purse(tier)}</section></div>
-      <div id="start">${dressing ? '<button class="ghost" id="back">방으로 돌아가기</button>' : '<div class="row"><span>상대 솜씨</span><label id="level"><input type="range" min="0" step="1" aria-label="상대 솜씨"><b></b></label></div><div class="row"><span>맵</span><div id="maps"></div></div><div class="seg" id="gifts"></div>'}<button class="big" id="go" data-f="go">${dressing ? '이 부대로 하기' : '바로 싸우기'}<span class="key">Enter</span></button></div>`;
-    box.replaceChildren(sheet); box.scrollTop = scroll; roll(); $('shelfB').onclick = () => shelf(); if (G.Flag.on) { $('flagB').onclick = () => { flagOpen = !flagOpen; openKit = null; note0 = ''; U.setup(); }; $('flagB').tip = '<div><strong>진영 깃발</strong><p>부대 모두에게 들어요. 안 골라도 기본 깃발을 들고 나가요</p></div>'; }
+      <div id="start">${dressing ? '<button class="ghost" id="back">' + (only ? '부대 고르기로' : '방으로 돌아가기') + '</button>' : '<div class="row"><span>상대 솜씨</span><label id="level"><input type="range" min="0" step="1" aria-label="상대 솜씨"><b></b></label></div><div class="row"><span>맵</span><div id="maps"></div></div><div class="seg" id="gifts"></div>'}<button class="big" id="go" data-f="go">${dressing ? (only ? '이 부대로 싸우기' : '이 부대로 하기') : '바로 싸우기'}<span class="key">Enter</span></button></div>`;
+    box.replaceChildren(sheet); box.scrollTop = scroll; roll(); U.clock(clock); $('shelfB').onclick = () => shelf(); if (G.Flag.on) { $('flagB').onclick = () => { flagOpen = !flagOpen; openKit = null; note0 = ''; U.setup(); }; $('flagB').tip = '<div><strong>진영 깃발</strong><p>부대 모두에게 들어요. 안 골라도 기본 깃발을 들고 나가요</p></div>'; }
     if (!flagOpen && !openKit) tribeBar(); for (const p of G.PRESETS) { if ((p.tribe || 'snow') !== nowTribe()) continue; if (flagOpen || openKit && slots.includes(openKit)) break; const b = tag(el('button', 'preset', `<span class="hand">${HAND[p.hand]}</span><strong>${p.name}</strong><p>${p.say}</p><div class="who">${G.cardOrder(p.slots.map((s) => s[0])).map((i) => `<i>${face(p.slots[i][0])}<span>${p.slots[i][1]}</span></i>`).join('')}</div>`), `preset:${G.PRESETS.indexOf(p)}`); b.setAttribute('aria-pressed', isPreset(p)); b.onclick = () => { if (!isPreset(p)) flag = p.flag || null; slots = copy(p.slots); lost = []; U.setup(); }; $('presets').append(b); }
     const line = G.cardOrder(slots.map((s) => s[0])); // 전투 화면의 카드와 같은 차례
     const alone = slots.length > 0 && slots.every((s) => D.byId[s[0]].hero); // 영웅만 골랐다

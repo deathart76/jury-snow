@@ -1,7 +1,7 @@
 // 대기실 화면. SnowLobby.mount(자리, 설정) 하나로 붙인다.
 //   설정.play(자리, match, done)  전투 화면을 연다. 준비가 끝나면 match.ready() 를 부르고, 결과를 다 보여 준 뒤 done() 을 부른다. → { stop() }
 //   설정.armies() → [{ key, name, say, army(안 맞으면 null), why }]   내가 짠 부대들. 추천 부대 앞에 놓는다
-//   설정.edit(key) → Promise<짰나>   부대 짜기 화면. 다 짜면 armies() 의 'last' 로 나온다. 설정.editEnd() 는 밖에서 닫을 때
+//   설정.edit(key, kin, 남은 초) → Promise<'made'|'same'|''>   부대 짜기 화면. 다 짜면 armies() 에 나온다. kin 이 있으면 그 종족만 짠다. 설정.editEnd(keep) 는 밖에서 닫을 때(keep 이면 짜던 것을 쓴다), 설정.clock(초) 는 남은 시간
 //   설정.mates(사람들, 알림)        짜는 동안 방의 소식을 그 화면에 보인다
 //   위가 없으면 추천 부대에서만 고른다
 //   설정.toast(글)                 전투 중의 알림을 전투 화면의 방식으로 보일 때
@@ -206,8 +206,10 @@
         draw();
         const t = setInterval(function () {
           if (L.pick !== P || P.done || !P.till) { clearInterval(t); return; }
-          const left = Math.ceil((P.till - performance.now()) / 1000), e = box.querySelector('.count'); if (e) e.textContent = Math.max(0, left) + '초';
-          if (left <= 0) P.take();
+          const left = Math.max(0, Math.ceil((P.till - performance.now()) / 1000)), e = box.querySelector('.count'); if (e) e.textContent = left + '초';
+          if (editing) opt.clock(left);
+          if (left > 0) return;
+          if (editing) { P.late = true; opt.editEnd(true); } else P.take();   // 짜던 중이면 짜던 부대로 싸운다
         }, 200);
       });
     }
@@ -220,15 +222,27 @@
         el('div', { className: 'top' }, [title('flag', about.name + '이 나왔어요! 부대를 골라요', 'h1'), P.till && !P.done ? el('strong', { className: 'count', textContent: Math.max(0, Math.ceil((P.till - performance.now()) / 1000)) + '초' }) : null]),
         about.say ? el('p', { className: 'tribe-say', textContent: about.say + '. ' + about.edge }) : null,
         el('div', { className: 'rest' }, [el('b', { textContent: '이번 판의 다른 자리' })].concat(rest.map(function (r) { return el('span', { textContent: r[0] + ' · ' + r[1] }); }))),
+        opt.edit && !P.done ? el('div', { className: 'deck' }, [el('h2', { textContent: '추천 부대를 고르거나 직접 짜요' }), btn('직접 짜기', make, 'sub edit')]) : null,
         el('div', { className: 'picks' }, pickCards(P.list, P.now, P.done, function (p) { P.now = p; draw(); })),
         el('div', { className: 'foot' }, [go, btn('나가기', leave, 'sub')])]);
+    }
+    // 나온 종족의 부대를 직접 짠다. 다 짜면 바로 그 부대로 싸운다
+    function make() {
+      const P = L.pick; if (editing || !P || P.done) return;
+      editing = true; const go = opt.edit(P.now.key, P.kin, P.till ? Math.max(0, Math.ceil((P.till - performance.now()) / 1000)) : null); room(L.session.room);
+      go.then(function (how) {
+        if (L.pick !== P) return;   // 그 사이 방이 없던 일로 했거나 나갔다
+        editing = false; P.list = cards().filter(function (c) { return c.army && c.tribe === P.kin; });
+        P.now = (how === 'made' ? null : P.list.find(function (c) { return c.key === P.now.key; })) || P.list[0];
+        if (how || P.late) P.take(); else draw();
+      });
     }
     function edit(key) {
       const S = L.session; if (editing || !S || !S.mine) return;
       editing = true; const go = opt.edit(key);
       if (S.mine.ready) S.setReady(false); // 짜는 동안에는 준비 전이다
       room(S.room);
-      go.then(function (done) { editing = false; if (done) { choice = null; const made = opt.armies()[0]; if (made) tribe = made.tribe; } if (L.session) room(L.session.room); });
+      go.then(function (done) { editing = false; if (done === 'made') { choice = null; const made = opt.armies()[0]; if (made) tribe = made.tribe; } if (L.session) room(L.session.room); });
     }
     function shut() { L.pick = null; if (editing) { opt.editEnd(); editing = false; } }
 
@@ -237,6 +251,8 @@
       const S = L.session;
       if (L.held) { L.late = true; return; }   // 솜씨 막대를 끄는 중이다. 놓은 뒤에 그린다
       if (!S || view || !S.mine) return;   // 싸우는 중이거나 결과를 보는 중이면 화면을 바꾸지 않는다
+      if (editing && L.pick && !R.picking.length) shut();   // 랜덤 부대를 짜는 사이 방장이 바뀌어 없던 일이 됐다
+      if (editing && L.pick) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: R.picking.indexOf(s.id) < 0, me: s.id === S.mine.id }; })); return; }
       if (editing) { opt.mates(R.seats.map(function (s) { return { name: s.name, ready: s.ready || s.id === R.host, me: s.id === S.mine.id }; })); return; }
       const busy = R.picking.length > 0;
       if (L.pick && !busy) L.pick = null;   // 다 골랐거나 방장이 바뀌어 없던 일이 됐다

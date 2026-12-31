@@ -1,4 +1,4 @@
-// 내가 짠 부대를 이 브라우저에 담아 둔다: 마지막에 짠 부대 하나와 이름 붙인 부대 셋. 준비 화면(battle-ui.js)과 대기실(lobby-battle.js)이 함께 쓴다.
+// 내가 짠 부대를 이 브라우저에 담아 둔다: 마지막에 짠 부대 하나, 종족마다 마지막에 짠 부대(kin), 이름 붙인 부대 셋. 준비 화면(battle-ui.js)과 대기실(lobby-battle.js)이 함께 쓴다.
 // 규칙이 바뀌어 안 맞게 된 부대는 지우지 않는다. 무엇이 안 맞는지 말해 주고, 맞는 것만 추려 불러온다.
 // 칸은 준비 화면과 같은 모양이다: [병종, 수, 스킬들, 저절로 쓰기를 끈 스킬들, 룬 [고유, 공통]]
 (function (G) {
@@ -13,9 +13,11 @@
     const runes = (v) => (Array.isArray(v) ? [0, 1].map((i) => (typeof v[i] === 'string' ? v[i] : null)) : undefined);
     return { name: window.SnowNet.cleanName(a.name), slots: a.slots.map((s) => [s[0], s[1], words(s[2]), words(s[3]), runes(s[4])]), buff: ['tough', 'strong', 'both'].includes(a.buff) ? a.buff : 'tough', flag: a.flag && typeof a.flag === 'object' ? { big: String(a.flag.big), small: words(a.flag.small) || [] } : undefined, words: a.words && typeof a.words === 'object' ? a.words : {} };
   }
-  let memory = { last: null, saved: [] };
+  let memory = { last: null, kin: {}, saved: [] };
+  const kinOf = (a) => window.SnowTribes.of(a.slots);
+  function kins(o) { const out = {}; for (const id of window.SnowTribes.ids()) { const a = shaped(o && o[id]); if (a && kinOf(a) === id) out[id] = a; } return out; }
   function read() {
-    try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) memory = { last: shaped(o.last), saved: Array.from({ length: MOST }, (_, i) => shaped((o.saved || [])[i])) }; } catch (e) { /* 못 읽으면 이 창이 기억하는 것을 쓴다 */ }
+    try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) memory = { last: shaped(o.last), kin: kins(o.kin), saved: Array.from({ length: MOST }, (_, i) => shaped((o.saved || [])[i])) }; } catch (e) { /* 못 읽으면 이 창이 기억하는 것을 쓴다 */ }
     return memory;
   }
   function write() { try { localStorage.setItem(KEY, JSON.stringify(memory)); return true; } catch (e) { return false; } }
@@ -62,11 +64,12 @@
 
   G.Box = {
     MOST, read, troubles, mend, flagOf, summary,
-    remember(slots, buff, flag) { read(); memory.last = pack(slots, buff, '', flag); write(); },
+    // 인간은 랜덤으로만 나오니 '마지막에 짠 부대'로 삼지 않는다. 다음에 인간이 나오면 kin 에서 꺼낸다
+    remember(slots, buff, flag) { read(); const a = pack(slots, buff, '', flag), id = kinOf(a); memory.kin[id] = a; if (id !== 'human') memory.last = a; write(); },
     // 저장에 성공했으면 true. false 면 이 창을 닫을 때 사라진다
     put(i, slots, buff, name, flag) { read(); memory.saved[i] = pack(slots, buff, window.SnowNet.cleanName(name) || `부대 ${i + 1}`, flag); return write(); },
     rename(i, name) { read(); const a = memory.saved[i]; if (a) a.name = window.SnowNet.cleanName(name) || a.name; return write(); },
     drop(i) { read(); memory.saved[i] = null; return write(); },
-    get(key) { const m = read(); return key === 'last' ? m.last : m.saved[Number(key)] || null; }
+    get(key) { const m = read(); return key === 'last' ? m.last : String(key).startsWith('kin:') ? m.kin[key.slice(4)] || null : m.saved[Number(key)] || null; }
   };
 })(window.SnowGame);

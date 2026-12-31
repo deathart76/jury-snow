@@ -8,7 +8,7 @@
 (function (N) {
   'use strict';
   const PULSE = 1000, SILENT_LOBBY = 20000, SILENT_BATTLE = 8000;   // 이만큼 소식이 없으면 나간 것으로 본다
-  const GATHER = 6000, RETRY = 700, ARMY_WAIT = 8000, PICK_TIME = 30000, LOAD_WAIT = 30000;
+  const GATHER = 6000, RETRY = 700, ARMY_WAIT = 8000, PICK_TIME = 90000, LOAD_WAIT = 30000;
   const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
 
   // 창을 뒤로 보내면 브라우저가 화면 갱신과 타이머를 늦춘다. 작업자(Worker)의 시계는 덜 늦으므로 박자는 거기서 받는다
