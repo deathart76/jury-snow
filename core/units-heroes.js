@@ -33,9 +33,9 @@
   }
 
   var HEROES = [
-    // 기사. 튼튼한 앞줄 지휘관: 붙어서 휩쓸고, 선 자리에 깃발을 꽂아 둘레 아군을 세게 하고 스킬을 빨리 돌린다
+    // 눈싸움 영웅. 튼튼한 앞줄 지휘관: 붙어서 휩쓸고, 선 자리에 깃발을 꽂아 둘레 아군을 세게 하고 스킬을 빨리 돌린다
     hero({
-      id: 'hatHero', no: 318, name: '기사', body: { hp: 1250, armor: 3, speed: 3.6, line: 0 }, attack: swing(46, 1.1, 24),
+      id: 'hatHero', no: 318, name: '눈싸움 영웅', body: { hp: 1250, armor: 3, speed: 3.6, line: 0 }, attack: swing(46, 1.1, 24),
       // 깃발은 장판(kind hatFlag)이다. every 스텝마다 안의 아군이 give(‰) 만큼 더 아프게 치고 스킬 재사용이 clock(‰) 만큼 더 돈다. 적의 삽꾼과 제설차가 치운다
       skill: { id: 'hatFlag', name: '깃발 꽂기', use: '선 자리에 깃발을 꽂아 둘레 아군을 세게 하고 스킬을 빨리 돌린다. 싸움이 붙은 자리에서', cast: 'instant', who: 'one', windup: 9, cooldown: 750, bot: { crowd: { radius: 5, reach: 8, least: 150, pals: 3 } },
         p: { radius: 5, dur: 300, give: 250, clock: 400, backswing: 6 } }
@@ -54,8 +54,8 @@
       id: 'heroDanmi', no: 320, name: '단미', persona: 'danmi', body: { hp: 1040, speed: 3.8 }, attack: ball(40, 6, 24),
       aura: { radius: 4.5, give: 120, speedPermille: 1080 },
       // 겨눈 쪽으로 길이 len, 너비 width 의 띠. lead 스텝 뒤부터 rows 줄이 every 스텝마다 앞에서 차례로, 한 줄에 양옆으로 side 칸 벌어진 둘씩 떨어진다. lock 스텝 안에는 한 적이 한 번만 맞는다
-      skill: { id: 'chestnut', name: '단밤투하', use: '고른 쪽의 넓은 띠에 밤이 앞에서부터 차례로 떨어진다. 줄지어 오거나 자리 잡은 적에게', cast: 'dir', who: 'one', windup: 8, cooldown: 540, bot: { line: { reach: 12, half: 2.2, least: 160 } },
-        p: { len: 12, width: 4.8, lead: 18, rows: 7, every: 4, side: 1.1, rIn: 0.7, rOut: 1.3, lock: 9, dtype: 'impact', damage: 62, knock: 0.6, stun: 10, backswing: 10 } }
+      skill: { id: 'chestnut', name: '단밤투하', use: '고른 쪽의 넓은 띠에 밤이 앞에서부터 차례로 떨어진다. 줄지어 오거나 자리 잡은 적에게', cast: 'dir', who: 'one', windup: 8, cooldown: 540, bot: { line: { reach: 16, half: 2.2, least: 160 } },
+        p: { len: 16, width: 4.8, lead: 18, rows: 9, every: 4, side: 1.1, rIn: 0.7, rOut: 1.3, lock: 9, dtype: 'impact', damage: 62, knock: 0.6, stun: 10, backswing: 10 } }
     }),
     // 고루 조금씩 높다
     hero({

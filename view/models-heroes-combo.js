@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const M = window.SnowModels; if (!M || !M.kit || !M.UNITS.heroBeji) return;
-  const T = window.THREE, SLEEVE = '#4b4d68', PANTS = '#f1f1f4', BOOTS = '#ffd21f';
+  const T = window.THREE, SLEEVE = '#23232b', PANTS = '#f1f1f4', BOOTS = '#ffd21f';
   const { key, span, squash, size, EASE } = M.kit, PI = Math.PI, RAD = PI / 180, SPS = 30;
   // 맞는 순간(시작부터의 스텝). 엔진의 combo 사건에 moves 가 있으면 그것을 쓴다
   const MOVES = [{ m: 'kick', at: 6 }, { m: 'jab', at: 13 }, { m: 'cross', at: 18 }, { m: 'spin', at: 28 }, { m: 'dive', at: 44 }, { m: 'throw', at: 60 }, { m: 'slam', at: 70 }];

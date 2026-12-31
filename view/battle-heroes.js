@@ -5,7 +5,7 @@
   const V = G.V, W = G.W, crowd = W.crowd, SPS = 30, clamp = G.clamp, H = window.SnowHeroModels;
   const LOW_PERMILLE = 300, CRIT_SEC = 0.6, TOSS_SEC = 10 / 30, DOWN_SEC = 18 / 30, C = window.SnowCombo;
   let b = null, me = 0, on = false, match = null, warned = new Set();
-  let casts = new Map(), combos = new Map(), hurt = new Map(), jumps = [], bands = [], drops = [], songs = [], crits = [];
+  let casts = new Map(), combos = new Map(), hurt = new Map(), arms = new Map(), jumps = [], bands = [], drops = [], songs = [], crits = [];
 
   const human = (u) => !!u && u.def.tribe === 'human' && !!u.def.hero;
   const sec = () => b.now / SPS;
@@ -19,7 +19,7 @@
   const R = G.Heroes = {
     start(battle, team) {
       b = battle; me = team; on = !!H && b.units.some(human);
-      casts = new Map(); combos = new Map(); hurt = new Map(); jumps = []; bands = []; drops = []; songs = []; crits = [];
+      casts = new Map(); combos = new Map(); hurt = new Map(); arms = new Map(); jumps = []; bands = []; drops = []; songs = []; crits = [];
       if (match !== G.match) { match = G.match; warned = new Set(); } // 맞추느라 전투를 다시 만들어도 위험 알림은 한 판에 한 번
       if (on) G.M.warm(H.TYPES);
     }
@@ -40,7 +40,7 @@
       cast(u.id, (G.HIT[u.type] || {}).skill); // 준비 동작은 선딜에서 이미 보였다. 놓는 순간부터 잇는다
       bands.push({ x: e.x, z: e.y, dx: e.dx, dy: e.dy, len: e.len, width: e.width, dur: e.dur / SPS, t0: sec() });
     },
-    drop(e, u) { if (u.team === me || seen(e.x, e.y)) drops.push({ x: e.x, z: e.y, r: e.r, seed: drops.length + e.x, t0: sec() }); },
+    drop(e, u) { if (u.team === me || seen(e.x, e.y)) drops.push({ x: e.x, z: e.y, r: e.r, seed: e.x * 3 + e.y, t0: sec() }); }, // 하늘에서 내려오는 동안은 battle-draw.js 가 그렸다
     // 격겜빙의(12절): 연속기 몸짓은 시작 사건의 차례를 따르고, 맞는 쪽은 맞았다는 사건마다 반응한다
     combo(e, u) {
       const t = b.units[e.to], dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy);
@@ -100,9 +100,16 @@
     const q = hurt.get(u.id); if (q) victim(u, o, q);
     if (!human(u)) return o;
     const c = combos.get(u.id); if (c && o.clip === 'raise') { o.yaw = c.yaw; o.moves = c.moves; aimAt(c, o); o.miss = hurt.get(c.to)?.held === false; }
+    if (u.heroOn === 'monkey') o.side = swings(u.id, o);
     const v = H.look(u.type, u.heroOn); o.type = v.type; o.scale *= v.scale;
     return o;
   };
+  // 삭숭이가 두 팔을 번갈아 쓰게, 치거나 뛰는 몸짓이 새로 시작될 때마다 하나씩 센다. 그림만의 값이다
+  function swings(id, o) {
+    let a = arms.get(id); if (!a) arms.set(id, a = { n: 0, clip: '', t: 0 });
+    if ((o.clip === 'attack' || o.clip === 'jump') && (o.clip !== a.clip || o.t < a.t - 0.05)) a.n++;
+    a.clip = o.clip; a.t = o.t; return a.n;
+  }
   // 베지의 몸짓이 볼 상대의 자리(모형 단위): 거리, 머리 높이, 업어치기로 들린 몸통. 그림만의 값이다
   function aimAt(c, o) {
     const t = b.units[c.to], q = hurt.get(c.to), far = c.d / o.scale;

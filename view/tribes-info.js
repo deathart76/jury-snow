@@ -33,7 +33,9 @@
     HUMAN_ARMIES: [
       { id: 'alley', tribe: 'human', name: '골목 정석', say: '골목대장이 버티고 뒤에서 던져요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['boss', 8], ['kid', 24], ['cocoa', 4], ['bigSling', 4], ['plow', 2]] },
       { id: 'snowfight', tribe: 'human', name: '눈싸움 대장', say: '꼬마들이 뭉쳐서 눈덩이를 퍼부어요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['kid', 33], ['boss', 8], ['cocoa', 5], ['plow', 2]] },
-      { id: 'sleds', tribe: 'human', name: '눈썰매 돌격', say: '눈썰매로 뚫고 들어가 뒷줄을 흔들어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]] }
+      { id: 'sleds', tribe: 'human', name: '눈썰매 돌격', say: '눈썰매로 뚫고 들어가 뒷줄을 흔들어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]] },
+      { id: 'slingers', tribe: 'human', name: '새총 부대', say: '골목대장이 버티는 동안 새총으로 큰 적을 맞혀요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['kid', 21], ['slinger', 5], ['boss', 8], ['cocoa', 5], ['plow', 2]] },
+      { id: 'hats', tribe: 'human', name: '모자 뺏기', say: '쓰러진 적의 모자를 모아 회오리로 휩쓸어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['hatRider', 7], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]] }
     ],
     // 모형이 아직 없는 병종은 비슷한 눈사람으로 대신 세운다. view/models-*.js 가 진짜 모형을 넣으면 쓰지 않는다
     STAND: { stump: 'shield', pea: 'thrower', waterer: 'healer', sporer: 'cannon', frogRider: 'wolfRider', elderTree: 'captain', emberKid: 'bomber', matcher: 'thrower', logger: 'healer', lanterner: 'catapult', foxRider: 'wolfRider', fireGoblin: 'captain', bramble: 'shield', ant: 'thrower', pollener: 'healer', rocketeer: 'thrower', whirler: 'thrower', potatoSeller: 'bomber' },

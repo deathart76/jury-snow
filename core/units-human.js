@@ -1,6 +1,6 @@
 // Jury Snow! 인간 진영의 병종 자료(docs/rts/roster-human.md). 첫 여섯(301~306), 둘째 묶음 여섯(307~312), 셋째 묶음 다섯(313~317). 처음 값은 닮은 눈사람 병종(core/units.js)에서 잡았다.
 // - 첫 여섯은 2026-12-31 에 봇끼리 재서 맞췄다(1:1 두 시드: 눈사람 46.0, 새싹 54.7, 불꽃 54.3%. roster-human.md 0.1절)
-// - 둘째·셋째 묶음은 스킬을 손으로 쓸 때 이득이 있는지만 재서 고쳤다(roster-human.md 9절). 몸과 평타의 균형은 아직 재지 않았다
+// - 둘째·셋째 묶음은 스킬을 손으로 쓸 때 이득이 있는지 재서 고쳤다(roster-human.md 9절). 몸과 평타는 넉가래꾼·새총잡이·기마전 기수·투호꾼 넷만 봇 부대에 바꿔 넣어 맞췄다(10절). 나머지 일곱의 몸과 평타는 아직 처음 값이다
 // - 브라우저: <script src="core/units-tribes.js"> 다음에 이 파일 → SnowUnits.addUnits('human', ...) 로 더한다. node: require('./units-human.js')
 // - 스킬 코드와 장판 종류 등록(cocoa, plowed, top, kingTop)은 core/skills-human.js 에 있다(core/tribes.js 다음에 읽는다)
 // - 자료로 움직이는 장치는 core/tribes.js 가 읽는다: attack.buddy, attack.warm, toss, clears, trail
@@ -149,8 +149,8 @@
     // 앞줄: 넓은 넉가래로 앞을 함께 민다(방패지기보다 가볍고 빠르고 약하다)
     {
       id: 'pusher', no: 308, name: '넉가래꾼', tier: 1, price: 85, hand: 2, tribe: 'human', group: 'front', draft: true,
-      body: { size: 'M', radius: 0.55, weight: 5, hp: 165, armor: 1, speed: 2.6, accel: 10, sight: 7, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 7, range: 0.5, cooldown: 36, windup: 8, backswing: 8,
+      body: { size: 'M', radius: 0.55, weight: 5, hp: 170, armor: 1, speed: 2.6, accel: 10, sight: 7, line: 0, slides: false },
+      attack: { kind: 'sweep', dtype: 'impact', damage: 10, range: 0.5, cooldown: 36, windup: 8, backswing: 8,
         radius: 0.9, acquire: 5, prefer: 'near', onHit: { knock: 0.4, stun: 5 } },
       skillSlots: 1, equipped: ['longPush'],
       runes: [],
@@ -163,7 +163,7 @@
     },
     // 사수: 큰 몸을 노리고, 맞은 적이 드러난다(고드름 저격수와 닮은 몸. 원소 없는 충격)
     {
-      id: 'slinger', no: 309, name: '새총잡이', tier: 1, price: 95, hand: 2, tribe: 'human', group: 'shot', draft: true,
+      id: 'slinger', no: 309, name: '새총잡이', tier: 1, price: 95, hand: 2, tribe: 'human', group: 'shot',
       body: { size: 'S', radius: 0.38, weight: 2, hp: 45, armor: 0, speed: 2.8, accel: 14, sight: 9, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'impact', damage: 22, range: 7.5, cooldown: 90, windup: 12, backswing: 8,
         projSpeed: 22, acquire: 8.5, prefer: 'big', reveal: 60, onHit: { reveal: 90 }, kite: 6 },
@@ -178,10 +178,10 @@
     },
     // 기동(성장형): 쓰러뜨릴 때마다 모자를 쌓고 한 번에 돌려 터뜨린다. 부대에 서넛만 두는 병종(늑대 기수를 값만큼 키운 몸. 모자가 없을 때는 값보다 약하다)
     {
-      id: 'hatRider', no: 310, name: '기마전 기수', tier: 1, price: 130, hand: 3, tribe: 'human', group: 'move', draft: true,
-      body: { size: 'M', radius: 0.60, weight: 5, hp: 175, armor: 0, speed: 5.2, accel: 10, sight: 8, line: 0, slides: false },
+      id: 'hatRider', no: 310, name: '기마전 기수', tier: 1, price: 130, hand: 3, tribe: 'human', group: 'move',
+      body: { size: 'M', radius: 0.60, weight: 5, hp: 180, armor: 0, speed: 5.2, accel: 10, sight: 8, line: 0, slides: false },
       // snatch: 맞은 적은 dur 스텝 동안 스킬을 못 쓴다. 풀린 뒤 ward 스텝은 다시 안 걸린다(엇박 북과 같은 상태)
-      attack: { kind: 'melee', dtype: 'impact', damage: 16, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
+      attack: { kind: 'melee', dtype: 'impact', damage: 17, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 7, prefer: 'back', onHit: { snatch: { dur: 45, ward: 240 } } },
       // hats: 제가 쓰러뜨렸거나 reach 칸 안에서 쓰러진 적의 모자를 줍는다(하나를 한 기수만). max 까지. 쓰러지면 사라진다. keep 은 마지막으로 모은 뒤 이 스텝이 지나면 사라지는 시간(0 이면 안 사라진다)
       hats: { max: 5, reach: 3, keep: 0 },
@@ -215,7 +215,7 @@
       id: 'tuho', no: 312, name: '투호꾼', tier: 1, price: 105, hand: 3, tribe: 'human', group: 'siege', draft: true,
       body: { size: 'M', radius: 0.45, weight: 3, hp: 70, armor: 0, speed: 2.3, accel: 8, sight: 8, line: 2, slides: false },
       // streak: 제 앞의 화살이 떨어진 자리에서 radius 칸 안에 또 떨어지면 한 겹마다 step(‰) 더 아프다. max 겹까지, rest 스텝을 쉬면 처음부터
-      attack: { kind: 'lob', dtype: 'impact', damage: 18, range: 10, minRange: 4, cooldown: 72, windup: 20, backswing: 10,
+      attack: { kind: 'lob', dtype: 'impact', damage: 16, range: 10, minRange: 4, cooldown: 72, windup: 20, backswing: 10,
         flight: 38, rIn: 0.35, rOut: 0.7, acquire: 10, prefer: 'big', reveal: 60, lockSteps: 4, onHit: {}, kite: 5, streak: { radius: 1.0, step: 250, max: 4, rest: 240 } },
       skillSlots: 1, equipped: ['fiveArrows'],
       runes: [],
