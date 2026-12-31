@@ -3248,6 +3248,7 @@
     endSlides() {
       const L = this.slid;
       this.slid = [];
+      for (const o of L) if ((o.stop || o.f.left <= 0) && o.u.forced === o.f) o.f.done = true;   // 부딪힘을 보기 전에 먼저 적는다. 앞 차례의 부딪힘이 멈칫을 걸어도 병사 번호에 따라 달라지지 않게
       for (const o of L) {
         const u = o.u, f = o.f;
         let stop = o.stop;

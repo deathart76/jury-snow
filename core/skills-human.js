@@ -90,7 +90,7 @@
     const keep = [];
     for (const f of b.dozers) {
       const u = b.units[f.id];
-      if (!u.alive) continue;
+      if (!u.alive || cutShort(u, f)) continue;
       doze(b, u, f);
       if (u.forced && u.forced.name === 'bulldoze') keep.push(f);
     }
@@ -236,8 +236,10 @@
     }
   }
 
-  // 달리고 있는 일 하나씩: 살아 있고 멈칫하지 않은 병사만 잇는다(회오리는 멈칫해도 돈다)
-  function runAll(b, list, f, through) { return list.filter(function (o) { const u = b.units[o.id]; return u.alive && (through || u.stun <= 0) && !f(b, u, o); }); }
+  // 달리고 있는 일 하나씩: 살아 있는 병사만 잇는다. 달리기(run)의 멈칫은 cutShort 가 가리므로, 제 힘으로 끝난 그 스텝에 멈칫해도 끝의 효과가 난다(회오리는 멈칫해도 돈다)
+  // 달리기가 끊겼나: 제 미끄러짐(run)이 아직 덜 끝났는데(done 은 엔진이 제 힘으로 끝낸 표시) 남의 밀림이나 멈칫으로 바뀌었거나 사라졌다. 끊기면 끝의 효과(드러내기, 받기, 싣기)도 없다
+  function cutShort(u, o) { return !!o.run && u.forced !== o.run && !o.run.done; }
+  function runAll(b, list, f, through) { return list.filter(function (o) { const u = b.units[o.id]; return u.alive && (through || o.run || u.stun <= 0) && !cutShort(u, o) && !f(b, u, o); }); }
   // 둘째 묶음의 한 스텝. 그 병종이 있는 판에서만 돈다(표시는 onUnit 이 켠다)
   function onTickMore(b) {
     if (b.hatOn) {
@@ -564,7 +566,7 @@
         b.face(u, job.x, job.y);
         const dx = u.fx, dy = u.fy;
         b.dash(u, dx, dy, p, 'bulldoze', true);
-        (b.dozers || (b.dozers = [])).push({ id: u.id, dx: dx, dy: dy, p: p, hits: [], n: 0 });
+        (b.dozers || (b.dozers = [])).push({ id: u.id, dx: dx, dy: dy, p: p, run: u.forced, hits: [], n: 0 });
         b.expose(u);
         clearAround(b, u, p.reach, true);
         b.ev({ k: 'plow', what: 'push', id: u.id, x: u.x, y: u.y, dx: dx, dy: dy, dist: p.dist });
@@ -581,7 +583,7 @@
         for (const e of [u].concat(mates.map(function (m) { return m.e; }))) {
           e.fx = dx; e.fy = dy;
           b.dash(e, dx, dy, p, 'kneeBump', true);
-          (b.knees || (b.knees = [])).push({ id: e.id, dx: dx, dy: dy, p: p });
+          (b.knees || (b.knees = [])).push({ id: e.id, dx: dx, dy: dy, p: p, run: e.forced });
           b.expose(e);
         }
         b.shareSkill(u, 'kneeBump', p.share);
@@ -594,7 +596,7 @@
         b.face(u, job.x, job.y);
         const dx = u.fx, dy = u.fy;
         b.dash(u, dx, dy, p, 'longPush', true);
-        (b.shoves || (b.shoves = [])).push({ id: u.id, dx: dx, dy: dy, step: p.dist / u.forced.total, p: p, hits: [] });
+        (b.shoves || (b.shoves = [])).push({ id: u.id, dx: dx, dy: dy, step: p.dist / u.forced.total, p: p, run: u.forced, hits: [] });
         b.shareSkill(u, 'longPush', p.share);
         b.expose(u);
         clearAround(b, u, p.reach, false);
@@ -676,7 +678,7 @@
         const dx = u.fx, dy = u.fy, hidden = ambush(b, u);
         u.hidT = NEVER;
         b.dash(u, dx, dy, p, 'foundYou', true);
-        (b.finds || (b.finds = [])).push({ id: u.id, dx: dx, dy: dy, p: p, hidden: hidden });
+        (b.finds || (b.finds = [])).push({ id: u.id, dx: dx, dy: dy, p: p, run: u.forced, hidden: hidden });
         b.shareSkill(u, 'foundYou', hidden ? p.hidden.share : p.share);
         b.expose(u);
       }
