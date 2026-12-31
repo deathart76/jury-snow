@@ -1,13 +1,13 @@
 // Jury Snow! 인간 진영의 병종 자료(docs/rts/roster-human.md). 첫 여섯(301~306), 둘째 묶음 여섯(307~312), 셋째 묶음 다섯(313~317). 처음 값은 닮은 눈사람 병종(core/units.js)에서 잡았다.
 // - 첫 여섯은 2026-12-31 에 봇끼리 재서 맞췄다(1:1 두 시드: 눈사람 46.0, 새싹 54.7, 불꽃 54.3%. roster-human.md 0.1절)
-// - 둘째·셋째 묶음은 스킬을 손으로 쓸 때 이득이 있는지 재서 고쳤다(roster-human.md 9절). 몸과 평타는 넉가래꾼·새총잡이·기마전 기수·투호꾼 넷만 봇 부대에 바꿔 넣어 맞췄다(10절). 나머지 일곱의 몸과 평타는 아직 처음 값이다
+// - 둘째·셋째 묶음은 스킬을 손으로 쓸 때 이득이 있는지 재서 고쳤다(roster-human.md 9절). 몸과 평타는 봇 부대에 바꿔 넣어 재며 고쳤다(10절). 새총잡이·기마전 기수·넉가래꾼·투호꾼은 판을 늘려 확인했고, 나머지 일곱은 56판 안팎의 어림이다. 네 종족의 병종이 다 찬 뒤에 한 번에 다시 맞춘다
 // - 브라우저: <script src="core/units-tribes.js"> 다음에 이 파일 → SnowUnits.addUnits('human', ...) 로 더한다. node: require('./units-human.js')
 // - 스킬 코드와 장판 종류 등록(cocoa, plowed, top, kingTop)은 core/skills-human.js 에 있다(core/tribes.js 다음에 읽는다)
 // - 자료로 움직이는 장치는 core/tribes.js 가 읽는다: attack.buddy, attack.warm, toss, clears, trail
 // - 인간만 쓰는 자료는 core/skills-human.js 가 읽는다: onHit.bump(닭싸움꾼), onHit.snatch 와 hats(기마전 기수), attack.streak(투호꾼), 스킬 redLight 의 p.hurt(무궁화 술래), onHit.top(팽이꾼), hide(숨바꼭질꾼), chase 와 스킬 fetch 의 p.gang(강아지 산책꾼), yut(윷놀이 할머니)
 // - 인간은 게이지가 없고, 눈덩이를 던져도 불길을 식히거나 새싹을 키우지 않는다(닿음 표에 human 이 없다)
 // - 첫 여섯은 v32.0 에서 열었다. 고르는 목록에는 없고 랜덤으로만 나온다(net/room.js 의 kinPool)
-// - 둘째·셋째 묶음은 모두 draft: true(공개 전 표시. 균형과 그림이 갖춰지면 뗀다)
+// - 둘째·셋째 묶음도 모두 열었다. 새로 만드는 병종은 draft: true 를 달아 두고, 갖춰지면 뗀다
 // - 스크립트 순서: units.js, units-tribes.js, units-human.js, battle.js, tribes.js, skills-human.js, ...
 (function (root) {
   'use strict';
@@ -22,7 +22,7 @@
     plowed: { every: 10, cap: 10, capPer: 'unit', burn: false, clear: true, allies: { haste: 15, hastePermille: 1200, hasteSkip: 'plow' } },
     // 팽이: 팽이꾼의 평타가 맞은 자리. 0.5초마다 안의 적이 hurt(체력의 10분의 1 단위)만큼, 채찍질 한 번마다 more 씩 더 다친다. 병사 하나에 하나
     // kno 는 hash 에 들어가는 종류 번호다. 뒤에 더하는 종류는 꼭 적는다(안 적으면 등록한 차례라 앞서 있던 종류의 번호가 밀린다)
-    top: { kno: 110, every: 15, cap: 1, capPer: 'unit', burn: false, clear: true, foes: { hurt: 30, more: 10 } },
+    top: { kno: 110, every: 15, cap: 1, capPer: 'unit', burn: false, clear: true, foes: { hurt: 17, more: 5 } },
     // 왕팽이: 닿은 적을 치고 온 쪽으로 튕겨 낸다(core/skills-human.js 의 kingTick). 병사 하나에 하나
     kingTop: { kno: 111, every: 10, cap: 1, capPer: 'unit', burn: false, clear: true }
   };
@@ -132,11 +132,11 @@
     // ───────── 둘째 묶음 ─────────
     // 앞줄: 한 발로 뛰어 무릎으로 받는다. 세 번째 타마다 둘 다 밀리고 가벼운 쪽이 더 멀리 간다(삽꾼과 닮은 몸)
     {
-      id: 'hopper', no: 307, name: '닭싸움꾼', tier: 1, price: 50, hand: 2, tribe: 'human', group: 'front', draft: true,
-      body: { size: 'M', radius: 0.45, weight: 3, hp: 90, armor: 0, speed: 3.6, accel: 18, sight: 7, line: 0, slides: false },
+      id: 'hopper', no: 307, name: '닭싸움꾼', tier: 1, price: 50, hand: 2, tribe: 'human', group: 'front',
+      body: { size: 'M', radius: 0.45, weight: 3, hp: 105, armor: 0, speed: 3.6, accel: 18, sight: 7, line: 0, slides: false },
       // bump: 맞힌 타를 세어 every 번째마다 받는다. push 칸을 두 몸의 무게로 나눠 적과 제가 서로 밀린다
-      attack: { kind: 'melee', dtype: 'impact', damage: 9, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
-        acquire: 5, prefer: 'near', onHit: { bump: { every: 3, push: 1.4, stun: 6 } } },
+      attack: { kind: 'melee', dtype: 'impact', damage: 12, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
+        acquire: 5, prefer: 'near', onHit: { bump: { every: 3, push: 0.8, stun: 6 } } },
       skillSlots: 1, equipped: ['kneeBump'],
       runes: [],
       packs: [{ name: '힘껏 받기', skills: ['kneeBump'], runes: [null] }],
@@ -148,7 +148,7 @@
     },
     // 앞줄: 넓은 넉가래로 앞을 함께 민다(방패지기보다 가볍고 빠르고 약하다)
     {
-      id: 'pusher', no: 308, name: '넉가래꾼', tier: 1, price: 85, hand: 2, tribe: 'human', group: 'front', draft: true,
+      id: 'pusher', no: 308, name: '넉가래꾼', tier: 1, price: 85, hand: 2, tribe: 'human', group: 'front',
       body: { size: 'M', radius: 0.55, weight: 5, hp: 170, armor: 1, speed: 2.6, accel: 10, sight: 7, line: 0, slides: false },
       attack: { kind: 'sweep', dtype: 'impact', damage: 10, range: 0.5, cooldown: 36, windup: 8, backswing: 8,
         radius: 0.9, acquire: 5, prefer: 'near', onHit: { knock: 0.4, stun: 5 } },
@@ -196,9 +196,9 @@
     },
     // 지원: 외치고 돌아본다. 그 순간 걷거나 치거나 던지던 적이 걸린다. 곁의 숨은 적도 찾는다
     {
-      id: 'tagger', no: 311, name: '무궁화 술래', tier: 1, price: 70, hand: 3, tribe: 'human', group: 'help', draft: true,
-      body: { size: 'S', radius: 0.42, weight: 3, hp: 80, armor: 0, speed: 2.9, accel: 15, sight: 9, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 4, range: 4.5, cooldown: 30, windup: 4, backswing: 6,
+      id: 'tagger', no: 311, name: '무궁화 술래', tier: 1, price: 70, hand: 3, tribe: 'human', group: 'help',
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 100, armor: 0, speed: 2.9, accel: 15, sight: 9, line: 1, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 6.5, range: 4.5, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5.5, prefer: 'near', onHit: { pile: 1 }, kite: 4 },
       detect: 4,
       skillSlots: 1, equipped: ['redLight'],
@@ -212,7 +212,7 @@
     },
     // 포격: 한 자리를 좁게 노린다. 같은 자리에 잇달아 넣을수록 아프다(눈대포와 닮은 몸과 사거리)
     {
-      id: 'tuho', no: 312, name: '투호꾼', tier: 1, price: 105, hand: 3, tribe: 'human', group: 'siege', draft: true,
+      id: 'tuho', no: 312, name: '투호꾼', tier: 1, price: 105, hand: 3, tribe: 'human', group: 'siege',
       body: { size: 'M', radius: 0.45, weight: 3, hp: 70, armor: 0, speed: 2.3, accel: 8, sight: 8, line: 2, slides: false },
       // streak: 제 앞의 화살이 떨어진 자리에서 radius 칸 안에 또 떨어지면 한 겹마다 step(‰) 더 아프다. max 겹까지, rest 스텝을 쉬면 처음부터
       attack: { kind: 'lob', dtype: 'impact', damage: 16, range: 10, minRange: 4, cooldown: 72, windup: 20, backswing: 10,
@@ -229,8 +229,8 @@
     // ── 셋째 묶음(2026-12-30) ──
     // 사수: 팽이를 쳐 보낸다. 맞은 자리에 팽이가 남아 둘레를 친다
     {
-      id: 'spinner', no: 313, name: '팽이꾼', tier: 1, price: 80, hand: 2, tribe: 'human', group: 'shot', draft: true,
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 65, armor: 0, speed: 2.9, accel: 16, sight: 8, line: 1, slides: false },
+      id: 'spinner', no: 313, name: '팽이꾼', tier: 1, price: 80, hand: 2, tribe: 'human', group: 'shot',
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 60, armor: 0, speed: 2.9, accel: 16, sight: 8, line: 1, slides: false },
       // top: 맞은 자리에 장판 zone 을 남긴다. 제 팽이에서 near 칸 안을 또 맞히면 새로 두지 않고 채찍질한다: whip 스텝 더 돌고(지금부터 max 까지) 한 번마다 더 아프다(times 번까지)
       attack: { kind: 'direct', dtype: 'impact', damage: 7, range: 5, cooldown: 75, windup: 8, backswing: 8,
         projSpeed: 14, acquire: 6, prefer: 'near', onHit: { top: { zone: 'top', radius: 0.9, dur: 90, near: 1.2, whip: 90, max: 180, times: 3 } }, kite: 4 },
@@ -245,9 +245,9 @@
     },
     // 기동: 가만히 있으면 숨고, 뛰쳐나와 덮친다. 숨은 적도 찾는다
     {
-      id: 'hider', no: 314, name: '숨바꼭질꾼', tier: 1, price: 55, hand: 3, tribe: 'human', group: 'move', draft: true,
-      body: { size: 'S', radius: 0.38, weight: 2, hp: 70, armor: 0, speed: 4.4, accel: 20, sight: 9, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 8, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
+      id: 'hider', no: 314, name: '숨바꼭질꾼', tier: 1, price: 55, hand: 3, tribe: 'human', group: 'move',
+      body: { size: 'S', radius: 0.38, weight: 2, hp: 90, armor: 0, speed: 4.4, accel: 20, sight: 9, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 11, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 5, prefer: 'back', onHit: {} },
       detect: 5,
       // hide: after 스텝 동안 안 움직이고 안 싸우고 안 맞으면 숨는다(엔진의 u.dug). 적은 seeDist 칸 안에 와야 본다. 명령 없이 서 있으면 적이 near 칸 안에 올 때 저절로 덮치고, 위치 사수면 시킬 때까지 숨어 있는다.
@@ -264,12 +264,12 @@
     },
     // 기동: 큰 개가 움직이는 적을 보면 끌고 달려가 문다(늑대 기수와 닮은 몸)
     {
-      id: 'dogWalker', no: 315, name: '강아지 산책꾼', tier: 1, price: 90, hand: 2, tribe: 'human', group: 'move', draft: true,
-      body: { size: 'M', radius: 0.55, weight: 4, hp: 135, armor: 0, speed: 4.4, accel: 12, sight: 8, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 11, range: 0.6, cooldown: 27, windup: 4, backswing: 6,
+      id: 'dogWalker', no: 315, name: '강아지 산책꾼', tier: 1, price: 90, hand: 2, tribe: 'human', group: 'move',
+      body: { size: 'M', radius: 0.55, weight: 4, hp: 165, armor: 0, speed: 4.4, accel: 12, sight: 8, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 14.5, range: 0.6, cooldown: 27, windup: 4, backswing: 6,
         acquire: 6, prefer: 'near', onHit: {} },
       // chase: see 칸 안에 초속 min 칸 넘게 움직이는 적이 있으면 그 적을 먼저 문다. 멈춘 뒤에도 hold 스텝은 쫓는다. 쫓는 동안 빠르고, 움직이는 적은 더 아프게 문다(‰)
-      chase: { see: 6, min: 1.0, hold: 30, speedPermille: 1300, bitePermille: 1500 },
+      chase: { see: 4, min: 1.0, hold: 30, speedPermille: 1300, bitePermille: 1500 },
       skillSlots: 1, equipped: ['fetch'],
       runes: [],
       packs: [{ name: '물어 와!', skills: ['fetch'], runes: [null] }],
@@ -281,9 +281,9 @@
     },
     // 지원: 윷을 던져 나온 끗만큼 아군이 빨라지고 세진다. 다음 끗은 늘 보인다
     {
-      id: 'yutGran', no: 316, name: '윷놀이 할머니', tier: 1, price: 75, hand: 3, tribe: 'human', group: 'help', draft: true,
-      body: { size: 'M', radius: 0.48, weight: 4, hp: 110, armor: 0, speed: 2.5, accel: 10, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 5, range: 4.5, cooldown: 36, windup: 6, backswing: 6,
+      id: 'yutGran', no: 316, name: '윷놀이 할머니', tier: 1, price: 75, hand: 3, tribe: 'human', group: 'help',
+      body: { size: 'M', radius: 0.48, weight: 4, hp: 125, armor: 0, speed: 2.5, accel: 10, sight: 8, line: 1, slides: false },
+      attack: { kind: 'direct', dtype: 'snow', damage: 8, range: 4.5, cooldown: 36, windup: 6, backswing: 6,
         projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: {}, kite: 4 },
       // yut: 도 개 걸 윷 모가 나올 몫(합 16. 네 가락을 똑같이 던질 때와 같다)
       yut: { odds: [4, 6, 4, 1, 1] },
@@ -293,14 +293,14 @@
       skills: [
         // 손이 고르는 것은 어느 끗을 언제 어디에 쓸지다. 고른 자리 둘레의 아군이 dur 스텝 동안 끗 하나마다 speed·power(‰)만큼 빨라지고 세진다. 겹치지 않고 큰 끗만 듣는다. 끗이 again 이상이면(윷, 모) 쿨타임 없이 한 번 더
         { id: 'yutRun', name: '말 달리기', use: '고른 자리의 아군이 {dur} 윷 끗만큼 빨라지고 세진다. 다음 끗은 미리 보이고, 윷이나 모면 한 번 더 쓴다. 큰 끗이 나왔을 때 큰 싸움에', cast: 'point', who: 'one', range: 6, windup: 8, cooldown: 420, bot: { every: 150, crowd: { radius: 2.8, reach: 6, least: 120 } },
-          p: { radius: 2.8, dur: 150, speed: 70, power: 60, again: 4 } }
+          p: { radius: 4.5, dur: 150, speed: 70, power: 120, again: 4 } }
       ]
     },
     // 지원: 밧줄에 걸린 적 여럿을 당긴다. 무거운 쪽으로 끌려간다(방패지기와 닮은 몸)
     {
-      id: 'tugTeam', no: 317, name: '줄다리기 패', tier: 1, price: 95, hand: 2, tribe: 'human', group: 'help', draft: true,
-      body: { size: 'L', radius: 0.60, weight: 7, hp: 180, armor: 0, speed: 2.4, accel: 8, sight: 8, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 6, range: 0.6, cooldown: 36, windup: 8, backswing: 8,
+      id: 'tugTeam', no: 317, name: '줄다리기 패', tier: 1, price: 95, hand: 2, tribe: 'human', group: 'help',
+      body: { size: 'L', radius: 0.60, weight: 7, hp: 200, armor: 0, speed: 2.4, accel: 8, sight: 8, line: 0, slides: false },
+      attack: { kind: 'sweep', dtype: 'impact', damage: 9.5, range: 0.6, cooldown: 36, windup: 8, backswing: 8,
         radius: 1.0, acquire: 5, prefer: 'near', onHit: { slow: 20, slowDur: 20 } },
       skillSlots: 1, equipped: ['tugRope'],
       runes: [],

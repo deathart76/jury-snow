@@ -786,8 +786,8 @@
       ],
       packs: [{ name: '앞장서는 대장', skills: ['hopSlam', 'ballKick', 'hindKick'], runes: ['captainRabbit'] }, { name: '혼자 다니는 사냥꾼', skills: ['ballKick', 'hopSlam', 'hindKick'], runes: ['loner'] }],
       skills: [
-        { id: 'hopSlam', name: '깡충 내려찍기', cast: 'point', who: 'one', range: 14, clamp: true, windup: 9, cooldown: 600,
-          p: { flight: 24, rIn: 2, rOut: 4.5, dtype: 'impact', damage: 60, stun: 30, edgeKnock: 2, edgeStun: 6, backswing: 20 } },
+        { id: 'hopSlam', name: '깡충 내려찍기', cast: 'point', who: 'one', range: 14, clamp: true, windup: 6, cooldown: 600,
+          p: { flight: 16, rIn: 2, rOut: 4.5, dtype: 'impact', damage: 60, stun: 30, edgeKnock: 2, edgeStun: 6, backswing: 12 } },
         // 처음 맞은 적 하나에게만 듣는다. 튕기는 것은 나중(builds.md 6.4절)
         { id: 'ballKick', name: '눈덩이 차기', cast: 'dir', who: 'one', windup: 9, cooldown: 240,
           p: { dtype: 'impact', damage: 50, range: 12, projSpeed: 18, width: 0.8, knock: 1.5, stun: 6, backswing: 8 } },

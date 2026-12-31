@@ -65,7 +65,8 @@
     human: [
       [['boss', 8], ['kid', 24], ['cocoa', 4], ['bigSling', 4], ['plow', 2]],
       [['kid', 33], ['boss', 8], ['cocoa', 5], ['plow', 2]],
-      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]]
+      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['bigSling', 2]],
+      [['hatHero', 1], ['kid', 21], ['boss', 4], ['cocoa', 4]]
     ]
   };
   const unit = function (id) { return D.byId[id] || D.unit(id); };

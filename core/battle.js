@@ -123,6 +123,12 @@
 //   건져 오기: { k: 'rope', what: 'throw'(to 닿을 아군 또는 -1, dx, dy, dist, t 닿기까지) | 'pull'(to, t) | 'miss', id }
 //   째깍 바위: 날아가는 동안 shells 의 kind 'tickBoulder', 떨어지면 plant 사건(kind 'boulder')과 b.balls(kind 'boulder'), 터지면 tick 사건
 //   꼬리 눈보라: { k: 'trail', what: 'on', id, dur, every }, u.trailT(남은 스텝)
+// ■ 되살아나는 병사와 땅속의 병사(core/skills-sprout.js)
+//   새순 병정: 쓰러지면 u.alive 가 거짓이고 u.sprouting 이 참인 동안 묻혀서 기다린다. 자리와 남은 스텝은 b.sprouts(편) → [{ id(유닛), zone, owner, team, x, y, r, left, dur }](상대 것은 그 자리가 보일 때만)
+//     사건: zone(kind 'seed', what 'on' | 'end', why: 'time' 돋음 | 'trample' 밟힘 | 'burn' | 'clear' | 'storm' | 'lost' 편이 졌다), rise(id, zone, x, y), rouse(깨우기: id, x, y, r, zones, ids). 아주 사라졌으면 alive·inReserve·sprouting 이 모두 거짓이다
+//   두더지 굴꾼: u.under 가 1 이면 땅속이다(적에게는 visible 이 거짓). 흙 두둑은 b.mounds(편) → [{ id, owner, team, x, y, r, dx, dy, pop(솟는 중), left(솟기까지, 가는 중이면 -1) }]
+//     솟을 자리의 예고는 b.slams() 의 bore: true 인 줄(그 자리가 보이는 편에게만 그릴 것). pose clip: 'bore'(가는 중) → 'borePop'(들썩임) → 'boreOut'(솟으며 치는 마지막 6 스텝)
+//     사건 { k: 'bore', what: 'in' | 'back'(불밭이라 되돌아감) | 'pop'(r, t) | 'out'(why: 'pop' ids 맞은 적 | 'found' by 파낸 병사), id, x, y }
 // ■ 진영(부대 전체의 성격): players[].faction = { big: 'vanguard' | 'regroup' | 'sneak' | null, small: [공통 룬 id 0~2개, 서로 다른 색] }. 안 적으면 옛 모양으로 보고 칸의 runes[1] 을 그 칸에만 듣게 한다(진영 특성은 없음)
 //   진영이 있으면 칸의 runes 는 [고유] 하나다(runes[1] 이 차 있으면 거절). SnowBattle.factions() 는 고르기 목록, modernArmy(부대) 는 옛 모양을 새 모양으로 바꾼 사본
 //   b.players[사람].faction 에 고른 것이 들어 있다. 싸우는 동안 상대에게는 big 만 보여 준다. 첫 스텝에 사건 { k: 'faction', list: [{ player, team, big }] }
@@ -1904,6 +1910,7 @@
     fogOpen() { return this.now >= this.R.fog.revealAllStep || this.finale >= 0; }   // 안개가 모두에게 걷혔나: 7분부터, 또는 마지막 결전부터
     visible(team, u) {
       if (u.team === team) return true;
+      if (u.under > 0) return false;   // 땅속의 두더지는 무엇으로도 못 겨눈다. 적은 흙 두둑(mounds)만 본다
       if (this.teams > 2 ? u.told[team] > this.now : u.reveal > 0) return true;
       if (this.starT[team] > this.now) return true;
       if (this.opt.fog && this.fogOpen()) return true;
@@ -2764,6 +2771,9 @@
     // ───────── 눈붙이(11.1절) ─────────
     heal(u, mode) {
       const A = u.atk;
+      // 홀린(lureT) 치유 병종은 치유를 멈추고 붙잡은 적을 쫓아 alt 로 친다(도깨비불). lureT 가 없는 판에서는 아무 일도 없다
+      const bait = u.lureT >= this.now && u.alt ? this.preyOf(u, u.alt, mode === 'hold') : null;
+      if (bait) { u.target = bait.id; if (edge(u, bait) <= u.alt.range) this.start(u, bait, 'alt'); else this.goTo(u, bait.x, bait.y, false); return true; }
       let t = u.target >= 0 ? this.units[u.target] : null;
       if (t && (t.team !== u.team || !this.needsHeal(t))) t = null;
       if (!t || (this.now + u.phase) % 10 === 0) {
@@ -2792,7 +2802,7 @@
       this.start(u, e, 'alt');
       return true;
     }
-    needsHeal(o) { return o.alive && o.hp < o.maxHp && o.chill <= 0 && o.healLock <= 0; }
+    needsHeal(o) { return o.alive && !(o.under > 0) && o.hp < o.maxHp && o.chill <= 0 && o.healLock <= 0; }
 
     // 저절로 쓰기. 같은 칸의 병사는 같은 대상에게 한꺼번에 쓰지 않는다(겹침 규칙 9)
     // 사람이 지휘하는 부대(players[].hand)는 저절로 쓰는 스킬도 한 명 몫을 남긴다. 글쇠를 눌렀는데 병사들이 벌써 다 써 버려 못 쓰는 일이 없게. 셋이 안 되면 남기지 않는다
@@ -3240,7 +3250,7 @@
         let stop = o.stop;
         if (!stop && f.bump) stop = this.bumpFriend(u, f);
         if (!stop && f.kind === 'slide') stop = this.slideHit(u, f);
-        if ((stop || f.left <= 0) && u.forced === f) { u.forced = null; if (f.over) u.air = false; }
+        if ((stop || f.left <= 0) && u.forced === f) { u.forced = null; if (f.over) u.air = u.under > 0; }
       }
     }
 
@@ -3253,6 +3263,7 @@
     slams() {
       const out = [];
       for (const u of this.bodies) {
+        if (u.under > 0 && u.forced && u.forced.name === 'borePop') { const f = u.forced, r = f.p.radius + u.r; out.push({ id: u.id, team: u.team, x: u.x, y: u.y, rIn: r, rOut: r, t: f.left, dur: f.total, bore: true }); continue; }   // 두더지가 솟을 자리. 그 자리가 보이는 편에게만 그린다
         const sk = u.hero ? u.skills.find(function (k) { return k.id === 'hopSlam'; }) : null;
         if (!sk) continue;
         const p = sk.p, f = u.forced, dur = sk.windup + p.flight;
@@ -3967,7 +3978,7 @@
       for (const w of this.walls.slice()) if (w.team !== t && !w.doll && boxDist(w, u.x, u.y) <= r) { this.damageWall(w, p.wallDamage * 10); n.walls++; }
       for (const o of this.pits.slice()) if (o.team !== t && len(o.x - u.x, o.y - u.y) <= r) { this.closePit(o); n.pits++; }
       for (const o of this.balls.slice()) if (o.team !== t && len(o.x - u.x, o.y - u.y) <= r) { this.balls.splice(this.balls.indexOf(o), 1); this.ev({ k: 'defuse', id: o.id, by: u.id }); n.balls++; }
-      for (const e of this.live) if (e.dug > 0 && e.team !== t && edge(u, e) <= r) { this.undig(e, 'found'); n.found++; }
+      for (const e of this.live) if ((e.dug > 0 || e.under > 0) && e.team !== t && edge(u, e) <= r) { if (e.under > 0) this.digUp(e, u); else this.undig(e, 'found'); n.found++; }
       for (const o of this.fences.slice()) if (o.team !== t) {   // 줄에서 가장 가까운 곳까지의 거리
         const dx = o.x1 - o.x0, dy = o.y1 - o.y0, k = Math.max(0, Math.min(1, ((u.x - o.x0) * dx + (u.y - o.y0) * dy) / (dx * dx + dy * dy)));
         if (len(o.x0 + dx * k - u.x, o.y0 + dy * k - u.y) <= r) this.dropFence(o, 'cut');
@@ -3981,7 +3992,7 @@
       if (u.forced || u.stun > 0) { this.undig(u, 'moved'); return; }
       u.dug++;
       if (u.pop > 0) { if (--u.pop === 0) { this.undig(u, 'pop'); this.expose(u); this.light(u); } return; }
-      const near = function (e) { return e.team !== u.team && !(e.stealth && e.stealth.on) && edge(u, e) <= u.dugP.trigger; };
+      const near = function (e) { return e.team !== u.team && !(e.stealth && e.stealth.on) && !(e.under > 0) && edge(u, e) <= u.dugP.trigger; };
       if (this.bodies.some(near) || this.decoys.some(near)) { u.pop = u.dugP.popSteps; this.ev({ k: 'dig', what: 'pop', id: u.id, x: u.x, y: u.y, t: u.pop }); return; }
     }
     // 건져 오기의 줄이 닿으면 아군을 던진 쪽으로 옮긴다. 적의 밀기가 아니라 멈칫과 면역은 상관없다
@@ -4123,6 +4134,7 @@
     }
 
     addEffects(v, h, dx, dy, by) {
+      if (v.under > 0) return;   // 땅속
       const id = by && by.runeSet.length ? by.runeSet[0].id : '';   // 고유 룬이 효과로 한 일을 적어 두려고(판정에는 안 쓴다)
       if (id && MARK[id] && v.team !== by.team) (v.marks = v.marks || {})[MARK[id]] = by;
       if (by && by.team !== v.team) { v.efBy = by.id; if (by.showT > this.now) this.tell(by, v.team, by.showT); }
@@ -4187,6 +4199,7 @@
     }
     // 받는 피해 +, 받는 피해 -, 주는 피해 - 는 저마다 가장 센 것 하나만 듣는다(겹침 규칙 1). 비율 피해('weak')는 받는 피해 +로 커지지 않는다
     addDamage(v, dmg, src, how, base) {
+      if (v.under > 0) return;   // 땅속에는 눈폭풍 말고는 안 닿는다
       for (const h of HOOKS.hit) dmg = h(this, v, dmg, src, how);
       if (this.finale >= 0) dmg = Math.floor(dmg * this.R.finale.permille / 1000);
       if (src && src.owner >= 0) { const more = this.stormMight(src.owner); if (more) dmg = Math.floor(dmg * (1000 + more) / 1000); }
@@ -4262,14 +4275,14 @@
       let nx, ny, hit = null, line = null;
       if (s.homing) {
         const t = this.foeOf(s.target);
-        if (!t.alive) return false;
+        if (!t.alive || t.under > 0) return false;   // 땅속으로 들어간 적을 쫓던 탄은 없어진다
         const dx = t.x - s.x, dy = t.y - s.y, d = len(dx, dy);
         if (d <= t.r + step) { hit = t; nx = t.x; ny = t.y; } else { s.dx = dx / d; s.dy = dy / d; nx = s.x + s.dx * step; ny = s.y + s.dy * step; }
       } else {
         nx = s.x + s.dx * step; ny = s.y + s.dy * step;
         let bd = Infinity;
         for (const e of this.live) {
-          if (e.team === s.team || (s.pierce && s.pierce.indexOf(e.id) >= 0) || (s.pull && e.guide)) continue;
+          if (e.team === s.team || e.under > 0 || (s.pierce && s.pierce.indexOf(e.id) >= 0) || (s.pull && e.guide)) continue;
           const dx = e.x - s.x, dy = e.y - s.y, a = dx * s.dx + dy * s.dy;
           if (a < 0 || a > step + e.r || Math.abs(dy * s.dx - dx * s.dy) > s.width / 2 + e.r) continue;
           if (s.pierce) { (line = line || []).push(e); continue; }
@@ -4360,10 +4373,10 @@
       this.ev(boom);
       let only = null;
       // 한 명에게만 꽂힐 때는 방금 같은 폭발을 맞아 피해를 안 받을 적을 건너뛰고 그다음 가까운 적을 고른다
-      if (s.single) for (const v of this.live) if (v.team !== s.team && v.locks[s.team * LOCK.count + s.lock] <= this.now && (!only || len(v.x - s.x, v.y - s.y) - v.r < len(only.x - s.x, only.y - s.y) - only.r)) only = v;
+      if (s.single) for (const v of this.live) if (v.team !== s.team && !(v.under > 0) && v.locks[s.team * LOCK.count + s.lock] <= this.now && (!only || len(v.x - s.x, v.y - s.y) - v.r < len(only.x - s.x, only.y - s.y) - only.r)) only = v;
       for (const v of this.live) {
         const own = v.team === s.team;
-        if ((own && !s.fn) || (s.single && v !== only)) continue;
+        if ((own && !s.fn) || (s.single && v !== only) || v.under > 0) continue;
         const dx = v.x - s.x, dy = v.y - s.y;
         const d = len(dx, dy) - v.r;
         if (d > s.rOut || !this.takeLock(v, s.team, s.lock, s.lockSteps || this.R.skill.aoeLock)) continue;
@@ -4438,6 +4451,7 @@
 
     // ───────── 상태 효과(10절) ─────────
     setStun(v, n, force) {
+      if (v.under > 0) return;
       if (n <= 0 || (!force && ((v.air && v.forced && v.forced.kind === 'leap') || v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v)))) return;
       this.dropWindup(v, 'half');
       v.stun = n; v.stunLen = n; v.vx = v.vy = 0;
@@ -4454,6 +4468,7 @@
       if (charging) { u.rp = ''; u.target = -1; }
     }
     push(v, dx, dy, dist, steps) {
+      if (v.under > 0) return;
       if (v.air && v.forced && v.forced.kind === 'leap') return;   // 높이 뛴 영웅은 땅에서 밀고 당기는 것에 안 걸린다
       const d = len(dx, dy) || 1, n = steps || this.R.status.knockSteps;
       v.air = false;
@@ -4741,7 +4756,7 @@
     }
     // 다시 뭉치는 눈: 쓰러진 싼 병사를 다음 무리에 넣는다. 자폭한 폭죽, 이미 다시 온 병사, 영웅은 아니다. 남은 무리가 없으면 한 번만 새로 모은다
     regroup(u) {
-      if (u.guide || u.hero || u.again || u.fuse !== -1 || !this.opt.reserve) return;
+      if (u.guide || u.hero || u.again || u.rose || u.fuse !== -1 || !this.opt.reserve) return;
       const p = this.players[u.owner], F = p.big.p;
       if (p.big.id !== 'regroup' || u.price > F.priceMax || p.again >= F.cap) return;
       const left = this.reserveLeft(p.id);
@@ -4756,6 +4771,7 @@
 
     applyEffects(u) {
       const S = this.R.status;
+      if (u.under > 0) { u.pStun = u.pKnock = u.pSlow = u.pSlowT = u.pChill = u.pPile = u.pReveal = 0; u.pPull = null; u.pDread = null; u.marks = null; u.efBy = -1; return; }   // 땅속으로 들어간 바로 그 스텝에 맞은 것의 뒷일은 안 듣는다(땅속에서 밀리지 않게)
       const mark = u.marks, was = u.slowT; u.marks = null;
       const from = u.efBy >= 0 ? u.efBy : u.pBy >= 0 && this.units[u.pBy].team !== u.team ? u.pBy : -1, slowed = u.slow * u.slowT;   // 누가 묶었나(장부용)
       u.efBy = -1;
@@ -4836,7 +4852,7 @@
       const F = this.R.flag, fx = this.field.flag[0], fy = this.field.flag[1];
       let who = -1;
       for (const u of this.bodies) {
-        if ((u.stealth && u.stealth.on) || len(u.x - fx, u.y - fy) - u.r > F.radius) continue;
+        if ((u.stealth && u.stealth.on) || u.under > 0 || len(u.x - fx, u.y - fy) - u.r > F.radius) continue;
         if (who < 0) who = u.team; else if (who !== u.team) { who = -2; break; }
       }
       this.flagHolder = who;
@@ -5065,6 +5081,7 @@
       if (!u.alive) return { clip: 'dead', k: 1 };
       const k = u.actDur > 0 ? 1 - u.actT / u.actDur : 1;
       if (u.stun > 0) return { clip: 'stun', k: 1 - u.stun / u.stunLen };
+      if (u.under > 0 && u.forced) { const f = u.forced, n = f.p.strike; return f.name === 'borePop' && f.left <= n ? { clip: 'boreOut', k: 1 - f.left / n } : { clip: f.name, k: 1 - f.left / f.total }; }
       if (u.fuse >= 0) return { clip: 'fuse', k: 1 - u.fuse / u.atk.windup };
       if (u.forced && u.forced.air) return { clip: 'skill-air', k: 1 - u.forced.left / u.forced.total };
       if (u.forced && u.forced.kind === 'slide' && u.forced.hits) return { clip: u.forced.name, k: 1 - u.forced.left / u.forced.total };
@@ -5118,7 +5135,7 @@
         smokes: this.smokes.map(function (o) { return { id: o.id, x: o.x, y: o.y, r: o.r, team: o.team, until: o.until }; }),
         decoys: this.decoys.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, team: o.team, look: o.look, until: o.until, dread: o.dread, dreadN: o.dreadN, mute: o.muteT, as: o.as }; }),
         rollers: this.rollers.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, dx: o.dx, dy: o.dy, r: o.r, to: o.to, left: o.dist - o.gone, speed: o.speed, team: o.team }; }),
-        aims: this.aims().filter(function (a) { return a.team === team || self.foeOf(a.target).team === team; }), reserves: this.reserves(player), slams: this.slams(), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
+        aims: this.aims().filter(function (a) { return a.team === team || self.foeOf(a.target).team === team; }), reserves: this.reserves(player), slams: this.slams().filter(function (q) { return !q.bore || q.team === team || self.seesPoint(team, q.x, q.y); }), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
         gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, pileLeft: this.piles[player],
         foeCamps: this.players.filter(function (o) { return o.team !== team; }).map(function (o) { return o.camp; }), flag: { x: this.field.flag[0], y: this.field.flag[1] },
         field: { w: this.field.w, h: this.field.h }, dust: function () { return self.dust(team); }
@@ -5129,7 +5146,7 @@
     dust(team) {
       const R = this.R, c = R.fog.dustCell, cells = new Map();
       for (const e of this.bodies) {
-        if (e.team === team || this.visible(team, e) || (e.stealth && e.stealth.on) || e.dug > 0 || this.players[e.owner].big.id === 'sneak') continue;
+        if (e.team === team || this.visible(team, e) || (e.stealth && e.stealth.on) || e.dug > 0 || e.under > 0 || this.players[e.owner].big.id === 'sneak') continue;
         let near = false;
         for (const o of this.live) if (o.team === team && len(o.x - e.x, o.y - e.y) - e.r <= o.body.sight + R.vision.dustExtra && (e.hill < 0 || o.hill === e.hill)) { near = true; break; }
         if (!near) continue;

@@ -119,7 +119,7 @@
     spare() {
       const b = this.battle, live = new Set();
       if (b.players.length < 3) return false;
-      for (const u of b.units) if (!u.guide && (b.standing[u.team] > 0 || b.hasReserve(u.team)) && (u.alive || u.inReserve || (u.hero && u.canReturn))) live.add(u.owner);
+      for (const u of b.units) if (!u.guide && (b.standing[u.team] > 0 || b.hasReserve(u.team)) && (u.alive || u.inReserve || (u.hero && u.canReturn) || u.sprouting)) live.add(u.owner);
       return this.cfg.players.every(function (p, i) { return p.id === null || p.gone || !live.has(i); });
     }
     pumpHost(real) {

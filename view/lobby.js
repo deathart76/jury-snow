@@ -41,7 +41,7 @@
     const url = new URL(location.href), q = url.searchParams, isLocal = q.get('net') === 'local', dev = N.device();
     const num = function (k, d) { const v = Number(q.get(k)); return isLocal && v > 0 ? v : d; };
     const L = { solo: false, clash: null, session: null, match: null, screen: '' };
-    const HIDE = 'jury-snow-hide'; let hideNext = null; // 접속 코드 가리기
+    const HIDE = 'jury-snow-hide', BEEN = 'jury-snow-been'; let hideNext = null; // 접속 코드 가리기
     let tribe = 'snow'; // 고른 진영. 'any' 면 랜덤
     let choice = null, editing = false, name = read(), view = null, turn = 0, stopWait = null, toastT = 0, sureT = 0;
     const el = function (tag, props, kids) { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids || []) if (k) e.append(k); return e; };
@@ -77,8 +77,8 @@
     // typed: 방을 못 찾았을 때 친 코드. 지우지 않고 남겨 틀린 글자만 고치게 한다
     function home(err, typed) {
       L.clash = null; L.solo = false;
-      const veil = secret(), code = N.readCode(q.get('room') || veil, dev), who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
-      if (code && N.codeDevice(code) !== dev) return refused(N.refuse(N.codeDevice(code)));
+      const veil = secret(), link = N.readCode(q.get('room') || veil, dev), old = link && been(link) ? link : '', code = old ? '' : link, who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
+      if (link && N.codeDevice(link) !== dev) return refused(N.refuse(N.codeDevice(link)));
       const at = el('input', { id: 'lobby-code', value: code || typed || '', placeholder: (dev === 'pc' ? 'P' : 'M') + '1234', maxLength: 6, autocomplete: 'off' }), bad = el('p', { className: 'err', textContent: err || '', hidden: !err });
       bad.setAttribute('role', 'alert');
       const say = function (t) { bad.textContent = t; bad.hidden = !t; };
@@ -96,9 +96,11 @@
       at.setAttribute('aria-label', '접속 코드'); if (veil && at.value === veil) at.type = 'password';   // 가린 방의 코드는 돌아올 때도 가린다
       // 코드 칸은 '코드로 참가'를 누른 뒤에 나온다. 링크로 온 사람에게는 처음부터 나와 있다
       const make = act('plus', '방 만들기', function () { go(true); }, 'go'), type = act('key', '코드로 참가', function () { ways.replaceChildren(enterRow); at.focus(); }, 'sub');
-      const enterRow = el('div', { className: 'join' }, [at, btn('들어가기', function () { go(false); }, 'go'), btn(code ? '새로 만들기' : '뒤로', function () { say(''); if (code) { forget(); home(); } else ways.replaceChildren(make, type, veilRow); }, 'sub')]);
+      const enterRow = el('div', { className: 'join' }, [at, btn('들어가기', function () { go(false); }, 'go'), btn(code ? '새로 만들기' : '뒤로', function () { say(''); if (code) { forget(); home(); } else ways.replaceChildren(...first); }, 'sub')]);
       const veilBox = el('input', { type: 'checkbox', id: 'lobby-hide', checked: veiled(), onchange: function () { try { localStorage.setItem(HIDE, veilBox.checked ? '1' : '0'); } catch (e) { /* 저장 못 해도 이번 방에는 듣는다 */ } hideNext = veilBox.checked; } }), veilRow = el('label', { className: 'veil', htmlFor: 'lobby-hide' }, [veilBox, '접속 코드 가리기']);
-      const ways = el('div', { className: 'ways' }, code || typed ? [enterRow] : [make, type, veilRow]);
+      // 주소에 남은 코드가 이미 있었던 방이면 초대가 아니다. 새로 만들기가 먼저이고, 돌아가는 길은 따로 둔다
+      const again = old ? act('users', '아까 그 방으로 돌아가기', function () { name = N.cleanName(who.value); keep(name); enter(old); }, 'sub wide') : null, first = [make, type, again, veilRow].filter(Boolean);
+      const ways = el('div', { className: 'ways' }, code || typed ? [enterRow] : first);
       const pic = opt.portrait ? el('img', { className: 'me-pic', src: opt.portrait('me', name), alt: '' }) : null;
       if (pic) who.oninput = function () { const src = opt.portrait('me', N.cleanName(who.value)); if (pic.src !== src) pic.src = src; };
       show('home', [
@@ -145,6 +147,10 @@
     function veiled() { if (hideNext !== null) return hideNext; try { return localStorage.getItem(HIDE) === '1'; } catch (e) { return false; } }
     function address(R) { let kept = false; if (R.hide) try { sessionStorage.setItem(HIDE, R.code); kept = true; } catch (e) { /* 못 적으면 새로고침 뒤 링크로 다시 들어온다 */ } if (!kept) unveil(); if (R.hide) q.delete('room'); else q.set('room', R.code); history.replaceState(null, '', url); }
     function unveil() { try { sessionStorage.removeItem(HIDE); } catch (e) { /* 없는 것과 같다 */ } }
+    // 이 기기에서 들어가 봤거나 없어진 것을 본 방. 같은 컴퓨터의 창끼리 할 때는 창마다 따로 적는다
+    function visits() { try { return (isLocal ? sessionStorage : localStorage).getItem(BEEN) || ''; } catch (e) { return ''; } }
+    function been(code) { return visits().split(' ').includes(code); }
+    function visit(code) { try { (isLocal ? sessionStorage : localStorage).setItem(BEEN, [code].concat(visits().split(' ').filter(function (c) { return c && c !== code; })).slice(0, 20).join(' ')); } catch (e) { /* 못 적으면 초대로 여긴다 */ } }
     function forget() { unveil(); q.delete('room'); history.replaceState(null, '', url); }
 
     async function enter(code, again, solo) {
@@ -171,13 +177,13 @@
         L.session = S; const now = S.room;
         if (made) now.hide = !L.solo && (veiled() || secret() === now.code);   // 새로고침해 같은 코드로 다시 만든 방은 가린 채로
         if (made) now.anyMap = true; // 방 정보에 함께 실려 모두에게 보인다. 처음에는 아무거나
-        if (!L.solo) address(now);
+        if (!L.solo) { address(now); visit(now.code); }
         room(now);
       } catch (e) {
         if (node) node.close();
         if (!live()) return;
         L.session = null;
-        if (e.kind === 'device') refused(e.message); else if (e.kind === 'build') differ(code, e.build); else if (!e.kind || e.kind === 'network' || e.kind === 'webrtc') failed(code, e.message); else home(e.message, code);
+        if (e.kind === 'device') refused(e.message); else if (e.kind === 'build') differ(code, e.build); else if (!e.kind || e.kind === 'network' || e.kind === 'webrtc') failed(code, e.message); else { if (e.kind === 'missing' && code) visit(code); home(e.message, code); }
       } finally { if (live() && stopWait) stopWait(); }
     }
     // 고를 수 있는 부대: 내가 짠 것이 먼저, 그다음 추천 부대. 고른 것은 choice 에 통째로 들고 있어 다른 창에서 지워도 남는다

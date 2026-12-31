@@ -5,7 +5,7 @@
   'use strict';
   const SPS = 30, H = {};
   // 기술이 나간 뒤 이만큼(스텝) 안에 맞은 것까지 그 기술의 몫이다. 날아가거나 이어지는 기술만 길게 잡는다
-  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60, beeSwarm: 75, bambooLine: 70, kingMarble: 85, broDash: 50, bulldoze: 60 }, NORMAL = 40;
+  const SPAN = { hopSlam: 45, bigBall: 70, tripleShot: 80, bigBoulder: 125, scatter: 140, tickBoulder: 220, tickBall: 125, blizzard: 130, roll: 90, earSpin: 100, bounce: 60, bigSpore: 95, bigLantern: 140, fireLine: 100, foxLap: 150, matchbox: 60, beeSwarm: 75, bambooLine: 70, kingMarble: 85, broDash: 50, bulldoze: 60, burrow: 100 }, NORMAL = 40;
   const SHOTS = new Set(['packed', 'pierce', 'bounce', 'kick', 'slide', 'weakIcicle', 'hop']), BOOMS = new Set(['bigBall', 'triple', 'bigBoulder', 'tickBoulder', 'scatter', 'leap', 'tick', 'bomb', 'flash', 'bigSpore', 'bigLantern', 'beeSwarm', 'kingMarble']);
   const LOBS = new Set(['bigBall', 'tripleShot', 'bigBoulder', 'scatter', 'tickBoulder', 'tickBall', 'bigSpore', 'bigLantern', 'beeSwarm', 'hopSlam', 'kingMarble']); // 자리를 골라 때리는 기술. 한 명도 못 맞히면 그 자리에 말한다
   const BURN = { fireLine: 1, foxLap: 1 }; // 불 장판으로만 때리는 기술. 새로 불씨가 붙은 적을 센다
@@ -52,7 +52,7 @@
     H.best = H.sum(); casts = casts.filter((c) => b.now <= c.till); for (const [id, c] of by) if (b.now > c.till) by.delete(id);
   };
   // 눈에 보인 채 쓰러진 병사의 자국
-  H.fell = (u, hex, t) => { if (u.type === 'bomber' || u.guide) return; left.push({ x: u.x, y: u.y, r: u.r, a: u.id * 2.4, hex, t }); if (left.length > MOST) left.shift(); };
+  H.fell = (u, hex, t) => { if (u.type === 'bomber' || u.guide || u.sprouting) return; left.push({ x: u.x, y: u.y, r: u.r, a: u.id * 2.4, hex, t }); if (left.length > MOST) left.shift(); };
   H.frame = (crowd, t) => {
     left = left.filter((q) => t - q.t < STAY);
     for (const q of left) {

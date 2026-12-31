@@ -35,7 +35,7 @@
   R.bee = bee;
   // 죽순 하나: 굵은 밑동과 뾰족한 끝. up 은 솟은 정도(0~1)
   function shoot(x, y, h, up, i) { if (up <= 0) return; const g = h * up; crowd.fx('ball', x, g * 0.36, y, [0.17, g * 0.42, 0.17], i % 2 ? '#a98a5a' : '#94774b'); crowd.fx('ball', x, g * 0.82, y, [0.09, g * 0.3, 0.09], YOUNG); }
-  R.shoot = shoot;
+  R.shoot = shoot; R.flame = flame;
 
   // 장판마다의 바닥색과 그 위의 것. a 는 나타나고 사라지는 세기, k 는 나이(초)
   const LOOK = {
@@ -57,9 +57,12 @@
   LOOK.thorns = (z, a) => { const n = Math.min(20, Math.round(z.r * z.r * 2.6)); for (let i = 0; i < n; i++) { const g = i * 2.4 + z.id, d = Math.sqrt((i + 0.5) / n) * z.r * 0.9, x = z.x + Math.cos(g) * d, y = z.y + Math.sin(g) * d, yaw = hash(i + z.id) * 360; crowd.fx('block', x, 0.09, y, [0.62 * a, 0.07, 0.07], '#4d6b35', [0, yaw, 14]); for (const k of [-1, 1]) crowd.fx('shard', x + k * 0.13, 0.2 * a, y - k * 0.09, 0.24 * a, i % 4 ? '#8a5b3c' : '#e0607a', [k * 28, yaw, k * 24]); } };
   // 꽃가루: 낮게 떠도는 노란 안개와 알갱이
   LOOK.pollen = (z, a, t, floor) => { for (let i = 0; i < 10; i++) { const g = i / 10 * PI * 2 + t * 0.2 * (i % 2 ? 1 : -1) + z.id, d = z.r * (i % 2 ? 0.66 : 0.34); floor.lay(z.x + Math.cos(g) * d, z.y + Math.sin(g) * d, z.r * (0.22 + 0.1 * hash(i + z.id)), '#ffe97a', 0.24 * a, 0.0095 + i * 0.00005); } for (let i = 0; i < 22; i++) { const q = (t * 0.3 + hash(i * 5 + z.id)) % 1, g = i * 2.4 + z.id + q, d = z.r * 0.9 * Math.sqrt(hash(i * 3 + 1)); crowd.fx('ball', z.x + Math.cos(g) * d, 0.2 + q * 1.1, z.y + Math.sin(g) * d, 0.075 * a * Math.sin(q * PI), i % 3 ? '#ffd83d' : '#fff3a6'); } };
+  // 꽃길: 납작한 꽃과 잎. 꽃잎은 깐 편의 부대 색이라 누구의 길인지 보인다
+  LOOK.bloom = (z, a) => { const u = b.units[z.by], hue = u ? G.M.TEAMS[G.hue(b, V.player, u.owner)].color : PETAL; for (let i = 0; i < 4; i++) { const g = i * 2.4 + z.id, d = z.r * (i ? 0.62 : 0.1), x = z.x + Math.cos(g) * d, y = z.y + Math.sin(g) * d, w = (i % 2 ? 0.09 : 0.12) * a; for (let j = 0; j < 5; j++) { const c = j / 5 * PI * 2 + i; crowd.fx('ball', x + Math.cos(c) * w, 0.1, y + Math.sin(c) * w, [w * 0.85, 0.04, w * 0.85], i % 2 ? PETAL : hue); } crowd.fx('ball', x, 0.13, y, w * 0.55, HEART); } };
+  LOOK.mothfire = (z, a, t) => { for (let i = 0; i < 3; i++) { const g = i / 3 * PI * 2 + z.id; flame(z.x + Math.cos(g) * z.r * 0.45, 0.02, z.y + Math.sin(g) * z.r * 0.45, 0.34 * a, t, i + z.id); } };
   // 코코아: 가운데의 김 나는 솥과 둘레의 컵
   LOOK.cocoa = (z, a, t) => { crowd.fx('ball', z.x, 0.2, z.y, [0.42 * a, 0.3 * a, 0.42 * a], '#8a5a34'); crowd.fx('ball', z.x, 0.42 * a, z.y, [0.32 * a, 0.06, 0.32 * a], STEAM); for (let i = 0; i < 8; i++) { const g = i / 8 * PI * 2 + z.id, d = z.r * 0.66, x = z.x + Math.cos(g) * d, y = z.y + Math.sin(g) * d, q = (t * 0.5 + hash(i * 5 + z.id)) % 1; crowd.fx('ball', x, 0.1 * a, y, [0.13 * a, 0.12 * a, 0.13 * a], '#b9764a'); crowd.fx('ball', x, 0.25 + q * 0.7, y, 0.08 * a * (1 - q), STEAM); } };
-  const HEX = { hatFlag: '#ffe9a8', cocoa: '#c98f5a', plowed: '#dcecff', bees: '#c9a35a', ash: '#8a8f9c', wind: '#d9f3ff', rain: '#8fdcc0', meadow: '#8fd66a', grove: '#79c25f', bonfire: '#ffe27a', firebed: '#ffd54a', trail: '#ffd54a', thorns: '#3f7a3a', pollen: '#f2dc5a' }, BURNS = new Set(['bonfire', 'firebed', 'trail', 'bees', 'thorns', 'pollen']);
+  const HEX = { seed: '#a9865f', bloom: '#a9dd86', mothfire: '#ffd54a', hatFlag: '#ffe9a8', cocoa: '#c98f5a', plowed: '#dcecff', bees: '#c9a35a', ash: '#8a8f9c', wind: '#d9f3ff', rain: '#8fdcc0', meadow: '#8fd66a', grove: '#79c25f', bonfire: '#ffe27a', firebed: '#ffd54a', trail: '#ffd54a', thorns: '#3f7a3a', pollen: '#f2dc5a' }, BURNS = new Set(['mothfire', 'bonfire', 'firebed', 'trail', 'bees', 'thorns', 'pollen']);
 
   // 나무껍질의 판이 서는 자리. 판의 수가 곧 남은 겹이다. 얼굴과 부대 색 주먹을 가리지 않게 낮다
   const plankAt = (u, i) => { const a = (i + 0.5) / u.def.root.bark.stacks * PI * 2 - u.id; return [Math.cos(a), Math.sin(a), a]; };

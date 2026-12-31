@@ -1,4 +1,5 @@
 // Jury Snow! 새싹 진영 병종 자료: 첫 여섯 병종과 둘째~넷째 묶음(docs/rts/roster-sprout.md 의 수치 그대로)과 장판 종류 자료.
+// 2026-12-31: 새싹 전체의 걸음 ×0.8, 체력 ×1.05(잠정. 네 종족이 18종씩 찬 뒤 다시 맞춘다)
 // - 브라우저: <script src="core/units-tribes.js"> 다음에 이 파일 → SnowUnits.addUnits('sprout', ...) 로 더한다. node: require('./units-sprout.js')
 // - 스크립트 순서: units.js, units-tribes.js, units-sprout.js, battle.js, tribes.js, skills-sprout.js, ...
 // - 장판 종류(봄비 rain, 꽃밭 meadow, 나무 그늘 grove)의 자료는 SnowUnits.TRIBE_ZONES.sprout 에 둔다. 등록(SnowTribes.addZoneKinds)은 core/skills-sprout.js 가 tribes.js 뒤에서 한다
@@ -32,11 +33,11 @@
     // 앞줄: 멈춰 서면 뿌리내려 밀리지 않는 말뚝이 된다
     {
       id: 'stump', no: 101, name: '그루터기지기', tier: 1, price: 100, hand: 1, tribe: 'sprout', group: 'front',
-      body: { size: 'M', radius: 0.60, weight: 7, hp: 300, armor: 1, speed: 1.9, accel: 8, sight: 7, line: 0, slides: false },
+      body: { size: 'M', radius: 0.60, weight: 7, hp: 315, armor: 1, speed: 1.52, accel: 8, sight: 7, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 8.5, range: 0.5, cooldown: 30, windup: 6, backswing: 8,
         acquire: 5, prefer: 'near', onHit: { slow: 30, slowDur: 30 } },
       // 1초 서 있으면 뿌리내린다: 무게 ×8, 초당 최대 체력의 1% 회복. 움직이려면 뽑는 데 1초
-      root: { after: 30, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 30 },
+      root: { after: 30, weightMult: 8, regenEvery: 30, regenPermille: 10, uproot: 30, bark: { after: 30, stacks: 8, regrow: 120 } },
       skillSlots: 1, equipped: ['rootSpread'],
       runes: [
         { id: 'deepRoot', draft: true, name: '깊은 뿌리', use: '뿌리내리고 뽑는 데 오래 걸린다. 뿌리내린 동안 두 배로 낫는다', good: '자리 지키는 싸움, 길목', bad: '계속 옮겨야 하는 판, 눈폭풍, 포격', set: { 'root.after': 75, 'root.uproot': 60, 'root.regenPermille': 12 } },
@@ -54,7 +55,7 @@
     // 사수: 작은 콩알을 쉬지 않고 쏜다
     {
       id: 'pea', no: 102, name: '완두콩 사수', tier: 1, price: 40, hand: 1, tribe: 'sprout', group: 'shot',
-      body: { size: 'S', radius: 0.38, weight: 2, hp: 58, armor: 0, speed: 2.9, accel: 28, sight: 8, line: 1, slides: false },
+      body: { size: 'S', radius: 0.38, weight: 2, hp: 61, armor: 0, speed: 2.32, accel: 28, sight: 8, line: 1, slides: false },
       attack: { kind: 'direct', dtype: 'snow', damage: 3.05, range: 4.5, cooldown: 15, windup: 2, backswing: 3,
         projSpeed: 16, acquire: 5.5, prefer: 'near', onHit: {}, kite: 3.5 },
       skillSlots: 1, equipped: ['podBurst'],
@@ -75,7 +76,7 @@
     // 지원: 아군을 고치고, 봄비로 여럿을 한 번에 살리며 빨리 자라게 한다
     {
       id: 'waterer', no: 103, name: '물뿌리개꾼', tier: 1, price: 65, hand: 1, tribe: 'sprout', group: 'help',
-      body: { size: 'S', radius: 0.42, weight: 3, hp: 98, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 2, slides: false },
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 103, armor: 0, speed: 2.16, accel: 15, sight: 8, line: 2, slides: false },
       attack: { kind: 'heal', amount: 2.5, range: 4, cooldown: 30, windup: 3, backswing: 3,
         acquire: 6, prefer: 'hurtAlly', cleanse: true },
       alt: { kind: 'direct', dtype: 'snow', damage: 2.2, range: 4, cooldown: 30, windup: 4, backswing: 6,
@@ -95,7 +96,7 @@
     // 포격: 느린 홀씨를 넓게 떨어뜨려 꽃밭을 깐다
     {
       id: 'sporer', no: 104, name: '홀씨포', tier: 1, price: 100, hand: 2, tribe: 'sprout', group: 'siege',
-      body: { size: 'M', radius: 0.50, weight: 4, hp: 83, armor: 0, speed: 2.1, accel: 6, sight: 8, line: 2, slides: false },
+      body: { size: 'M', radius: 0.50, weight: 4, hp: 87, armor: 0, speed: 1.68, accel: 6, sight: 8, line: 2, slides: false },
       attack: { kind: 'lob', dtype: 'snow', damage: 11.6, range: 11, minRange: 4, cooldown: 100, windup: 30, backswing: 12,
         flight: 48, rIn: 1.0, rOut: 2.2, acquire: 11, prefer: 'cluster', reveal: 60, onHit: { slow: 30, slowDur: 45 }, kite: 5,
         leave: { zone: 'meadow', radius: 2.3, dur: 144 } },
@@ -115,7 +116,7 @@
     // 기동: 눈벽과 병사를 뛰어넘어 뒷줄에 내려앉는다
     {
       id: 'frogRider', no: 105, name: '개구리 기수', tier: 1, price: 85, hand: 2, tribe: 'sprout', group: 'move',
-      body: { size: 'M', radius: 0.50, weight: 3, hp: 172, armor: 0, speed: 4.6, accel: 12, sight: 8, line: 0, slides: false },
+      body: { size: 'M', radius: 0.50, weight: 3, hp: 181, armor: 0, speed: 3.68, accel: 12, sight: 8, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 12.3, range: 0.5, cooldown: 24, windup: 4, backswing: 6,
         acquire: 7, prefer: 'back', onHit: { knock: 0.3, stun: 4 } },
       skillSlots: 1, equipped: ['leap'],
@@ -135,7 +136,7 @@
     // 고유: 걸어가 뿌리내리면 그 둘레가 작은 캠프가 된다(되살리기는 넣지 않았다)
     {
       id: 'elderTree', no: 106, name: '어미 나무', tier: 1, price: 260, hand: 2, tribe: 'sprout', group: 'own',
-      body: { size: 'L', radius: 0.85, weight: 12, hp: 520, armor: 1, speed: 1.8, accel: 5, sight: 7, line: 0, slides: false },
+      body: { size: 'L', radius: 0.85, weight: 12, hp: 546, armor: 1, speed: 1.44, accel: 5, sight: 7, line: 0, slides: false },
       attack: { kind: 'sweep', dtype: 'impact', damage: 18, range: 0.8, cooldown: 45, windup: 14, backswing: 12,
         radius: 1.4, acquire: 5, prefer: 'near', onHit: { knock: 0.8, stun: 8 } },
       root: { after: 45, weightMult: 8, regenEvery: 30, regenPermille: 6, uproot: 60, zone: { kind: 'grove', radius: 4 } },
@@ -157,8 +158,8 @@
     // 사수: 벌 떼가 눈벽과 아군 머리 위를 넘어가 쏜다(작고 빠른 곡사). 뒷줄부터 노린다. 치유를 끊는 것(찬바람)은 스킬 벌 떼 풀기만 한다(평타에도 붙였더니 콩밭 부대의 힘이 너무 불어났다)
     {
       id: 'beeKeeper', no: 107, name: '꿀벌지기', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'shot',
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 62, armor: 0, speed: 2.8, accel: 20, sight: 8, line: 1, slides: false },
-      attack: { kind: 'lob', dtype: 'snow', damage: 4.8, range: 6.5, minRange: 1.5, cooldown: 40, windup: 8, backswing: 6,
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 65, armor: 0, speed: 2.24, accel: 20, sight: 8, line: 1, slides: false },
+      attack: { kind: 'lob', dtype: 'snow', damage: 4.8, range: 5.5, minRange: 1.5, cooldown: 40, windup: 8, backswing: 6,
         flight: 24, rIn: 0.5, rOut: 0.9, acquire: 7, prefer: 'back', onHit: {}, kite: 4, lockSteps: 1 },   // lockSteps: 벌은 여럿이 같은 적을 잇달아 쏴도 헛치지 않는다(core/tribes.js 의 tickSting)
       skillSlots: 1, equipped: ['beeSwarm'],
       runes: [],
@@ -173,8 +174,8 @@
     // 포격: 땅에서 죽순이 솟아 적을 멈칫시킨다(느린 곡사와 같은 틀. 곡사는 한가운데 맞은 적을 밀지 못해 밀침은 손 스킬에만 둔다). 손 스킬로 줄을 갈라 잠깐 대나무 벽을 세운다
     {
       id: 'bambooPlanter', no: 108, name: '죽순 심기꾼', tier: 1, price: 90, hand: 3, tribe: 'sprout', group: 'siege',
-      body: { size: 'M', radius: 0.48, weight: 4, hp: 88, armor: 0, speed: 2.3, accel: 8, sight: 8, line: 2, slides: false },
-      attack: { kind: 'lob', dtype: 'impact', damage: 15, range: 8, minRange: 2.5, cooldown: 90, windup: 24, backswing: 10,
+      body: { size: 'M', radius: 0.48, weight: 4, hp: 92, armor: 0, speed: 1.84, accel: 8, sight: 8, line: 2, slides: false },
+      attack: { kind: 'lob', dtype: 'impact', damage: 15, range: 6.5, minRange: 2.5, cooldown: 90, windup: 24, backswing: 10,
         flight: 36, rIn: 0.7, rOut: 1.3, acquire: 8, prefer: 'cluster', reveal: 30, onHit: { stun: 10 }, kite: 4 },
       skillSlots: 1, equipped: ['bambooLine'],
       runes: [],
@@ -192,8 +193,8 @@
     // ───────── 셋째 묶음 ─────────
     // 앞줄: 가시 덤불 몸. 붙어서 때린 적이 때릴 때마다 찔린다(thorn). 불씨가 붙어 있는 동안은 가시가 타서 안 찔린다. 손 스킬로 가시밭을 깐다
     {
-      id: 'bramble', no: 109, name: '찔레지기', tier: 1, price: 70, hand: 2, tribe: 'sprout', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
-      body: { size: 'M', radius: 0.50, weight: 6, hp: 195, armor: 0, speed: 2.5, accel: 10, sight: 7, line: 0, slides: false },
+      id: 'bramble', no: 109, name: '찔레지기', tier: 1, price: 70, hand: 2, tribe: 'sprout', group: 'front',
+      body: { size: 'M', radius: 0.50, weight: 6, hp: 205, armor: 0, speed: 2, accel: 10, sight: 7, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 7.5, range: 0.5, cooldown: 30, windup: 6, backswing: 6,
         acquire: 5, prefer: 'near', onHit: { slow: 25, slowDur: 30 } },
       thorn: { damage: 2.4, dtype: 'impact' },
@@ -208,8 +209,8 @@
     },
     // 기동: 작고 빠른 떼. 혼자서는 약하다. 스킬 영차로 곁의 개미들이 함께 적 하나를 들어 우리 캠프 쪽으로 옮긴다(손을 보탠 개미가 많을수록 멀리)
     {
-      id: 'ant', no: 110, name: '개미 일꾼', tier: 1, price: 30, hand: 2, tribe: 'sprout', group: 'move', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
-      body: { size: 'S', radius: 0.30, weight: 1, hp: 56, armor: 0, speed: 5.0, accel: 24, sight: 7, line: 0, slides: false },
+      id: 'ant', no: 110, name: '개미 일꾼', tier: 1, price: 30, hand: 2, tribe: 'sprout', group: 'move',
+      body: { size: 'S', radius: 0.30, weight: 1, hp: 59, armor: 0, speed: 4, accel: 24, sight: 7, line: 0, slides: false },
       attack: { kind: 'melee', dtype: 'impact', damage: 4.4, range: 0.4, cooldown: 18, windup: 3, backswing: 4,
         acquire: 5.5, prefer: 'near' },
       skillSlots: 1, equipped: ['heave'],
@@ -225,12 +226,12 @@
     // ───────── 넷째 묶음 ─────────
     // 앞줄: 적 병사를 쓰러뜨릴 때마다 창에 마디가 하나 늘어 창이 길어지고 세진다(grows). 처음에는 값보다 약하고 마디 2 가 제값이다. 그루터기지기 뒤에서 찌른다
     {
-      id: 'spearman', no: 111, name: '대나무 창꾼', tier: 1, price: 55, hand: 1, tribe: 'sprout', group: 'front', draft: true,   // 아직 공개 전
-      body: { size: 'M', radius: 0.45, weight: 4, hp: 120, armor: 0, speed: 2.8, accel: 12, sight: 7, line: 1, slides: false },
+      id: 'spearman', no: 111, name: '대나무 창꾼', tier: 1, price: 55, hand: 1, tribe: 'sprout', group: 'front',
+      body: { size: 'M', radius: 0.45, weight: 4, hp: 150, armor: 0, speed: 2.24, accel: 12, sight: 7, line: 1, slides: false },
       // 평타는 마디 0 의 값이다(사거리 reach[0], 피해 grows.damage × dmgPermille[0] ÷ 1000). 되살아나면 엔진이 이 값으로 돌려놓는다
-      attack: { kind: 'melee', dtype: 'impact', damage: 5.28, range: 0.8, cooldown: 28, windup: 5, backswing: 6,
+      attack: { kind: 'melee', dtype: 'impact', damage: 7.04, range: 0.8, cooldown: 28, windup: 5, backswing: 6,
         acquire: 5, prefer: 'near', onHit: {} },
-      grows: { by: 'kill', max: 4, damage: 6, reach: [0.8, 1.15, 1.5, 1.85, 2.2], dmgPermille: [880, 940, 1000, 1060, 1120] },
+      grows: { by: 'kill', max: 4, damage: 8, reach: [0.8, 1.15, 1.5, 1.85, 2.2], dmgPermille: [880, 940, 1000, 1060, 1120] },
       skillSlots: 1, equipped: ['thrustAll'],
       runes: [],
       packs: [{ name: '일제히 찌르기', skills: ['thrustAll'], runes: [null] }],
@@ -242,7 +243,7 @@
     // 지원: 꽃가루를 뿜어 재채기시킨다. 평타에 맞은 적은 드러난다
     {
       id: 'pollener', no: 112, name: '꽃가루꾼', tier: 1, price: 60, hand: 2, tribe: 'sprout', group: 'help',
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 96, armor: 0, speed: 2.8, accel: 16, sight: 8, line: 2, slides: false },
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 101, armor: 0, speed: 2.24, accel: 16, sight: 8, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'snow', damage: 3.2, range: 4.5, cooldown: 36, windup: 4, backswing: 6,
         projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { reveal: 90 }, kite: 3.5 },
       skillSlots: 1, equipped: ['pollenCloud'],
@@ -256,8 +257,8 @@
     },
     // 사수: 큰 몸 잡이. 같은 적에게 가시가 박힐수록 더 아프다(barb)
     {
-      id: 'roser', no: 113, name: '가시 장미꾼', tier: 1, price: 90, hand: 2, tribe: 'sprout', group: 'shot', draft: true,   // 아직 공개 전
-      body: { size: 'S', radius: 0.40, weight: 2, hp: 55, armor: 0, speed: 2.7, accel: 14, sight: 9, line: 2, slides: false },
+      id: 'roser', no: 113, name: '가시 장미꾼', tier: 1, price: 90, hand: 2, tribe: 'sprout', group: 'shot',
+      body: { size: 'S', radius: 0.40, weight: 2, hp: 58, armor: 0, speed: 2.16, accel: 14, sight: 9, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'ice', damage: 6, range: 5.5, cooldown: 30, windup: 6, backswing: 6,
         projSpeed: 18, acquire: 7.5, prefer: 'big', onHit: { barb: 1 }, kite: 4 },
       // 맞을 때마다 한 겹(max 까지). 겹마다 이 병종의 평타가 permille‰ 더 아프다. dur 스텝 안에 다시 안 박히면 모두 빠진다. 겹은 적에게 붙어서 여러 장미꾼이 함께 쌓는다
@@ -273,8 +274,8 @@
     },
     // 지원: 거름을 뿌려 둘레 아군을 바로 한 단계 자라게 한다. 평타는 약하다
     {
-      id: 'manurer', no: 114, name: '거름꾼', tier: 1, price: 55, hand: 2, tribe: 'sprout', group: 'help', draft: true,   // 아직 공개 전
-      body: { size: 'S', radius: 0.42, weight: 3, hp: 85, armor: 0, speed: 2.7, accel: 15, sight: 8, line: 2, slides: false },
+      id: 'manurer', no: 114, name: '거름꾼', tier: 1, price: 55, hand: 2, tribe: 'sprout', group: 'help',
+      body: { size: 'S', radius: 0.42, weight: 3, hp: 89, armor: 0, speed: 2.16, accel: 15, sight: 8, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'snow', damage: 2.4, range: 4.5, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5.5, prefer: 'near', onHit: {}, kite: 3.5 },
       skillSlots: 1, equipped: ['manure'],

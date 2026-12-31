@@ -203,9 +203,9 @@
     // ───────── 넷째 묶음 ─────────
     // 앞줄(성장형): 처음에는 값보다 약하다. 적 병사를 쓰러뜨릴 때마다 달아올라(streak) 평타가 빨라지고 걸음이 는다. 얼마 동안 못 쓰러뜨리면 모두 식는다
     {
-      id: 'torcher', no: 211, name: '횃불싸움꾼', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
-      body: { size: 'M', radius: 0.48, weight: 4, hp: 130, armor: 0, speed: 3.9, accel: 16, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 8.5, range: 0.5, cooldown: 24, windup: 5, backswing: 5,
+      id: 'torcher', no: 211, name: '횃불싸움꾼', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front',
+      body: { size: 'M', radius: 0.48, weight: 4, hp: 115, armor: 0, speed: 3.9, accel: 16, sight: 7, line: 0, slides: false },
+      attack: { kind: 'melee', dtype: 'impact', damage: 7, range: 0.5, cooldown: 24, windup: 5, backswing: 5,
         acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       streak: { max: 4, dur: 300, cooldownPermille: 850, speedPermille: 1060 },   // 겹마다 평타 재사용 ×0.85, 걸음 ×1.06(곱). 10초 안에 또 쓰러뜨려야 이어진다
       skillSlots: 1, equipped: ['torchSwing'],
@@ -234,22 +234,22 @@
     },
     // 포격: 느린 수레. 평타는 작은 곡사(불씨), 손 스킬과 저절로 쓰기로 여덟 발을 흩뿌린다
     {
-      id: 'fireworkCart', no: 213, name: '불꽃놀이 수레', tier: 1, price: 120, hand: 2, tribe: 'fire', group: 'siege', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      id: 'fireworkCart', no: 213, name: '불꽃놀이 수레', tier: 1, price: 120, hand: 2, tribe: 'fire', group: 'siege',
       body: { size: 'L', radius: 0.70, weight: 9, hp: 150, armor: 0, speed: 2.0, accel: 6, sight: 8, line: 2, slides: false },
       // 곡사의 폭발은 엔진이 때린 쪽을 넘기지 않아 뒷일의 ember 가 안 듣는다. core/skills-fire.js 의 land 걸이가 폭발 원 안의 적에게 붙인다
-      attack: { kind: 'lob', dtype: 'impact', damage: 6, range: 9, minRange: 4, cooldown: 110, windup: 30, backswing: 12,
+      attack: { kind: 'lob', dtype: 'impact', damage: 9, range: 9, minRange: 4, cooldown: 110, windup: 30, backswing: 12,
         flight: 45, rIn: 0.6, rOut: 1.4, acquire: 9, prefer: 'cluster', reveal: 60, onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['barrage'],
       runes: [],
       packs: [{ name: '여덟 발', skills: ['barrage'], runes: [null] }],
       skills: [
-        { id: 'barrage', name: '여덟 발', use: '고른 자리 둘레에 불꽃 여덟 발을 흩뿌린다. 쏘는 동안 수레는 못 움직인다. 적이 두껍게 모인 곳에', cast: 'point', who: 'one', range: 10, windup: 45, cooldown: 900, auto: true,
+        { id: 'barrage', name: '여덟 발', use: '고른 자리 둘레에 불꽃 여덟 발을 흩뿌린다. 쏘는 동안 수레는 못 움직인다. 적이 두껍게 모인 곳에', cast: 'point', who: 'one', range: 10, windup: 45, cooldown: 720, auto: true,
           p: { autoLob: true, autoCount: 4, minRange: 4, count: 8, every: 8, spread: 3.5, dtype: 'impact', damage: 7, flight: 40, rIn: 0.5, rOut: 1.2, ember: 1, friendlyNum: 1, friendlyDen: 2, backswing: 12 } }
       ]
     },
     // 지원: 봉화를 올려 고른 곳을 밝힌다. 드러난 적은 불꽃의 곡사와 던지기에 더 아프게 맞는다. 평타는 약한 던지기
     {
-      id: 'beaconKeeper', no: 214, name: '봉화지기', tier: 1, price: 65, hand: 2, tribe: 'fire', group: 'help', draft: true,   // 아직 공개 전: 화면의 직접 짜기와 봇 부대·추천 부대에 넣지 않는다. 균형과 그림이 갖춰지면 뗀다
+      id: 'beaconKeeper', no: 214, name: '봉화지기', tier: 1, price: 65, hand: 2, tribe: 'fire', group: 'help',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 68, armor: 0, speed: 3.0, accel: 15, sight: 8, line: 2, slides: false },
       attack: { kind: 'direct', dtype: 'snow', damage: 3.1, range: 4, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5, prefer: 'near', kite: 3, onHit: { ember: 1 } },

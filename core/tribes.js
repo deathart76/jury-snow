@@ -93,7 +93,7 @@
   function onUnit(b, u, player, def) {
     u.tribe = player.tribe; u.gk = ''; u.flame = 0; u.grow = 0; u.fought = NEVER; u.contactT = NEVER;
     u.ember = 0; u.emberT = 0; u.emberBy = -1; u.emberSpreadT = NEVER; u.rose = false;
-    u.rooted = false; u.rootN = 0; u.uprootT = 0; u.rootW = 0; u.rootZone = -1; u.rootAge = 0; u.trailN = 0; u.rootCold = 0; u.meltT = NEVER;
+    u.rooted = false; u.rootN = 0; u.uprootT = 0; u.rootW = 0; u.rootZone = -1; u.rootAge = 0; u.bark = 0; u.barkT = NEVER; u.trailN = 0; u.rootCold = 0; u.meltT = NEVER;
     u.coverT = NEVER; u.coverP = 1000; u.hasteT = NEVER; u.hasteP = 1000;   // 재 구름 안(멀리서 날아온 것을 덜 맞음)과 바람길 안(빨라짐)이 끝나는 스텝과 ‰
     u.wetT = NEVER;   // 비에 젖어 불씨가 안 붙는 것이 끝나는 스텝
     u.pal = false; u.tossCd = 0;   // 곁에 짝이 있나, 달리며 던지기의 남은 스텝
@@ -175,6 +175,7 @@
     if (b.tribeOn) for (const u of b.units) { add(u.flame); add(u.grow); add(u.fought); add(u.contactT); }
     for (const z of b.patches) { add(z.id); add(z.kno); add(z.owner); add(z.by); add(z.x); add(z.y); add(z.r); add(z.until); add(z.rise ? z.rise.tr : -1); }
     if (b.rootOn) for (const u of b.units) { add(u.rooted ? 1 : 0); add(u.rootN); add(u.uprootT); add(u.rootAge); add(u.rootZone); add(u.rootCold); }
+    if (b.barkOn) for (const u of b.units) { add(u.bark); add(u.barkT); }   // 나무껍질이 한 번이라도 생긴 판에서만 넣는다(껍질이 없는 판의 요약값은 그대로)
     if (b.trailOn) for (const u of b.units) add(u.trailN);
     if (b.palOn) for (const u of b.units) add(u.pal ? 1 : 0);
     if (b.tossOn) for (const u of b.units) add(u.tossCd);
@@ -610,7 +611,8 @@
   function dropWhirl(b, u, why) { b.ev({ k: 'whirl', what: 'drop', id: u.id, n: u.whirl, why: why }); u.whirl = 0; }
 
   // ───────── 뿌리내림 ─────────
-  // 병종 자료 root: { after, weightMult, regenEvery, regenPermille, uproot, zone: { kind, radius } }
+  // 병종 자료 root: { after, weightMult, regenEvery, regenPermille, uproot, zone: { kind, radius }, bark: { after, stacks, regrow } }
+  // 사건: { k: 'bark', what: 'on', id, n }(껍질이 n 겹 생겼다), { k: 'bark', what: 'hit', id, n }(불씨를 막고 n 겹 남았다), { k: 'bark', what: 'off', id, why: 'burn' | 'root' }(다 벗겨졌다 / 뿌리가 뽑혀 사라졌다). 유닛 필드 u.bark(남은 겹), u.barkT(마지막으로 벗겨진 스텝)
   const ROOT_DUR = 100000000;   // 뿌리 장판은 뽑히거나 쓰러질 때까지 남는다
   function tickRoot(b) {
     const stop = b.R.move.stopSpeed;
@@ -624,6 +626,8 @@
         const frozen = u.rootCold > 0;   // 언 뿌리: 얼어 있는 스텝에는 뿌리로 낫지 못한다
         if (frozen && --u.rootCold === 0) b.ev({ k: 'root', what: 'thaw', id: u.id });
         if (R.regenEvery > 0 && ++u.rootAge % R.regenEvery === 0 && u.chill <= 0 && !frozen && u.hp < u.maxHp) b.addHeal(u, Math.floor(u.maxHp * R.regenPermille / 1000), null);
+        // 나무껍질(root.bark: { after, stacks, regrow }): 뿌리내린 지 after 스텝이 지나면 껍질이 stacks 겹 생긴다. 벗겨진 뒤에는 regrow 스텝이 지나야 다시 생긴다
+        if (R.bark && !(u.bark > 0) && u.rootAge >= R.bark.after && b.now - u.barkT >= R.bark.regrow) { u.bark = R.bark.stacks; b.barkOn = true; b.ev({ k: 'bark', what: 'on', id: u.id, n: u.bark }); }
         continue;
       }
       if (moving) { u.rootN = 0; continue; }
@@ -640,6 +644,7 @@
     if (u.rooted) u.w = u.rootW;
     if (u.rooted && u.rootZone >= 0) { const z = b.patches.find(function (o) { return o.id === u.rootZone; }); if (z) b.removeZone(z, 'root'); }
     const was = u.rooted;
+    if (u.bark > 0) { u.bark = 0; u.barkT = NEVER; b.ev({ k: 'bark', what: 'off', id: u.id, why: 'root' }); }   // 뿌리가 뽑히면 껍질도 사라진다(다시 뿌리내리면 after 뒤에 새로 생긴다)
     u.rooted = false; u.rootN = 0; u.rootZone = -1; u.rootAge = 0; u.rootCold = 0;
     if (why === 'fall') u.uprootT = 0;
     if (was) b.ev({ k: 'root', what: 'off', id: u.id, why: why });
@@ -663,6 +668,11 @@
     const E = this.R.tribe.ember, body = E.bodyPermille[v.tribe];
     if (!v.alive || !(n > 0)) return;
     if (v.wetT >= this.now) return;   // 비에 젖은 몸에는 불씨가 안 붙는다(옮겨붙는 불씨도)
+    if (v.bark > 0) {   // 나무껍질: 붙으려던 불씨의 겹 수만큼 껍질이 벗겨지고 불씨는 안 붙는다. 다 벗겨지면 그다음부터는 그대로 붙는다
+      v.bark = Math.max(0, v.bark - n);
+      if (v.bark === 0) { v.barkT = this.now; this.ev({ k: 'bark', what: 'off', id: v.id, why: 'burn' }); } else this.ev({ k: 'bark', what: 'hit', id: v.id, n: v.bark });
+      return;
+    }
     const full = Math.floor(E.dur * (body === undefined ? 1000 : body) / 1000), fresh = !(v.ember > 0);
     if (from === undefined) v.emberT = full;
     else if (fresh) { if (!(from > 0)) return; v.emberT = Math.min(full, from); }
