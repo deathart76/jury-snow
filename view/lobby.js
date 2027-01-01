@@ -39,6 +39,7 @@
 
   function mount(box, opt) {
     const url = new URL(location.href), q = url.searchParams, isLocal = q.get('net') === 'local', dev = N.device();
+    const asked = q.get('hide') === '1';   // 가린 방의 초대 링크로 왔다(표시는 아래에서 주소창에서 뺀다)
     const num = function (k, d) { const v = Number(q.get(k)); return isLocal && v > 0 ? v : d; };
     const L = { solo: false, clash: null, session: null, match: null, screen: '' };
     const HIDE = 'jury-snow-hide', BEEN = 'jury-snow-been'; let hideNext = null; // 접속 코드 가리기
@@ -77,7 +78,7 @@
     // typed: 방을 못 찾았을 때 친 코드. 지우지 않고 남겨 틀린 글자만 고치게 한다
     function home(err, typed) {
       L.clash = null; L.solo = false;
-      const veil = secret(), link = N.readCode(q.get('room') || veil, dev), old = link && been(link) ? link : '', code = old ? '' : link, who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
+      const veil = secret(), link = N.readCode(q.get('room') || veil, dev), mine = link && been(link), old = mine || (link && !asked && q.get('invite') !== '1') ? link : '', code = old ? '' : link, who = el('input', { id: 'lobby-who', value: name, maxLength: 10, placeholder: NICK, autocomplete: 'off' });
       if (link && N.codeDevice(link) !== dev) return refused(N.refuse(N.codeDevice(link)));
       const at = el('input', { id: 'lobby-code', value: code || typed || '', placeholder: (dev === 'pc' ? 'P' : 'M') + '1234', maxLength: 6, autocomplete: 'off' }), bad = el('p', { className: 'err', textContent: err || '', hidden: !err });
       bad.setAttribute('role', 'alert');
@@ -98,8 +99,8 @@
       const make = act('plus', '방 만들기', function () { go(true); }, 'go'), type = act('key', '코드로 참가', function () { ways.replaceChildren(enterRow); at.focus(); }, 'sub');
       const enterRow = el('div', { className: 'join' }, [at, btn('들어가기', function () { go(false); }, 'go'), btn(code ? '새로 만들기' : '뒤로', function () { say(''); if (code) { forget(); home(); } else ways.replaceChildren(...first); }, 'sub')]);
       const veilBox = el('input', { type: 'checkbox', id: 'lobby-hide', checked: veiled(), onchange: function () { try { localStorage.setItem(HIDE, veilBox.checked ? '1' : '0'); } catch (e) { /* 저장 못 해도 이번 방에는 듣는다 */ } hideNext = veilBox.checked; } }), veilRow = el('label', { className: 'veil', htmlFor: 'lobby-hide' }, [veilBox, '접속 코드 가리기']);
-      // 주소에 남은 코드가 이미 있었던 방이면 초대가 아니다. 새로 만들기가 먼저이고, 돌아가는 길은 따로 둔다
-      const again = old ? act('users', '아까 그 방으로 돌아가기', function () { name = N.cleanName(who.value); keep(name); enter(old); }, 'sub wide') : null, first = [make, type, again, veilRow].filter(Boolean);
+      // 초대 화면은 초대 링크(invite)로 왔을 때만. 주소에 코드만 남아 있으면(들어가 봤던 방, 자동 완성된 옛 주소) 새로 만들기가 먼저이고, 그 방으로 가는 길은 따로 둔다
+      const again = old ? act('users', mine ? '아까 그 방으로 돌아가기' : veil === old ? '그 방에 들어가기' : old + ' 방에 들어가기', function () { name = N.cleanName(who.value); keep(name); enter(old); }, 'sub wide') : null, first = [make, type, again, veilRow].filter(Boolean);
       const ways = el('div', { className: 'ways' }, code || typed ? [enterRow] : first);
       const pic = opt.portrait ? el('img', { className: 'me-pic', src: opt.portrait('me', name), alt: '' }) : null;
       if (pic) who.oninput = function () { const src = opt.portrait('me', N.cleanName(who.value)); if (pic.src !== src) pic.src = src; };
@@ -145,13 +146,13 @@
     // 접속 코드 가리기: 방을 만들 때 고르고 이 기기에 기억한다. 가린 방은 모두의 대기실과 주소창에서 코드가 안 보인다. 새로고침해도 돌아오게 이 창에만 적어 둔다
     function secret() { try { return sessionStorage.getItem(HIDE) || ''; } catch (e) { return ''; } }
     function veiled() { if (hideNext !== null) return hideNext; try { return localStorage.getItem(HIDE) === '1'; } catch (e) { return false; } }
-    function address(R) { let kept = false; if (R.hide) try { sessionStorage.setItem(HIDE, R.code); kept = true; } catch (e) { /* 못 적으면 새로고침 뒤 링크로 다시 들어온다 */ } if (!kept) unveil(); if (R.hide) q.delete('room'); else q.set('room', R.code); history.replaceState(null, '', url); }
+    function address(R) { let kept = false; if (R.hide) try { sessionStorage.setItem(HIDE, R.code); kept = true; } catch (e) { /* 못 적으면 새로고침 뒤 링크로 다시 들어온다 */ } if (!kept) unveil(); q.delete('invite'); if (R.hide) q.delete('room'); else q.set('room', R.code); history.replaceState(null, '', url); }
     function unveil() { try { sessionStorage.removeItem(HIDE); } catch (e) { /* 없는 것과 같다 */ } }
     // 이 기기에서 들어가 봤거나 없어진 것을 본 방. 같은 컴퓨터의 창끼리 할 때는 창마다 따로 적는다
     function visits() { try { return (isLocal ? sessionStorage : localStorage).getItem(BEEN) || ''; } catch (e) { return ''; } }
     function been(code) { return visits().split(' ').includes(code); }
     function visit(code) { try { (isLocal ? sessionStorage : localStorage).setItem(BEEN, [code].concat(visits().split(' ').filter(function (c) { return c && c !== code; })).slice(0, 20).join(' ')); } catch (e) { /* 못 적으면 초대로 여긴다 */ } }
-    function forget() { unveil(); q.delete('room'); history.replaceState(null, '', url); }
+    function forget() { unveil(); q.delete('room'); q.delete('invite'); history.replaceState(null, '', url); }
 
     async function enter(code, again, solo) {
       if (stopWait) return;

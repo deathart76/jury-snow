@@ -2,7 +2,6 @@
 // - 브라우저: <script src="core/maps.js"> → window.SnowMaps, node: require('./core/maps.js'). 다른 core 파일이 없어도 읽힌다.
 // - 쓰기: SnowBattle.create({ field: SnowMaps.byId(id).field, ... }). 엔진은 field 를 읽기만 한다.
 // - 맵 하나: { id, name, desc, field: { w, h, camps, flag, rocks: [{ x0, y0, x1, y1 }] }, items: [[x, y]...] }
-//     지형이 있는 맵은 field 에 land: [{ x, y, r, skirt, h }], bushes: [{ x, y, r }] 가 더 있고, 돌기둥인 바위에는 pillar: true 가 붙는다(docs/rts/terrain.md)
 //     단위는 칸, x 는 오른쪽, y 는 아래쪽. 1대1 은 144 x 86 이고 첫 사람의 캠프가 왼쪽, 둘째 사람이 오른쪽이다.
 //     캠프는 끝에서 17칸, 벽을 돌아가는 두 갈래 길은 20칸, 굽은 길은 21칸이다(첫 교전이 25초를 넘지 않게).
 //     items 는 나중에 아이템이 나타날 후보 자리다. 두 캠프에서 걸어가는 거리가 비슷하고(차이 5% 이하) 바위에서 2칸 넘게 떨어져 있다.
@@ -22,13 +21,6 @@
   function rock(x0, y0, x1, y1) { return { x0: x0, y0: y0, x1: x1, y1: y1 }; }
   // camp: 왼쪽 캠프가 끝에서 떨어진 거리
   function field(camp, rocks) { return { w: W, h: H, camps: [[camp, H / 2], [W - camp, H / 2]], flag: [W / 2, H / 2], rocks: rocks }; }
-
-  // 지형을 얹는다. half: 왼쪽 절반의 둥근 땅(반 바퀴 돌린 짝을 더한다), mid: 한가운데처럼 짝이 없는 것, bushes: 왼쪽 절반의 덤불
-  function terrain(f, half, mid, bushes) {
-    function pair(list) { return list.concat(list.map(function (o) { var q = {}; for (var k in o) q[k] = o[k]; q.x = W - o.x; q.y = H - o.y; return q; })); }
-    f.land = pair(half).concat(mid); f.bushes = pair(bushes);
-    return f;
-  }
 
   var MAPS = [
     {
@@ -61,15 +53,6 @@
       id: 'bend', name: '굽은 길', desc: '긴 바위 벽 둘을 끼고 S자로 돌아 만난다. 벽 너머로는 높이 던지는 눈대포와 투석기만 닿는다.',
       field: field(21, turned([rock(49.5, 0, 51.5, 55)])),
       items: [[56, 19], [60, 26], [84, 60], [88, 67], [72, 43]]
-    },
-    {
-      // 지형을 시험하는 맵(균형은 재지 않았다). 높이와 덤불의 규칙은 docs/rts/terrain.md
-      id: 'hills', name: '언덕과 분지', desc: '언덕 위에서는 눈덩이가 더 멀리 간다. 가운데는 움푹한 분지, 곳곳에 덤불과 돌기둥이 있다.',
-      field: terrain(field(17, turned([rock(57, 50, 59, 52), rock(63, 15, 65, 17), rock(38, 42, 40, 44)]).map(function (r) { r.pillar = true; return r; })),
-        [{ x: 46, y: 25, r: 7, skirt: 4, h: 1.5 }, { x: 50, y: 65, r: 5, skirt: 3, h: 1 }],
-        [{ x: 72, y: 43, r: 8, skirt: 4, h: -1.2 }],
-        [{ x: 43, y: 23, r: 2.5 }, { x: 60, y: 31, r: 3 }, { x: 36, y: 57, r: 3 }, { x: 72, y: 21, r: 2.5 }, { x: 66, y: 46, r: 2.5 }]),
-      items: [[72, 9.5], [72, 28], [72, 58], [72, 76.5], [72, 43]]
     }
   ];
 

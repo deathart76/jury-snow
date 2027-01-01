@@ -20,7 +20,7 @@
   // hide: 코드를 가린 방. 받은 사람의 첫 화면에서도 가린다
   function homeUrl(room, local, hide) {
     const u = new URL(location.href); if (/^http/.test(u.protocol)) u.pathname = u.pathname.replace(/view\/battle\.html$/, '');
-    u.search = u.hash = ''; if (room) u.searchParams.set('room', room); if (room && hide) u.searchParams.set('hide', '1'); if (local) u.searchParams.set('net', 'local'); return u.href;
+    u.search = u.hash = ''; if (room) { u.searchParams.set('room', room); u.searchParams.set('invite', '1'); } if (room && hide) u.searchParams.set('hide', '1'); if (local) u.searchParams.set('net', 'local'); return u.href;
   }
   // 글을 복사한다. 새 방식이 막힌 브라우저에서는 옛 방식으로 → Promise<됐나>
   function copy(text) {
