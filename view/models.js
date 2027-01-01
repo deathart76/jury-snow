@@ -401,6 +401,9 @@ window.SnowModels = (() => {
   function createCrowd(scene, { max = 120, maxNear = 40, lineWidth = 1.7 } = {}) {
     const group = new T.Group(); scene.add(group);
     const shared = { uHeight: { value: 800 }, uLine: { value: lineWidth }, uLineMax: { value: 0.05 } };
+    // 지형: 둥근 땅(x, z, 반지름, 비탈 너비)과 높이. 바닥에 까는 면은 꼭짓점마다 이 높이를 더해 땅을 따라 눕는다(셰이더의 공통 조각). 병사와 효과는 end 에서 한 번에 올린다
+    const LANDS = 16, land = { N: LANDS, uniforms: { uLand: { value: Array.from({ length: LANDS }, () => new T.Vector4()) }, uLandH: { value: new Float32Array(LANDS) }, uLandN: { value: 0 } },
+      glsl: `uniform vec4 uLand[${LANDS}]; uniform float uLandH[${LANDS}]; uniform int uLandN; float landH(vec2 p) { float z = 0.0; for (int i = 0; i < ${LANDS}; i++) { if (i >= uLandN) break; float d = length(p - uLand[i].xy) - uLand[i].z; if (d < uLand[i].w) z += d <= 0.0 ? uLandH[i] : uLandH[i] * (1.0 - d / uLand[i].w); } return z; }\n` };
     const inst = (geo, mat, n, order = 0) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.renderOrder = order; m.instanceMatrix.setUsage(T.DynamicDrawUsage); group.add(m); return m; };
     const materials = (defines, uniforms) => [
       new T.ShaderMaterial({ defines, uniforms, vertexShader: BODY_V, fragmentShader: BODY_F }),
@@ -427,10 +430,10 @@ window.SnowModels = (() => {
     const VEIL = { mist: 0.4, gust: 0.62 }, veilMat = (a, ref) => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilRef: ref, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp, vertexShader: 'varying vec3 vC; void main() { vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(vC, ${a.toFixed(2)}); }` });
     // 범위 면: 안이 찬 옅은 면이 가장자리에서 부드럽게 사라진다. 원이거나, 앞으로 벌어지는 부채.
     // 겹친 화소는 그중 가장 진한 하나만 칠한다(같으면 번호가 앞선 것). 그래서 여럿이 겹쳐도 쌓이지 않는다.
-    const flats = (cap, order) => {
-      const data = new Float32Array(cap * 8), tex = new T.DataTexture(data, 2, cap, T.RGBAFormat, T.FloatType), n = { value: 0 }, mesh = inst(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), new T.ShaderMaterial({
-        transparent: true, depthWrite: false, uniforms: { uData: { value: tex }, uN: n },
-        vertexShader: 'varying vec2 vP; varying vec3 vC; flat varying int vI; void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = w.xz; vC = instanceColor; vI = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * w; }',
+    const flats = (cap, order, cut) => { // cut: 비탈을 따라 눕도록 면을 나눈 수
+      const data = new Float32Array(cap * 8), tex = new T.DataTexture(data, 2, cap, T.RGBAFormat, T.FloatType), n = { value: 0 }, plain = new T.PlaneGeometry(2, 2).rotateX(-PI / 2), fine = new T.PlaneGeometry(2, 2, cut, cut).rotateX(-PI / 2), mesh = inst(plain, new T.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { uData: { value: tex }, uN: n, ...land.uniforms },
+        vertexShader: land.glsl + 'varying vec2 vP; varying vec3 vC; flat varying int vI; void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); w.y += landH(w.xz); vP = w.xz; vC = instanceColor; vI = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: /* glsl */`
           precision highp sampler2D; uniform sampler2D uData; uniform int uN; varying vec2 vP; varying vec3 vC; flat varying int vI;
           float shade(int i) { // a = 가운데 x, z, 반지름, 진하기. b = 앞쪽 방향 x, z, 부채 끝의 반 너비(0 이면 원), 원이 옅어지기 시작하는 곳(0 이면 0.42)
@@ -440,13 +443,13 @@ window.SnowModels = (() => {
           void main() { float me = shade(vI); if (me < 0.004) discard; for (int i = 0; i < uN; i++) { if (i == vI) continue; float o = shade(i); if (o > me || (o == me && i < vI)) discard; } gl_FragColor = vec4(vC, me); }`,
       }), cap, order);
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(T.DynamicDrawUsage);
-      mesh.lay = (x, z, r, a, dx, dz, half, c, firm = 0) => { const i = mesh.count; if (i >= cap) return; data.set([x, z, r, a, dx, dz, half, firm], i * 8); mesh.instanceColor.setXYZ(i, c[0], c[1], c[2]); put(mesh, x, 0.006, z, r, 1); }; mesh.seal = () => { n.value = mesh.count; tex.needsUpdate = true; }; return mesh;
+      mesh.lay = (x, z, r, a, dx, dz, half, c, firm = 0) => { const i = mesh.count; if (i >= cap) return; data.set([x, z, r, a, dx, dz, half, firm], i * 8); mesh.instanceColor.setXYZ(i, c[0], c[1], c[2]); put(mesh, x, 0.006, z, r, 1); }; mesh.seal = () => { n.value = mesh.count; tex.needsUpdate = true; }; mesh.drape = (on) => { mesh.geometry = on ? fine : plain; }; return mesh;
     };
     // 불꽃: 밑이 둥글고 위가 뾰족한 물방울(밑동이 원점, 높이 1). 'flame' 은 테두리 없는 반투명이라 겹칠수록 짙어지고, 'flameCore' 는 그 안에 넣는 불투명한 심이다(겉불보다 나중에 그려 붉은색이 노랑에 묻히지 않는다). 'smoke' 는 같은 반투명의 둥근 연기 덩이
     const drop = (n) => new T.LatheGeometry(Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return new T.Vector2(i === 0 || i === n ? 0 : 0.42 * Math.pow(Math.sin(PI * Math.pow(1 - t, 1.9)), 0.7), t); }), 10);
     const flameMat = (al) => new T.ShaderMaterial({ transparent: true, depthWrite: al === 1, vertexShader: 'varying vec3 vC; void main() { vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(vC, ${al.toFixed(2)}); }` });
     for (const [name, al] of [['flame', 0.36], ['flameCore', 1], ['smoke', 0.4]]) { const n = max * 14, body = inst(name === 'smoke' ? kit.ball(1, [1, 1, 1], 9) : drop(12), flameMat(al), n, al < 1 ? 4 : 5); body.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage); body.name = name; FX[name] = { body, line: null, n: 0, max: n }; }
-    const zone = flats(48, -3), glow = flats(max, -2.5); // glow: 북소리에 힘을 받은 아군 발밑의 옅은 금빛
+    const zone = flats(48, -3, 12), glow = flats(max, -2.5, 2); // glow: 북소리에 힘을 받은 아군 발밑의 옅은 금빛
     for (const [name, g] of Object.entries({ puff: kit.ball(1, [1, 1, 1], 7), ball: kit.ball(1, [1, 1, 1], 10), star: kit.star(1, 0.45), cross: kit.plate([[-0.3, -1], [0.3, -1], [0.3, -0.3], [1, -0.3], [1, 0.3], [0.3, 0.3], [0.3, 1], [-0.3, 1], [-0.3, 0.3], [-1, 0.3], [-1, -0.3], [-0.3, -0.3]], 0.5), flake: kit.plate(Array.from({ length: 24 }, (_, i) => { const a = Math.floor(i / 4) * PI / 3, q = i % 4, r = q === 0 ? 0.3 : q < 3 ? 1 : 0.3, w = q === 0 ? -0.5 : q === 1 ? -0.17 : q === 2 ? 0.17 : 0.5; return [Math.cos(a + w) * r, Math.sin(a + w) * r]; }), 0.3), bent: kit.plate([[-1, 0.7], [0, -0.1], [1, 0.7], [1, 0.12], [0, -0.68], [-1, 0.12]], 0.4), shard: kit.facet(kit.cone(0.16, 2, 7).rotateZ(-PI / 2)), block: kit.box(1, 1, 1, 0.22), rock: rockShape(kit, 1), wave: kit.flatRing(1, 0.05, 30), rope: kit.tube(0.5, 0.5, 1, 9).rotateZ(PI / 2), mist: kit.ball(1, [1, 1, 1], 9), gust: gustShape() })) {
       const j = plain(g), n = name === 'puff' || name === 'rope' ? FXMAX : max * 6, veil = VEIL[name], body = inst(j.body, veil ? veilMat(veil, 5 + Object.keys(VEIL).indexOf(name)) : fa, n, veil ? 4 : 0); body.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage);
       const line = ['wave', 'puff', 'rope', 'mist', 'gust'].includes(name) ? null : inst(j.line, fb, n); if (line) { line.instanceMatrix = body.instanceMatrix; line.instanceColor = body.instanceColor; } body.name = name; FX[name] = { body, line, n: 0, max: n };
@@ -473,7 +476,8 @@ window.SnowModels = (() => {
     const put = (m, x, y, z, sx, sy = sx, sz = sx, yaw = 0) => m.setMatrixAt(m.count++, M.compose(v1.set(x, y, z), Q.setFromEuler(E.set(0, yaw, 0)), v2.set(sx, sy, sz)));
     const ZERO = [0, 0, 0], colors = {}, teamRgb = TEAMS.map((t) => rgb(t.color)), paintOf = (hex) => colors[hex] || (colors[hex] = rgb(hex));
     const HEAD = new T.Matrix4(), worldFx = (kind, x, y, z, q, hex, rot) => api.fx(kind, x, y, z, q, hex, rot); let camera, heightPx = 800; let near = 0; const api = {
-      group, force: null, triangles: 0, calls: 0, lodPx: 84, // 한 칸이 이 px 보다 크게 보이면 가까이용
+      group, force: null, triangles: 0, calls: 0, lodPx: 84, land, high: null, // high(x, z): 땅의 높이. 주면 그린 것을 모두 그 자리의 땅 위로 올린다
+      drape(on) { zone.drape(on); glow.drape(on); }, // 지형이 있는 판에서만 범위 면을 잘게 나눈다 // 한 칸이 이 px 보다 크게 보이면 가까이용
       // 효과 하나를 월드 행렬 m 기준으로 그린다. 크기는 수 또는 [x, y, z]
       fx(kind, x, y, z, s, hex = HEX.snow, rot = ZERO, m = null) {
         if (kind === 'zone') { // 범위 면. s 반지름, rot = [진하기, 부채 끝의 반 너비(없으면 원), 원의 가장자리가 옅어지기 시작하는 곳 0~1]
@@ -547,6 +551,7 @@ window.SnowModels = (() => {
       outline(on) { for (const k in sets) sets[k].line.visible = on; for (const k in FX) if (FX[k].line) FX[k].line.visible = on; },
       end() {
         api.calls = 0; const count = (m, n) => { m.count = n; if (n) api.calls++; };
+        if (api.high) { const up = (m, n) => { const e = m.instanceMatrix.array; for (let i = 0, j = 12; i < n; i++, j += 16) e[j + 1] += api.high(e[j], e[j + 2]); }; for (const k in sets) up(sets[k].body, sets[k].n); for (const k in FX) up(FX[k].body, FX[k].n); for (const m of [blob, foot, ...mark]) up(m, m.count); }
         for (const k in sets) { const s = sets[k]; count(s.body, s.n); count(s.line, s.n); if (s.pre) count(s.pre, s.n); if (s.n) { s.tex.image.height = s.tex.ready ? s.n : max; s.tex.needsUpdate = true; part(s.body.instanceMatrix, s.n); } }
         for (const k in FX) { const f = FX[k]; count(f.body, f.n); if (f.line) count(f.line, f.n); if (f.n) { part(f.body.instanceMatrix, f.n); part(f.body.instanceColor, f.n); } }
         zone.seal(); glow.seal(); for (const m of [blob, foot, zone, glow, ...mark]) if (m.count) { part(m.instanceMatrix, m.count); if (m.instanceColor) part(m.instanceColor, m.count); api.calls++; }

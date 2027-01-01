@@ -1301,6 +1301,11 @@
       for (const o of this.field.land) { const d = len(x - o.x, y - o.y) - o.r; if (d < o.skirt) z += d <= 0 ? o.h : o.h * (1 - d / o.skirt); }
       return z;
     }
+    // 가려는 쪽의 비탈이 걸음에 곱하는 수(평지 1, 오르막은 작고 내리막은 크다)
+    slope(u, wx, wy) {
+      const H = this.R.hill, s = len(wx, wy), up = (this.heightAt(u.x + wx / s * 0.5, u.y + wy / s * 0.5) - this.heightAt(u.x, u.y)) * 2;
+      return 1 - Math.max(-H.climbMax, Math.min(H.climbMax, up * H.climbPer)) / 1000;
+    }
     bushAt(x, y) {
       const L = this.field.bushes;
       for (let i = 0; i < L.length; i++) { const dx = x - L[i].x, dy = y - L[i].y; if (dx * dx + dy * dy <= L[i].r * L[i].r) return i; }
@@ -3219,6 +3224,7 @@
         }
       }
       this.squeeze(u, walk, gone);
+      if (this.field.land.length && (wx || wy)) { const k = this.slope(u, wx, wy); wx *= k; wy *= k; }
       let accel = u.noAccel > 0 ? 0 : u.body.accel * (u.spurT > 0 ? u.spurMult : 1);
       if (wx * wx + wy * wy < u.vx * u.vx + u.vy * u.vy - 1e-9) accel *= M.brakeMult;
       const step = accel / SPS;

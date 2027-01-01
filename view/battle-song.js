@@ -52,7 +52,7 @@
         }` })); m.renderOrder = -3.7; m.frustumCulled = false; m.visible = false; W.stage.add(m); return m;
   });
   let used = 0; const OFF = '#1d3f8f', OFF_FOE = '#c0281a', HOLD = '#2a6fe0', HOLD_FOE = '#e0452c'; // 버팀 가락
-  function plate(x, y, rx, ry, yaw, mode, k, hex, alpha, foe = false) { if (used >= N || alpha < 0.01) return; const m = plates[used++], u = m.material.uniforms; m.visible = true; m.position.set(x, 0.009, y); m.rotation.y = yaw; u.uR.value.set(rx, ry); u.uMode.value = mode; u.uFoe.value = foe ? 1 : 0; u.uK.value = k; const c = parseInt(hex.slice(1), 16); u.uHex.value.setRGB((c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, T.LinearSRGBColorSpace); u.uA.value = alpha; u.uT.value = now; }
+  function plate(x, y, rx, ry, yaw, mode, k, hex, alpha, foe = false) { if (used >= N || alpha < 0.01) return; const m = plates[used++], u = m.material.uniforms; m.visible = true; m.position.set(x, 0.009 + W.high(x, y), y); m.rotation.y = yaw; u.uR.value.set(rx, ry); u.uMode.value = mode; u.uFoe.value = foe ? 1 : 0; u.uK.value = k; const c = parseInt(hex.slice(1), 16); u.uHex.value.setRGB((c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, T.LinearSRGBColorSpace); u.uA.value = alpha; u.uT.value = now; }
 
   S.plate = plate; // 이 장면의 판. S.frame 뒤에 쓴다
 

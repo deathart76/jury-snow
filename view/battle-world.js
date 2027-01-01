@@ -14,13 +14,16 @@
   land.add(new T.HemisphereLight('#ffffff', '#9db7dc', 2.1)); const sun = new T.DirectionalLight('#fff3dd', 1.5); sun.position.set(-0.6, 1, 0.5); land.add(sun);
 
   const W = { gl, land, stage, cam, crowd, field: { w: G.D.RULES.field.w, h: G.D.RULES.field.h }, w: 1, h: 1, yaw: 0, px: 44, zoom: 1, x: 7, y: 20, vx: 0, vy: 0, inset: { t: 0, r: 0, b: 0, l: 0 }, look: null, follow: 'all', time: 0, tier: 0 };
-  let props = null, herds = []; // herds: 여럿을 한 번에 그리는 소품들. 화면 밖의 것은 보내지 않는다
+  const veilFog = { value: 1 }; let props = null, herds = [], hb = null, top = 0, pit = 0, veils = []; // hb: 지형이 있는 판(없으면 null 이고 모든 것이 평평한 땅 그대로다). top, pit: 땅이 가장 높고 낮은 값. veils: 병사 위에 비치게 한 번 더 덮는 덤불
+  W.high = (x, y) => (hb ? hb.heightAt(x, y) : 0); // 그 자리의 땅 높이. 엔진의 u.z 는 세 스텝마다라 쓰지 않는다 // herds: 여럿을 한 번에 그리는 소품들. 화면 밖의 것은 보내지 않는다
 
   // ───────── 땅 ─────────
   const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
   function build(b, me) { // me: 내 번호. 깃발 색을 가른다
     if (props) { land.remove(props); props.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); if (o.material.uniforms && o.material.uniforms.uMap) o.material.uniforms.uMap.value.dispose(); o.material.dispose(); } }); }
-    props = new T.Group(); land.add(props); herds = []; seenBox = null;
+    props = new T.Group(); land.add(props); herds = []; seenBox = null; for (const m of veils) { stage.remove(m); m.material.dispose(); } veils = [];
+    const L = b.field.land || [], U = crowd.land.uniforms; if (L.length > crowd.land.N) throw new Error(`이 맵은 둥근 땅(field.land)이 ${L.length}개입니다. 화면은 ${crowd.land.N}개까지만 그릴 수 있습니다`); hb = L.length ? b : null; top = pit = 0; for (const o of L) if (o.h > 0) top += o.h; else pit += o.h;
+    crowd.high = hb ? W.high : null; crowd.drape(!!hb); U.uLandN.value = Math.min(L.length, crowd.land.N); L.slice(0, crowd.land.N).forEach((o, i) => { U.uLand.value[i].set(o.x, o.y, o.r, o.skirt); U.uLandH.value[i] = o.h; });
     const F = W.field = b.field, r = rnd(77), fw = F.w + GAP * 2, fh = F.h + GAP * 2, S = 16;
     // 캠프 뒤쪽: 가장 가까운 전장 끝(같으면 왼쪽이나 오른쪽). 이글루는 그 너머에 놓는다
     const homes = F.camps.map(([x, y]) => { const side = Math.min(x, F.w - x) <= Math.min(y, F.h - y), ox = side ? (x < F.w / 2 ? -1 : 1) : 0, oy = side ? 0 : y < F.h / 2 ? -1 : 1; return { ox, oy, x: ox ? (ox < 0 ? -5 : F.w + 5) : x, y: oy ? (oy < 0 ? -5 : F.h + 5) : y }; });
@@ -50,9 +53,13 @@
     }
     { const [x, y] = F.flag; spot(x, y, 5, 4.2, '#dcebfd', 0.7); } // 한가운데. 눈 결정 무늬는 스킬 자리로 보여 두지 않는다
     for (const [x, y, s] of trees) spot(x + 0.5, y + 0.35, s * 1.5, s * 0.8, '#5c7cb2', 0.6);
+    if (hb) relief(c, cv, L, S);
+    for (const o of F.bushes || []) { spot(o.x + 0.35, o.y + 0.45, o.r * 1.25, o.r * 1.05, '#5c7cb2', 0.55); spot(o.x, o.y, o.r * 1.12, o.r * 1.12, '#86b5a8', 0.75); }
+    for (const o of b.rocks) if ((F.rocks[o.id] || {}).pillar) spot(o.x + 1.1, o.y + 0.8, o.hl + 1.6, o.ht + 0.9, '#5c7cb2', 0.6, 0.5); // 키 큰 기둥의 긴 그늘
     for (const o of b.rocks) { c.fillStyle = 'rgba(84,112,164,0.5)'; c.fillRect(o.x - o.hl - 0.15, o.y - o.ht, o.hl * 2 + 0.6, o.ht * 2 + 0.45); }
     const map = new T.CanvasTexture(cv); map.anisotropy = 4; map.generateMipmaps = true;
-    const ground = new T.Mesh(new T.PlaneGeometry(fw, fh).rotateX(-PI / 2), new T.ShaderMaterial({
+    const draped = hb ? sheet(L, -GAP, F.w + GAP, -GAP, F.h + GAP) : null;
+    const ground = new T.Mesh(draped || new T.PlaneGeometry(fw, fh).rotateX(-PI / 2), new T.ShaderMaterial({
       uniforms: { uMap: { value: map } }, depthWrite: false,
       vertexShader: 'varying vec2 vUv; varying vec2 vP; void main() { vUv = uv; vP = (modelMatrix * vec4(position, 1.0)).xz; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec2 vP;
@@ -60,10 +67,11 @@
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main() { vec3 c = texture2D(uMap, vUv).rgb; float g = n(vP * 3.1) * 0.6 + n(vP * 9.0) * 0.4; c *= 0.965 + g * 0.07; vec2 q = floor(vP * 7.0); float s = step(0.988, h(q)) * smoothstep(0.35, 0.0, length(fract(vP * 7.0) - 0.5)); gl_FragColor = vec4(c + s * 0.22, 1.0); }`
     }));
-    ground.position.set(F.w / 2, -0.02, F.h / 2); ground.renderOrder = -9; props.add(ground);
+    if (hb) ground.position.set(0, -0.02, 0); else ground.position.set(F.w / 2, -0.02, F.h / 2); ground.renderOrder = -9; props.add(ground);
 
     // 나무. many 의 tier: 그림을 낮춘 단계가 이것이 되면 그리지 않는다
-        const M4 = new T.Matrix4(), many = (geo, color, list, place, tier = 9) => { const m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color, flatShading: false }), list.length); list.forEach((o, i) => m.setMatrixAt(i, place(M4, o, i))); m.frustumCulled = false; props.add(m); const all = m.instanceMatrix.array.slice(); geo.computeBoundingSphere(); herds.push({ m, all, n: list.length, tier, far: list.map((_, i) => geo.boundingSphere.radius * Math.max(...[0, 4, 8].map((c) => Math.hypot(all[i * 16 + c], all[i * 16 + c + 1], all[i * 16 + c + 2])))) }); return m; }; // far: 긴 바위는 가운데가 화면 밖이어도 끝이 보인다
+        const M4 = new T.Matrix4(), many = (geo, color, list, place, tier = 9, mat = null) => { const m = new T.InstancedMesh(geo, mat || new T.MeshLambertMaterial({ color, flatShading: false }), list.length); list.forEach((o, i) => { const q = place(M4, o, i); if (hb) q.elements[13] += W.high(q.elements[12], q.elements[14]); m.setMatrixAt(i, q); }); // 나무와 바위와 소품은 모두 여기서 땅 위로 올린다
+      m.frustumCulled = false; props.add(m); const all = m.instanceMatrix.array.slice(); geo.computeBoundingSphere(); herds.push({ m, all, n: list.length, tier, far: list.map((_, i) => geo.boundingSphere.radius * Math.max(...[0, 4, 8].map((c) => Math.hypot(all[i * 16 + c], all[i * 16 + c + 1], all[i * 16 + c + 2])))) }); return m; }; // far: 긴 바위는 가운데가 화면 밖이어도 끝이 보인다
     many(new T.CylinderGeometry(0.16, 0.22, 0.7, 7).translate(0, 0.35, 0), '#8a5f45', trees, (m, [x, y, s]) => m.makeScale(s, s, s).setPosition(x, 0, y), 3);
     [[1.05, 1.3, 1.0], [0.82, 1.1, 1.75], [0.55, 0.95, 2.4]].forEach(([rad, high, at]) => {
       many(new T.ConeGeometry(rad, high, 9).translate(0, at, 0), '#4f8f86', trees, (m, [x, y, s]) => m.makeScale(s, s, s).setPosition(x, 0, y), 3);
@@ -76,17 +84,59 @@
     // 전장 끝의 눈 둔덕: 여기까지만 갈 수 있다는 것을 보여 준다
     const edge = []; const step = 1.25; for (let x = 0; x <= F.w; x += step) edge.push([x, -0.75], [x, F.h + 0.75]); for (let y = 0; y <= F.h; y += step) edge.push([-0.75, y], [F.w + 0.75, y]);
     many(new T.SphereGeometry(1, 12, 8), '#eef5ff', edge, (m, [x, y]) => { const s = 0.75 + r() * 0.35; return m.makeScale(s, s * 0.62, s).setPosition(x + (r() - 0.5) * 0.4, 0, y + (r() - 0.5) * 0.3); });
-    G.Rocks.build(b, many, r); // 바위(battle-rocks.js)
+    G.Rocks.build(b, many, r, props); // 바위(battle-rocks.js)
+    { const m = G.Rocks.bushes(b, many, r); if (m) { const v = new T.InstancedMesh(m.geometry, new T.ShaderMaterial({ vertexColors: true, transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 11, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp, uniforms: { uMap: fog.mesh.material.uniforms.uMap, uField: fog.mesh.material.uniforms.uField, uFog: veilFog, uC: storm.mesh.material.uniforms.uC, uR: storm.mesh.material.uniforms.uR },
+      vertexShader: 'varying vec3 vC; varying vec2 vP; void main() { vC = color; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform sampler2D uMap; uniform vec2 uField, uC; uniform float uFog, uR; varying vec3 vC; varying vec2 vP; void main() { float a = 0.5 * mix(1.0, smoothstep(0.12, 0.88, texture2D(uMap, vP / uField).r), uFog) * (1.0 - smoothstep(uR - 0.04, uR + 0.12, length(vP - uC))); if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }' }), m.count); v.instanceMatrix = m.instanceMatrix; v.frustumCulled = false; v.renderOrder = 3.5; v.userData.of = m; stage.add(v); veils.push(v); } } // 덤불 앞의 병사는 그대로, 덤불에 가린 병사는 잎 사이로 비친다. 안개와 눈폭풍에 덮인 곳은 덮지 않는다(땅의 덤불만 어두워지고 이것은 밝게 남는다)
     // 캠프: 이글루와 깃발
     F.camps.forEach(([x, y], i) => {
       const H = homes[i], home = new T.Group(), color = G.M.TEAMS[b.players[i] ? G.hue(b, me, i) : G.COLOR.foe].color, one = (g, col, px, py, pz, to = props) => { const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: col })); m.position.set(px, py, pz); to.add(m); return m; };
-      home.position.set(H.x, 0, H.y); home.rotation.y = Math.atan2(H.oy, -H.ox); props.add(home); // 문이 캠프 쪽을 본다
+      home.position.set(H.x, W.high(H.x, H.y), H.y); home.rotation.y = Math.atan2(H.oy, -H.ox); props.add(home); // 문이 캠프 쪽을 본다
       one(new T.SphereGeometry(3, 20, 10, 0, PI * 2, 0, PI / 2), '#f0f6ff', 0, 0, 0, home); one(new T.CylinderGeometry(1.15, 1.15, 2, 16, 1, false, 0, PI).rotateZ(PI / 2).rotateX(-PI / 2), '#dfeafb', 3, 0, 0, home); one(new T.CircleGeometry(0.85, 16, 0, PI).rotateY(PI / 2), '#3b4f7d', 4.02, 0.02, 0, home);
-      const px = x + (H.ox ? H.ox * 4.4 : 3), py = y + (H.ox ? -3 : H.oy * 4.4); one(new T.CylinderGeometry(0.07, 0.09, 3.4, 8), '#8a6a52', px, 1.7, py); const f = one(new T.PlaneGeometry(1.5, 0.95, 10, 1).translate(0.75, 0, 0), color, px, 2.85, py); f.material.side = T.DoubleSide; f.userData.wave = f.geometry.attributes.position.array.slice(); W.flags = i ? W.flags.concat(f) : [f];
+      const px = x + (H.ox ? H.ox * 4.4 : 3), py = y + (H.ox ? -3 : H.oy * 4.4), pz = W.high(px, py); one(new T.CylinderGeometry(0.07, 0.09, 3.4, 8), '#8a6a52', px, 1.7 + pz, py); const f = one(new T.PlaneGeometry(1.5, 0.95, 10, 1).translate(0.75, 0, 0), color, px, 2.85 + pz, py); f.material.side = T.DoubleSide; f.userData.wave = f.geometry.attributes.position.array.slice(); W.flags = i ? W.flags.concat(f) : [f];
     });
     fog.size(F); storm.mesh.position.set(F.w / 2, 0.03, F.h / 2); storm.mesh.scale.set(fw, 1, fh);
+    // 안개와 눈폭풍도 솟은 땅을 따라 덮는다
+    for (const m of [fog.mesh, storm.mesh]) { if (m.geometry !== PLANE && m.geometry !== (draped || PLANE)) m.geometry.dispose(); m.geometry = PLANE; }
+    if (hb) { storm.mesh.geometry = draped; storm.mesh.position.set(0, 0.03, 0); storm.mesh.scale.set(1, 1, 1); fog.mesh.geometry = sheet(L, -GAP * 1.5, F.w + GAP * 1.5, -GAP * 1.5, F.h + GAP * 1.5); fog.mesh.position.set(0, 0.02, 0); fog.mesh.scale.set(1, 1, 1); }
   }
+  // 땅을 따라 솟고 꺼지는 면. 둥근 땅이 있는 곳만 반 칸으로 잘게 나눈다
+  function sheet(L, x0, x1, y0, y1) {
+    const cuts = (a, b, at) => { const l = []; for (let v = a; v < b; ) { l.push(v); const fine = L.some((o) => { const q = o.r + o.skirt + 1; return v >= o[at] - q && v < o[at] + q; }); v = Math.min(b, fine ? Math.floor(v * 2 + 1) / 2 : Math.floor(v / 4 + 1) * 4); } l.push(b); return l; };
+    const xs = cuts(x0, x1, 'x'), ys = cuts(y0, y1, 'y'), nx = xs.length, ny = ys.length, P = new Float32Array(nx * ny * 3), Q = new Float32Array(nx * ny * 2), I = new Uint32Array((nx - 1) * (ny - 1) * 6); let k = 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const n = j * nx + i; P[n * 3] = xs[i]; P[n * 3 + 1] = W.high(xs[i], ys[j]); P[n * 3 + 2] = ys[j]; Q[n * 2] = (xs[i] - x0) / (x1 - x0); Q[n * 2 + 1] = 1 - (ys[j] - y0) / (y1 - y0); }
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, e = a + nx; I[k++] = a; I[k++] = e; I[k++] = a + 1; I[k++] = e; I[k++] = e + 1; I[k++] = a + 1; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('uv', new T.BufferAttribute(Q, 2)); g.setIndex(new T.BufferAttribute(I, 1)); return g;
+  }
+  // 비탈의 명암을 땅 그림에 굽는다: 빛(왼쪽 위)을 보는 비탈은 희게, 등진 비탈은 푸른 그늘로. 언덕 위는 조금 밝고 분지 바닥은 조금 푸르다. 비탈은 열여섯 면으로 꺾어 칠한다
+  function relief(c, cv, L, S) {
+    const lx = -0.45, ly = -0.89, FACE = 16, LIP = 0.38, WHITE = [252, 254, 255], SHADE = [104, 138, 196], DEEP = [70, 100, 164], LOW = [134, 166, 216], h1 = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    c.save(); for (const o of L) if (o.h > 0) { c.beginPath(); c.arc(o.x + 0.8 * o.h, o.y + 1.3 * o.h, o.r + o.skirt * 0.9, 0, 7); c.fillStyle = 'rgba(84,114,170,0.62)'; c.filter = 'blur(10px)'; c.fill(); } else { c.save(); c.beginPath(); c.arc(o.x, o.y, o.r, 0, 7); c.clip(); c.beginPath(); c.rect(o.x - o.r - 2, o.y - o.r - 2, o.r * 2 + 4, o.r * 2 + 4); c.arc(o.x - 0.7 * o.h, o.y - 1.2 * o.h, o.r, 0, 7); c.fillStyle = 'rgba(84,114,170,0.62)'; c.filter = 'blur(6px)'; c.fill('evenodd'); c.restore(); } c.restore(); // 언덕이 땅에 드리운 그늘, 분지의 벽이 바닥에 드리운 그늘
+    L.forEach((o, n) => {
+      const R = o.r + o.skirt + LIP + 1 / S, px0 = Math.max(0, Math.floor((o.x - R + GAP) * S)), py0 = Math.max(0, Math.floor((o.y - R + GAP) * S)), px1 = Math.min(cv.width, Math.ceil((o.x + R + GAP) * S)), py1 = Math.min(cv.height, Math.ceil((o.y + R + GAP) * S)); if (px1 <= px0 || py1 <= py0) return;
+      const img = c.getImageData(px0, py0, px1 - px0, py1 - py0), d = img.data;
+      for (let j = 0; j < img.height; j++) for (let i = 0; i < img.width; i++) {
+        const x = (px0 + i + 0.5) / S - GAP, y = (py0 + j + 0.5) / S - GAP; let own = -1, gx = 0, gy = 0, z = 0, even = 1, lip = 0, under = 0, grain = 0;
+        for (let m = 0; m < L.length; m++) {
+          const q = L[m], dx = x - q.x, dy = y - q.y, e = Math.hypot(dx, dy) - q.r; if (e >= q.skirt + LIP + 0.5 / S) continue; if (own < 0) own = m;
+          const hi = q.h > 0 ? -e : e - q.skirt; // 위쪽 가장자리에서 평평한 윗면으로 들어온 거리. 비탈에서는 음수다
+          if (e < q.skirt) z += e <= 0 ? q.h : q.h * (1 - e / q.skirt);
+          lip = Math.max(lip, clamp(hi * S + 0.5, 0, 1) * clamp((LIP - hi) / (LIP * 0.3), 0, 1)); // 눈 턱: 윗면의 가장자리가 희게 도드라진다
+          const on = clamp(e * S + 0.5, 0, 1) * clamp((q.skirt - e) * S + 0.5, 0, 1); if (on <= 0) continue; // on: 비탈에 든 만큼. 가장자리 한 점을 섞어 계단지지 않게 한다
+          const turn = Math.atan2(dy, dx), a = Math.floor(turn / (2 * PI / FACE) + 0.5) * (2 * PI / FACE), k = -q.h / q.skirt * on, lines = Math.round((q.r + q.skirt / 2) * 2 * PI / 0.5);
+          gx += Math.cos(a) * k; gy += Math.sin(a) * k; even *= 1 - on; under = Math.max(under, on * clamp(1 + hi / 0.55, 0, 1)); grain += on * (h1(Math.floor((turn / (2 * PI) + 0.5) * lines) + m * 31) - 0.5); // under: 턱 바로 아래의 짙은 그늘. grain: 비탈을 따라 흘러내리는 결
+        }
+        if (own !== n) continue; // 겹친 곳은 한 번만 칠한다
+        const lit = (gx * lx + gy * ly) * 2.4, to = lit < 0 ? WHITE : SHADE, k = Math.min(0.85, Math.abs(lit)), dark = lit > 0 ? under * Math.min(1, lit * 2) * 0.5 : 0, flat = even * (z > 0 ? Math.min(0.6, z * 0.4) : Math.min(0.55, -z * 0.45)), tone = z > 0 ? WHITE : LOW, rise = lip * even * 0.85, p = (j * img.width + i) * 4;
+        for (let e = 0; e < 3; e++) { let v = d[p + e]; v += (to[e] - v) * k; v += (DEEP[e] - v) * dark; v *= 1 + grain * 0.09; v += (tone[e] - v) * flat; v += (WHITE[e] - v) * rise; d[p + e] = v; }
+      }
+      c.putImageData(img, px0, py0);
+    });
+  }
+  const PLANE = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);
 
+  // 깊이를 쓰지 않는 덤불은 먼 것부터 칠해야 한다. 가로 화면은 위쪽(y 가 작은 쪽)이, 세로로 돌려 보면 오른쪽(x 가 큰 쪽)이 멀다
+  function far(h) { h.tall = W.tall; const n = h.n, o = Array.from({ length: n }, (_, i) => i), all = h.all.slice(), f = h.far.slice(); o.sort((a, c) => (W.tall ? all[c * 16 + 12] - all[a * 16 + 12] : all[a * 16 + 14] - all[c * 16 + 14])); o.forEach((from, i) => { h.all.set(all.subarray(from * 16, from * 16 + 16), i * 16); h.far[i] = f[from]; }); }
   // 화면에 드는 땅의 네모. 소품은 이보다 PAD 칸 넓게 추려 보내고, 카메라가 그 안에서 움직이는 동안은 다시 추리지 않는다
   const PAD = 10, TALL = 7; let seenBox = null; // TALL: 큰 나무의 꼭대기가 화면에 드는 거리
   function sight() { let l = 1e9, r = -1e9, t = 1e9, d = -1e9; for (const [x, y] of [[0, 0], [W.w, 0], [W.w, W.h], [0, W.h]]) { const p = W.toField(x, y); l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); d = Math.max(d, p.y); } return { l, r, t, d }; }
@@ -103,7 +153,7 @@
   const CELL = 2;
   const fog = {
     on: true, n: 0, m: 0, want: null, soft: null, now: null, data: null, tex: null, hills: null,
-    mesh: new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uMap: { value: null }, uColor: { value: new T.Color('#16244a') }, uDark: { value: 0.5 }, uField: { value: new T.Vector2() } },
+    mesh: new T.Mesh(PLANE, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uMap: { value: null }, uColor: { value: new T.Color('#16244a') }, uDark: { value: 0.5 }, uField: { value: new T.Vector2() } },
       vertexShader: 'varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: 'uniform sampler2D uMap; uniform vec3 uColor; uniform float uDark; uniform vec2 uField; varying vec2 vP; void main() { float v = texture2D(uMap, vP / uField).r; gl_FragColor = vec4(uColor, uDark * (1.0 - smoothstep(0.12, 0.88, v))); }' })),
     size(F) {
@@ -131,7 +181,7 @@
   land.add(fog.mesh);
 
   // ───────── 눈폭풍: 원 밖은 흩날리는 눈보라로 채우고, 다음에 삼켜질 곳은 옅게 물들인다. 선은 긋지 않는다 ─────────
-  const storm = { mesh: new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uC: { value: new T.Vector2() }, uR: { value: 99 }, uN: { value: -1 }, uT: { value: 0 }, uSoon: { value: 0 } },
+  const storm = { mesh: new T.Mesh(PLANE, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uC: { value: new T.Vector2() }, uR: { value: 99 }, uN: { value: -1 }, uT: { value: 0 }, uSoon: { value: 0 } },
     vertexShader: 'varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform vec2 uC; uniform float uR, uN, uT, uSoon; varying vec2 vP;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -179,8 +229,13 @@
   };
   W.jump = (x, y) => { W.x = tx = x; W.y = ty = y; W.vx = W.vy = 0; place(); };
   const v = new T.Vector3(), ray = new T.Raycaster(), ndc = new T.Vector2(), flat = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  W.toScreen = (x, y, high = 0) => { v.set(x, high, y).project(cam); return { x: (v.x + 1) / 2 * W.w, y: (1 - v.y) / 2 * W.h }; };
-  W.toField = (sx, sy) => { ndc.set(sx / W.w * 2 - 1, 1 - sy / W.h * 2); ray.setFromCamera(ndc, cam); const p = ray.ray.intersectPlane(flat, v); return p ? { x: p.x, y: p.z } : { x: W.x, y: W.y }; };
+  W.toScreen = (x, y, high = 0) => { v.set(x, high + W.high(x, y), y).project(cam); return { x: (v.x + 1) / 2 * W.w, y: (1 - v.y) / 2 * W.h }; };
+  W.toField = (sx, sy) => { ndc.set(sx / W.w * 2 - 1, 1 - sy / W.h * 2); ray.setFromCamera(ndc, cam); const p = ray.ray.intersectPlane(flat, v); if (!p) return { x: W.x, y: W.y }; if (!hb) return { x: p.x, y: p.z };
+    // 솟은 땅: 눈길을 따라 내려가다 땅에 닿는 첫 자리. 가장 높은 데서 가장 낮은 데까지만 훑고 둘로 좁힌다
+    const o = ray.ray.origin, d = ray.ray.direction, over = (t) => o.y + d.y * t - hb.heightAt(o.x + d.x * t, o.z + d.z * t), end = (pit - o.y) / d.y; let a = (top - o.y) / d.y, e = a;
+    while (e < end) { e = Math.min(end, e + 0.15); if (over(e) <= 0) break; a = e; }
+    for (let i = 0; i < 14; i++) { const m = (a + e) / 2; if (over(m) > 0) a = m; else e = m; }
+    return { x: o.x + d.x * e, y: o.z + d.z * e }; };
   // 가려지지 않는 화면 안에 있나
   W.onScreen = (p, pad = 0) => p.x > W.inset.l + pad && p.x < W.w - W.inset.r - pad && p.y > W.inset.t + pad && p.y < W.h - W.inset.b - pad;
 
@@ -190,7 +245,7 @@
     const q0 = sight(), safe = Math.min(s.r, s.next ? s.next.r : 1e9) - 0.5; cull(q0); if (W.tier > 1) crowd.outline(false);
     storm.mesh.visible = (s.permille > 0 || !!s.next) && Math.hypot(Math.max(s.x - q0.l, q0.r - s.x), Math.max(s.y - q0.t, q0.d - s.y)) > safe; // 화면이 모두 원 안이면 그릴 것이 없다
     u.uC.value.set(s.x, s.y); u.uR.value = s.r; u.uN.value = s.next ? s.next.r : -1; u.uT.value = W.time; u.uSoon.value = s.next && t > s.next.from / 30 - 5 ? 1 : 0;
-    fog.mesh.visible = fog.on;
+    G.Rocks.fade(b); fog.mesh.visible = fog.on; veilFog.value = fog.on ? 1 : 0; for (const m of veils) { const h = herds.find((q) => q.m === m.userData.of); if (h.tall !== W.tall) { far(h); seenBox = null; cull(q0); } m.count = m.userData.of.count; m.visible = m.userData.of.visible; }
     for (const f of W.flags || []) { const p = f.geometry.attributes.position, o = f.userData.wave; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(o[i * 3] * 3.4 - W.time * 5) * 0.12 * o[i * 3]); p.needsUpdate = true; }
     snowfall(); const q = W.quake; if (q > 0.01) { cam.position.x += Math.sin(W.time * 71) * q * 0.16; cam.position.y += Math.sin(W.time * 83) * q * 0.16; cam.updateMatrixWorld(); W.quake *= 0.86; } // 짧은 흔들림. 그리는 동안만 옮겨, 마우스가 가리키는 자리는 그대로다
     gl.clear(); gl.render(land, cam); gl.render(stage, cam); if (q > 0.01) place();

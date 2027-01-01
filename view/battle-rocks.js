@@ -8,12 +8,19 @@
   const BASE = { ice: '#7fbfe4', boulder: '#6f82a8', ridge: '#6f82a8', log: '#8a6a55' };
 
   // many(모양, 색, 자리들, 놓기): battle-world.js 의 것. r: 0~1 난수
-  R.build = (b, many, r) => {
-    const rocks = b.rocks; if (!rocks.length) return; const kind = look(b), put = {};
+  let pillars = []; // 돌기둥마다 { x, y, hl, ht, mats, k }. 뒤에 병사가 서면 비쳐 보이게 하나씩 따로 그린다
+  R.build = (b, many, r, group) => {
+    pillars = []; const rocks = b.rocks; if (!rocks.length) return; const kind = look(b), put = {};
     // 하나를 적는다. at: 바위의 긴 쪽으로 잰 자리, side: 짧은 쪽. 크기도 [짧은 쪽, 높이, 긴 쪽]
     const add = (name, o, side, at, high, size, turn = 0) => { const tall = o.ht >= o.hl; (put[name] = put[name] || []).push({ x: o.x + (tall ? side : at), y: o.y + (tall ? at : side), h: high, s: size, a: (tall ? 0 : PI / 2) + turn }); };
     for (const o of rocks) {
       const wide = Math.min(o.hl, o.ht), half = Math.max(o.hl, o.ht); add('base', o, 0, 0, 0.14, [wide * 2, 0.34, half * 2]);
+      if ((b.field.rocks[o.id] || {}).pillar) { // 돌기둥: 밑단은 막는 네모 그대로, 그 위로 키 큰 여섯모 기둥과 눈 모자. 엔진의 b.rocks 에는 표시가 없어 맵 자료에서 읽는다
+        const z = W.high(o.x, o.y), mats = [['#8494b6', new T.CylinderGeometry(0.8, 1.04, 1, 6).toNonIndexed(), 1.25, 2.5, 0.92], ['#f6faff', new T.SphereGeometry(1, 12, 8), 2.5, 0.26, 0.8]].map(([color, g, at, high, k]) => { g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshLambertMaterial({ color, transparent: true })); m.position.set(o.x, z + at, o.y); m.scale.set(o.hl * k, high, o.ht * k); group.add(m); return m.material; });
+        pillars.push({ x: o.x, y: o.y, hl: o.hl, ht: o.ht, mats, k: 1 });
+        for (const [i, k] of [[-1, 1], [1, -1]]) { const s = 0.4 + r() * 0.1; add('stone', o, i * (wide - s * 0.9), k * (half - s * 0.9), 0.3, [s, s * 0.9, s]); add('snow', o, i * (wide - s * 0.9), k * (half - s * 0.9), 0.3 + s * 0.72, [s * 0.7, 0.13, s * 0.7]); }
+        continue;
+      }
       if (kind === 'boulder') {
         add('stone', o, 0, 0, 0.32, [wide * 0.98, 0.72, half * 0.98], r() * 0.3); add('snow', o, -0.1, -0.15, 0.86, [wide * 0.72, 0.24, half * 0.66]);
         for (const [i, k] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const s = 0.42 + r() * 0.12; add('stone', o, i * (wide - s * 0.92), k * (half - s * 0.92), 0.3, [s, s * 0.9, s]); add('snow', o, i * (wide - s * 0.92), k * (half - s * 0.92), 0.3 + s * 0.72, [s * 0.7, 0.13, s * 0.7]); }
@@ -36,6 +43,34 @@
     const KIT = { base: [box, BASE[kind]], stone: [() => new T.DodecahedronGeometry(1.06), '#8494b6'], snow: [ball, '#f6faff'], ice: [box, '#a5dbf6'], ice2: [box, '#8fcdef'], sheet: [box, '#c9ebfb'], shine: [box, '#ffffff'], log: [() => lay(12), '#a87750'], ring: [() => lay(12), '#ecc894'], stump: [rod, '#94663f'], cut: [rod, '#ecc894'] };
     const Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3();
     for (const name in put) many(KIT[name][0](), KIT[name][1], put[name], (m, q) => m.compose(P.set(q.x, q.h, q.y), Q.setFromAxisAngle(UP, q.a), S.set(q.s[0], q.s[1], q.s[2])));
+  };
+
+  // 돌기둥 바로 뒤(기둥에 가리는 2.4칸)에 보이는 병사가 서면 기둥을 옅게 하고 깊이를 쓰지 않는다. 병사가 기둥 위에 그대로 그려진다
+  let faded = 0;
+  R.fade = (b) => {
+    if (!pillars.length) return; const team = b.players[G.V.player].team, k = 1 - Math.exp(-Math.min(0.1, Math.abs(W.time - faded)) * 12); faded = W.time;
+    for (const p of pillars) {
+      const hid = b.live.some((u) => { if (u.team !== team && !(G.noFog || b.visible(team, u))) return false; const side = W.tall ? u.y - p.y : u.x - p.x, back = W.tall ? u.x - p.x : p.y - u.y, half = W.tall ? p.hl : p.ht; return Math.abs(side) < (W.tall ? p.ht : p.hl) + 0.5 && back > half - 0.3 && back < half + 2.4; });
+      p.k += ((hid ? 0.5 : 1) - p.k) * k; const solid = p.k > 0.985; for (const m of p.mats) { m.opacity = solid ? 1 : p.k; m.depthWrite = solid; }
+    }
+  };
+
+  // ───────── 덤불: 눈 얹은 낮은 관목 무더기. 병사 키보다 낮아 안에 서도 윗몸이 나온다 ─────────
+  // 빛 없이 그리도록 면마다 색을 굽는다. 병사 위에 반투명으로 한 번 더 덮을 때(battle-world.js) 두 번의 색이 같아야 티가 나지 않는다
+  function shrub() {
+    const P = [], C = [], lx = -0.4, ly = 0.8, lz = -0.45, hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const part = (g, lit, dark) => { const n = g.attributes.normal, p = g.attributes.position, a = hex(lit), d = hex(dark); for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, 0.5 + 0.5 * (n.getX(i) * lx + n.getY(i) * ly + n.getZ(i) * lz))); P.push(p.getX(i), p.getY(i), p.getZ(i)); for (let e = 0; e < 3; e++) C.push(d[e] + (a[e] - d[e]) * k); } };
+    const ball = (rad, sy, x, y, z, cut = 0) => { const g = new T.IcosahedronGeometry(rad, cut).scale(1, sy, 1).translate(x, y, z); g.computeVertexNormals(); return g; };
+    part(ball(0.62, 0.8, 0, 0.4, 0, 1), '#63b884', '#2f7f6c'); part(ball(0.4, 0.8, 0.46, 0.28, 0.16, 1), '#63b884', '#2f7f6c'); part(ball(0.34, 0.8, -0.38, 0.24, 0.3, 1), '#63b884', '#2f7f6c');
+    part(ball(0.42, 0.4, -0.05, 0.84, -0.08, 1), '#ffffff', '#b5cbea'); part(ball(0.25, 0.4, 0.44, 0.56, 0.1, 1), '#ffffff', '#b5cbea'); part(ball(0.2, 0.4, -0.4, 0.47, 0.24, 1), '#ffffff', '#b5cbea');
+    for (const [x, y, z] of [[0.2, 0.42, 0.56], [-0.12, 0.3, 0.6], [0.62, 0.22, 0.46]]) part(new T.OctahedronGeometry(0.075).translate(x, y, z), '#ff6a55', '#d23a2e'); // 붉은 열매: 바위나 나무와 헷갈리지 않게
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g;
+  }
+  R.bushes = (b, many, r) => {
+    const L = b.field.bushes || []; if (!L.length) return null; const list = [], E = new T.Euler(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3();
+    for (const o of L) { const n = Math.max(4, Math.round(o.r * o.r * 1.3)), a0 = r() * 7; for (let i = 0; i < n; i++) { const far = (o.r - 0.45) * Math.sqrt((i + 0.5) / n), a = a0 + i * 2.4; list.push([o.x + Math.cos(a) * far, o.y + Math.sin(a) * far, 0.8 + r() * 0.4, r() * 7]); } }
+    list.sort((p, q) => p[1] - q[1]); // 깊이를 쓰지 않고 먼 것부터 칠한다. 병사가 덤불에 묻히지 않고 늘 그 위에 그려진다
+    const m = many(shrub(), null, list, (M, [x, y, s, a]) => M.compose(P.set(x, 0, y), Q.setFromEuler(E.set(0, a, 0)), S.set(s, s, s)), 9, new T.MeshBasicMaterial({ vertexColors: true, depthWrite: false })); m.renderOrder = 5; return m;
   };
 
   // ───────── 보이는데 못 때리는 까닭 ─────────
