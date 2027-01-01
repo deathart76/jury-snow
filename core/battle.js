@@ -2020,6 +2020,12 @@
     }
     // 편이 셋 이상일 때: team 편에게 until 스텝까지 보인다
     tell(u, team, until) { if (this.teams > 2 && u.told[team] < until) u.told[team] = until; }
+    // 덤불 속에서 적에게 맞으면 때린 편에게 드러난다. 덤불은 눈과 저절로 잡는 과녁만 가린다
+    rustle(v, by) {
+      if (!(v.bush >= 0) || by.team === v.team) return;
+      const n = this.R.vision.attackReveal;
+      if (this.teams > 2) this.tell(v, by.team, this.now + n); else if (v.reveal < n) v.reveal = n;
+    }
     showSteps(u) { return u.atk.reveal || this.players[u.owner].big.p.attackReveal || this.R.vision.attackReveal; }
     // 공격하면 드러난다(5.3절)
     expose(u) {
@@ -4165,6 +4171,7 @@
       if (v.under > 0) return;   // 땅속
       const id = by && by.runeSet.length ? by.runeSet[0].id : '';   // 고유 룬이 효과로 한 일을 적어 두려고(판정에는 안 쓴다)
       if (id && MARK[id] && v.team !== by.team) (v.marks = v.marks || {})[MARK[id]] = by;
+      if (by) this.rustle(v, by);
       if (by && by.team !== v.team) { v.efBy = by.id; if (by.showT > this.now) this.tell(by, v.team, by.showT); }
       if (h.pull && (!v.pPull || h.pull.dist > v.pPull.dist)) v.pPull = h.pull;
       if (h.stun > v.pStun) v.pStun = h.stun;
@@ -4256,6 +4263,7 @@
       }
       const before = v.pd;
       v.pd += dmg; v.pBy = src.id;
+      this.rustle(v, src);
       if (src.team !== v.team && how !== 'zone' && how !== 'ember') this.tell(src, v.team, this.now + this.showSteps(src));   // 장판과 불씨는 때린 뒤에도 오래 타므로 빼고, 맞은 편은 때린 병사를 본다
       if (src.team !== v.team && !v.guide) {
         const real = Math.max(0, Math.min(dmg, v.hp - before));
