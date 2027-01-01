@@ -516,12 +516,12 @@
   function makeField(R, field, playerCount) {
     const F = R.field;
     if (field && typeof field === 'object') {
-      return { w: field.w, h: field.h, camps: field.camps, flag: field.flag, rocks: field.rocks || [], land: field.land || [], bushes: field.bushes || [], itemSets: field.itemSets || null };
+      return { w: field.w, h: field.h, camps: field.camps, flag: field.flag, rocks: field.rocks || [], land: field.land || [], slabs: field.slabs || [], paces: field.paces || [], bushes: field.bushes || [], itemSets: field.itemSets || null };
     }
     const camps = F.camps.slice();
     // 3·4명 자리는 맵 단계에서 정한다. 지금은 시험용 임시 자리다
     if (playerCount > 2) camps.push([F.w / 2, 5], [F.w / 2, F.h - 5]);
-    const out = { w: F.w, h: F.h, camps: camps, flag: F.flag, rocks: [], land: [], bushes: [] };
+    const out = { w: F.w, h: F.h, camps: camps, flag: F.flag, rocks: [], land: [], slabs: [], paces: [], bushes: [] };
     if (field === 'choke') {
       const top = F.flag[1] - F.chokeGap / 2, bottom = F.flag[1] + F.chokeGap / 2;
       out.rocks.push({ x0: F.flag[0] - 1, y0: 0, x1: F.flag[0] + 1, y1: top });
@@ -531,8 +531,9 @@
   }
 
   // ───────────────────────── 장애물(바위, 눈벽): 돌려진 네모 하나로 다룬다 ─────────────────────────
+  // low: 강과 벼랑. 걷지는 못하지만 던지는 것은 위로 지나간다
   function boxOfRock(r, id) {
-    return { id: id, kind: 'rock', x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, ux: 1, uy: 0, hl: (r.x1 - r.x0) / 2, ht: (r.y1 - r.y0) / 2 };
+    return { id: id, kind: 'rock', low: r.kind === 'water' || r.kind === 'cliff', x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, ux: 1, uy: 0, hl: (r.x1 - r.x0) / 2, ht: (r.y1 - r.y0) / 2 };
   }
   function boxDist(o, x, y) {
     const dx = x - o.x, dy = y - o.y;
@@ -1113,6 +1114,8 @@
       const fx = Math.max(this.field.flag[0], this.field.w - this.field.flag[0]), fy = Math.max(this.field.flag[1], this.field.h - this.field.flag[1]);
       this.stormFull = len(fx, fy); this.scale = fieldScale(R, this.field);
       this.rocks = this.field.rocks.map(boxOfRock);
+      this.tall = this.rocks.filter(function (o) { return !o.low; });   // 눈덩이를 막는 것
+      this.hilly = this.field.land.length > 0 || this.field.slabs.length > 0;
       this.walls = []; this.shots = []; this.hopped = []; this.bracers = []; this.heaps = []; this.shells = []; this.balls = []; this.flares = []; this.prints = []; this.blasts = [];
       this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = []; this.fences = []; this.smokes = []; this.decoys = []; this.mutes = [];
       this.nextShot = 1; this.nextWall = 1; this.nextGroup = 1;
@@ -1295,24 +1298,36 @@
     // 선 자리의 땅: 캠프 언덕, 높이, 덤불
     footing(u) {
       u.hill = this.hillAt(u.x, u.y);
-      if (this.field.land.length) u.z = this.heightAt(u.x, u.y);
+      if (this.hilly) u.z = this.heightAt(u.x, u.y);
       if (this.field.bushes.length) u.bush = this.bushAt(u.x, u.y);
     }
     // 스킬이 그 자리에 닿는 거리(칸)
     reachTo(u, sk, x, y) {
-      if (!this.field.land.length || !HURL[sk.id]) return sk.range;
+      if (!this.hilly || !HURL[sk.id]) return sk.range;
       return sk.range + Math.max(-this.R.hill.reachMax, Math.min(this.R.hill.reachMax, (u.z - this.heightAt(x, y)) * this.R.hill.reachPer));
     }
-    // 땅의 높이. 둥근 땅마다 위는 평평하고 둘레(skirt)는 곧은 비탈이다. 겹치면 더한다
+    // 땅의 높이. 둥근 땅마다 위는 평평하고 둘레(skirt)는 곧은 비탈이다. 겹치면 더한다.
+    // 네모난 땅(slabs: 고지대와 그 비탈)은 h0 에서 h1 로 고르게 오르내리고(up 이 x 면 왼쪽에서 오른쪽, y 면 위에서 아래), 겹치면 높은 쪽이다
     heightAt(x, y) {
       let z = 0;
       for (const o of this.field.land) { const d = len(x - o.x, y - o.y) - o.r; if (d < o.skirt) z += d <= 0 ? o.h : o.h * (1 - d / o.skirt); }
-      return z;
+      let top = 0;
+      for (const o of this.field.slabs) {
+        if (x < o.x0 || x > o.x1 || y < o.y0 || y > o.y1) continue;
+        const k = o.up === 'x' ? (x - o.x0) / (o.x1 - o.x0) : o.up === 'y' ? (y - o.y0) / (o.y1 - o.y0) : 0;
+        top = Math.max(top, o.h0 + (o.h1 - o.h0) * k);
+      }
+      return z + top;
     }
     // 가려는 쪽의 비탈이 걸음에 곱하는 수(평지 1, 오르막은 작고 내리막은 크다)
     slope(u, wx, wy) {
       const H = this.R.hill, s = len(wx, wy), up = (this.heightAt(u.x + wx / s * 0.5, u.y + wy / s * 0.5) - this.heightAt(u.x, u.y)) * 2;
       return 1 - Math.max(-H.climbMax, Math.min(H.climbMax, up * H.climbPer)) / 1000;
+    }
+    // 바닥이 걸음에 곱하는 수: 얼음판은 빠르고 깊은 눈은 느리다(k ‰). 겹치면 먼저 적힌 것
+    paceAt(x, y) {
+      for (const o of this.field.paces) { const dx = x - o.x, dy = y - o.y; if (dx * dx + dy * dy <= o.r * o.r) return o.k / 1000; }
+      return 1;
     }
     bushAt(x, y) {
       const L = this.field.bushes;
@@ -1431,9 +1446,17 @@
       return { x: x / list.length, y: y / list.length };
     }
 
+    // 강이나 집처럼 두꺼운 것의 안쪽을 찍으면 무리가 양쪽 강가로 갈라진다. 오던 쪽 가장자리로 옮긴다
+    ashore(c, m) {
+      const d = len(m.x - c.x, m.y - c.y), wet = this.rocks.filter(function (o) { return o.low || Math.min(o.hl, o.ht) > 1.5; });
+      let x = c.x, y = c.y;
+      for (let k = 0; k < d && wet.some(function (o) { return boxDist(o, x, y) <= 0; }); k += 0.5) { x = c.x + (m.x - c.x) * k / d; y = c.y + (m.y - c.y) * k / d; }
+      return x === c.x && y === c.y ? c : Object.assign({}, c, { x: x, y: y });
+    }
     cmdGo(c, list) {
       if (!list.length) return;
       const m = this.centroid(list);
+      c = this.ashore(c, m);
       let dx = c.x - m.x, dy = c.y - m.y;
       const d = len(dx, dy);
       if (d < 0.01) { dx = list[0].fx; dy = list[0].fy; } else { dx /= d; dy /= d; }
@@ -1451,6 +1474,7 @@
     cmdPatrol(c, list) {
       if (!list.length) return;
       const m = this.centroid(list);
+      c = this.ashore(c, m);
       let dx = c.x - m.x, dy = c.y - m.y;
       const d = len(dx, dy), self = this;
       if (d < 0.01) { dx = list[0].fx; dy = list[0].fy; } else { dx /= d; dy /= d; }
@@ -2403,7 +2427,7 @@
     rockBetween(u, t, atk) {
       if (atk.kind === 'lob') return false;
       if (atk.kind === 'direct' && this.smoked(u, t)) return true;
-      for (const o of this.rocks) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return true;
+      for (const o of this.tall) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       if (atk.kind === 'direct') for (const w of this.walls) if (w.team === u.team && !w.open && boxDist(w, u.x, u.y) - u.r > this.R.wall.leanGap && segBox(w, u.x, u.y, t.x, t.y, 0) >= 0) return true;
       return false;
     }
@@ -3233,7 +3257,8 @@
         }
       }
       this.squeeze(u, walk, gone);
-      if (this.field.land.length && (wx || wy)) { const k = this.slope(u, wx, wy); wx *= k; wy *= k; }
+      if (this.hilly && (wx || wy)) { const k = this.slope(u, wx, wy); wx *= k; wy *= k; }
+      if (this.field.paces.length && (wx || wy)) { const k = this.paceAt(u.x, u.y); wx *= k; wy *= k; }
       let accel = u.noAccel > 0 ? 0 : u.body.accel * (u.spurT > 0 ? u.spurMult : 1);
       if (wx * wx + wy * wy < u.vx * u.vx + u.vy * u.vy - 1e-9) accel *= M.brakeMult;
       const step = accel / SPS;
@@ -4160,7 +4185,7 @@
 
     instantShot(u, t, base, dtype, onHit, wallMult) {
       this.ev({ k: 'shot', id: u.id, to: t.id, instant: true });
-      for (const o of this.rocks) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return;
+      for (const o of this.tall) if (segBox(o, u.x, u.y, t.x, t.y, 0) >= 0) return;
       const w = this.walls.length ? this.wallBetween(u, t.x, t.y) : null;
       if (w) { this.damageWall(w, base * 10 * wallMult); return; }
       const o = this.bracers.length ? this.coverFor(t, u.x, u.y, t.x, t.y) : null;
@@ -4340,7 +4365,7 @@
           if (a < bd) { bd = a; hit = e; }
         }
       }
-      for (const o of this.rocks) if (segBox(o, s.x, s.y, nx, ny, 0) >= 0) return false;
+      for (const o of this.tall) if (segBox(o, s.x, s.y, nx, ny, 0) >= 0) return false;
       if (!s.homing) {
         s.flown = (s.flown || 0) + step;
         for (const o of this.smokes) if (s.flown > o.reach && len(nx - o.x, ny - o.y) <= o.r) return false;
