@@ -25,6 +25,8 @@
   const KITE = { thrower: 4, sniper: 6, cannon: 5, trapper: 3.5, dogRider: 3.5, rabbitHero: 4.5, fisher: 3 };
   const CLOSE = { melee: 1, explode: 1, sweep: 1, burst: 1 };
   const FRONT = { melee: 1, ram: 1, spray: 1, sweep: 1, burst: 1 };
+  const LONG = 7.5;   // 이보다 멀리서 쏘면 뒷줄로 본다(저격수·대포·투석기·새총·투호·홀씨포·풍등)
+  const CHASE = 0.3;   // 곧게 쏘는 뒷줄은 물러나며 쏘므로 이만큼은 더 빨라야 쫓아간다. 못 따라잡으면 가다가 맞기만 한다
   const DELAY = [12, 18];
   // 각자 싸우기의 첫 상대. 누구나 꼭 한 명에게만 노려진다.
   // 넷은 가장 가까운 이웃과 서로를 친다(maps.js 의 넷용 맵은 모두 0·1번과 2·3번이 이웃이다). 전진 단추도 가까운 캠프로 가므로 사람이 전진하면 길 가운데에서 바로 만난다.
@@ -35,7 +37,7 @@
     idle: {}, turtle: {}, runner: {},
     amove: { push: 1, hunt: 1 },
     kite: { push: 1, hunt: 1, kite: 1 },
-    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1, item: 1 }
+    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1, item: 1, raid: 1 }
   };
   function len(x, y) { return Math.sqrt(x * x + y * y); }
   function dist(a, b) { return len(a.x - b.x, a.y - b.y); }
@@ -123,6 +125,8 @@
       if (this.on.retreat) this.careHero(v, foes, army);
       if (this.on.item && v.items.length) this.fetch(v, foes, army);
       if (army.length) this.push(v, foes, army);
+      this.raiding = {};
+      if (this.on.raid) this.raid(v, foes, army);
       if (this.on.spread) this.space(v, foes, army);
       if (this.on.skill) { this.drumsBack(v, foes, army); this.skills(v, foes, army); }
       if (this.on.kite) this.kite(v, foes, army);
@@ -259,12 +263,28 @@
         if (u.order.type !== 'idle') { this.say('stop', [u]); this.hold(v, u, 6); }
       }
     }
+    // ── 뒷줄 노리기: 우리보다 훨씬 멀리서 쏘는 적이 많으면, 세워 두고 맞지 말고 가장 가까운 것부터 덮친다 ──
+    raid(v, foes, army) {
+      const far = foes.filter(function (e) { return !e.hero && e.range >= LONG; });
+      if (!far.length || worth(far) < worth(foes) * 0.15 || worth(far) <= worth(army.filter(function (u) { return u.atk.range >= LONG; }))) return;
+      const able = army.filter((u) => !u.hero && u.type !== 'drummer' && u.atk.damage > 0 && u.atk.kind !== 'heal' && u.atk.range < LONG && !u.job && u.stun <= 0 && this.free(v, u));
+      this.mixed = this.mixed || able.some(function (u) { return !CLOSE[u.atk.kind]; });
+      if (!this.mixed || !able.length) return;   // 처음부터 붙어 싸우는 병사뿐이면 이미 다가가는 중이다. 앞줄을 지나쳐 가면 오히려 진다
+      const t = far.find((e) => e.id === this.raidId) || nearest(mid(able), far);
+      // 못 따라잡을 병사는 안 간다. 포탄 앞에 몰려가면 함께 맞으므로 그때는 붙어 싸우는 병사만 간다
+      const men = able.filter(function (u) { return t.kind === 'lob' ? CLOSE[u.atk.kind] && u.def.body.speed >= t.speed : u.def.body.speed >= t.speed + CHASE; });
+      if (!men.length) return;
+      this.raidId = t.id;
+      for (const u of men) this.raiding[u.id] = true;
+      this.say('attack', men.filter(function (u) { return u.act === '' && !(u.order.type === 'attack' && u.order.target === t.id); }), { target: t.id });
+    }
+
     kite(v, foes, army) {
       // 우리 앞줄이 더 가까이서 맞붙고 있는 적에게서는 물러나지 않는다(앞줄만 두고 빠지면 진다)
       const front = army.filter(function (u) { return FRONT[u.atk.kind]; });
       const near = foes.filter(function (e) { return CLOSE[e.kind] && !front.some(function (u) { return gap(u, e) < 1.5; }); });
       for (const u of army) {
-        if (u.stun > 0 || u.job || (u.act === 'windup' && !u.atk.moving)) continue;
+        if (this.raiding[u.id] || u.stun > 0 || u.job || (u.act === 'windup' && !u.atk.moving)) continue;
         const heal = u.atk.kind === 'heal';
         const kite = KITE[u.type] || u.atk.kite;   // 표에 있으면 표가 먼저, 없으면 병종 자료의 공격에 적은 kite
         if (!kite && !heal) continue;
@@ -307,7 +327,7 @@
       const only = this.heroAim === 'only', hero = foes.find(function (e) { return e.hero; });
       if (!hero) return;
       for (const u of army) {
-        if (!CLOSE[u.atk.kind] || u.act !== '' || u.job || u.stun > 0 || !this.free(v, u) || u.order.type === 'move') continue;
+        if (this.raiding[u.id] || !CLOSE[u.atk.kind] || u.act !== '' || u.job || u.stun > 0 || !this.free(v, u) || u.order.type === 'move') continue;
         if (only) { if (gap(u, hero) < 8 && !(u.order.type === 'attack' && u.order.target === hero.id)) this.say('attack', [u], { target: hero.id }); continue; }
         const at = foes.find(function (e) { return e.id === u.target; });
         if (!at || !healthy(at)) continue;
@@ -357,7 +377,7 @@
       const guns = army.filter(function (u) { return u.atk.kind === 'direct' && u.atk.acquire > 0; });
       for (const u of guns) if (u.act === 'windup' && u.actKind === 'atk') { const e = foes.find(function (f) { return f.id === u.actTarget; }); if (e) booked[e.id] = (booked[e.id] || 0) + dmg(u, e); }
       for (const u of guns) {
-        if (u.act !== '' || u.cd > 3 || u.stun > 0 || u.job || this.fleeing[u.id] || !this.free(v, u) || u.order.type === 'move') continue;
+        if (this.raiding[u.id] || u.act !== '' || u.cd > 3 || u.stun > 0 || u.job || this.fleeing[u.id] || !this.free(v, u) || u.order.type === 'move') continue;
         let best = null, bs = 0;
         for (const e of foes) {
           if (gap(u, e) > u.atk.range) continue;

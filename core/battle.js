@@ -5117,7 +5117,7 @@
       for (const u of this.live) {
         if (u.team === team) { if (!u.guide) (u.owner === player ? own : allies).push(u); continue; }
         if (!this.visible(team, u)) continue;
-        foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind,
+        foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind, range: u.atk.range, speed: u.body.speed,
           hero: !!u.hero, guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
           skills: u.skills.length, cast: u.act === 'windup' && u.actKind === 'skill' ? u.actT : 0, beat: u.beat, mute: u.muteBar > this.now });
         for (const h of HOOKS.observe) h(this, u, foes[foes.length - 1]);

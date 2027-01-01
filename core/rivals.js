@@ -11,8 +11,8 @@
 
   const LEVELS = [
     { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
-    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide'], spend: 1 },
-    { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus'], spend: 1 },
+    { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide', 'raid'], spend: 1 },
+    { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus', 'raid'], spend: 1 },
     { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], spend: 1 }
   ];
   // [병종, 수, 묶음 번호(안 적으면 첫 추천 묶음, -1 이면 룬 없음)]
