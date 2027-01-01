@@ -285,6 +285,9 @@
       speed(b, u, p, v) { return u.alone ? v * p.speedPermille / 1000 : v; }
     }
   };
+  // 던지고 쏘는 스킬: 평타처럼 높은 데서 더 멀리, 낮은 데서 덜 멀리 닿는다(reachTo). 뛰기, 바닥에 까는 것, 돌보기는 아니다
+  const HURL = {};
+  for (const id of ['bigBall', 'tripleShot', 'bigIcicle', 'weakIcicle', 'deepThorn', 'throwTrap', 'smoke', 'bigBoulder', 'tickBoulder', 'scatter', 'bigSpore', 'beeSwarm', 'bigLantern', 'bigPotato', 'barrage', 'signalFire', 'sootCloud', 'foxFire', 'kingMarble', 'fiveArrows', 'giantBall']) HURL[id] = 1;
   const AIMED = { bigIcicle: 1, weakIcicle: 1, deepThorn: 1, gunslinger: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
   const SONG = { chargeDrum: 1, holdDrum: 1 };   // 가락(치는 동안 둘레 아군이 받는 것)
   // 돌격 가락을 받은 병사는 밀림·멈칫이 없다. 버팀 가락은 받는 순간 풀어 줄 뿐이다
@@ -670,7 +673,7 @@
         const t = b.units[job.target];
         if (!t.alive || t.hp - t.inst <= 0) return 'refund';
         b.expose(u);
-        if (edge(u, t) > sk.range + b.R.attack.rangeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
+        if (edge(u, t) > b.reachTo(u, sk, t.x, t.y) + b.R.attack.rangeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
         b.instantShot(u, t, p.damage, p.dtype, { stun: p.stun }, 1);
       }
     },
@@ -680,7 +683,7 @@
         const t = b.units[job.target];
         if (!t.alive || t.hp - t.inst <= 0) return 'refund';
         b.expose(u);
-        if (edge(u, t) > sk.range + b.R.attack.rangeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
+        if (edge(u, t) > b.reachTo(u, sk, t.x, t.y) + b.R.attack.rangeSlack) { b.ev({ k: 'whiff', id: u.id }); return 'half'; }
         const was = t.pd;
         b.from = 'weakIcicle';
         b.instantShot(u, t, p.damage, p.dtype, {}, 1);
@@ -1294,6 +1297,11 @@
       u.hill = this.hillAt(u.x, u.y);
       if (this.field.land.length) u.z = this.heightAt(u.x, u.y);
       if (this.field.bushes.length) u.bush = this.bushAt(u.x, u.y);
+    }
+    // 스킬이 그 자리에 닿는 거리(칸)
+    reachTo(u, sk, x, y) {
+      if (!this.field.land.length || !HURL[sk.id]) return sk.range;
+      return sk.range + Math.max(-this.R.hill.reachMax, Math.min(this.R.hill.reachMax, (u.z - this.heightAt(x, y)) * this.R.hill.reachPer));
     }
     // 땅의 높이. 둥근 땅마다 위는 평평하고 둘레(skirt)는 곧은 비탈이다. 겹치면 더한다
     heightAt(x, y) {
@@ -2967,8 +2975,9 @@
           const k = (sk.range - 0.01) / reach; job.x = u.x + (job.x - u.x) * k; job.y = u.y + (job.y - u.y) * k; reach = sk.range - 0.01;
         }
         job.walk = false;
-        if (reach > sk.range && job.first) { u.job = null; return false; }
-        if (reach > sk.range || (t && AIMED[sk.id] && this.smoked(u, t))) { job.walk = true; if (job.hand && reach < job.near - 0.3) { job.near = reach; job.till = this.now + this.R.skill.keep; } this.goTo(u, job.x, job.y, !t); return true; }   // 다가가고 있는 동안은 버리지 않는다. 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
+        const far = this.reachTo(u, sk, job.x, job.y);
+        if (reach > far && job.first) { u.job = null; return false; }
+        if (reach > far || (t && AIMED[sk.id] && this.smoked(u, t))) { job.walk = true; if (job.hand && reach < job.near - 0.3) { job.near = reach; job.till = this.now + this.R.skill.keep; } this.goTo(u, job.x, job.y, !t); return true; }   // 다가가고 있는 동안은 버리지 않는다. 지점 스킬은 지점을 지나쳐 미끄러지지 않게 멈추며 다가간다
         if (rule.canStart && !rule.canStart(this, u, job, sk.p)) { if (u.stealth) this.endSabotage(u); return drop('cant'); }
         if (len(u.vx, u.vy) > this.R.move.stopSpeed) return true;
         if (u.siege && !this.planted(u)) return true;
