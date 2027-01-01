@@ -56,7 +56,7 @@
       regen: { every: 30, permille: 4 },   // 1초마다 최대 체력의 0.4%. 새싹의 뿌리(6~10‰)와 봄비(18‰)보다 작다
       // dur 동안 cut(‰) 만큼 덜 맞는다. 때린 적이 몸 가장자리에서 reach 칸 안이면 쉬지 않는 토끼 하나가 fly 스텝 뒤에 친다. 그 토끼는 rest 스텝을 쉰다
       skill: { id: 'escort', name: '비대위', use: '회색 토끼 여섯이 둘레를 지킨다. 덜 맞고, 가까이서 때린 적을 되받아친다. 적 한가운데서 맞아 줄 때', cast: 'instant', who: 'one', windup: 4, cooldown: 780, bot: { crowd: { radius: 3, reach: 3.5, least: 120 } },
-        p: { dur: 240, cut: 400, count: 6, reach: 3.5, rest: 60, fly: 6, dtype: 'impact', damage: 16, knock: 0.4, stun: 6 } },
+        p: { dur: 240, cut: 500, count: 6, reach: 3.5, rest: 60, fly: 6, dtype: 'impact', damage: 24, knock: 0.4, stun: 6 } },
       more: [
         // 용기의 물약: dur 동안 걸음 ×speedPermille, 공격 재사용이 haste(‰) 만큼 더 돌고, cut(‰) 만큼 덜 맞는다(dur 과 cut 은 사용자가 정한 값)
         { id: 'bravePotion', name: '용기의 물약', use: '파랗고 투명한 물약을 마셔 한동안 빨리 걷고 빨리 치고 덜 아프게 맞는다. 적 한가운데로 뛰어들기 앞서', cast: 'instant', who: 'one', windup: 9, cooldown: 750, bot: { crowd: { radius: 3, reach: 6, least: 120 } },
