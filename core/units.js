@@ -298,7 +298,7 @@
       edge: { beats: { sprout: 'snow', snow: 'fire', fire: 'sprout' }, deal: 1100, take: 1000 },
       combatWindow: 150,    // 이 스텝 안에 피해를 주었거나 받았으면 "싸우는 중"
       contactEvery: 15,     // 한 유닛이 닿음을 치는 최소 간격(스텝)
-      flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 860, dmgHigh: 1100, speedLow: 930, speedHigh: 1050, contact: { snow: -1000, sprout: 750 },
+      flame: { max: 100000, start: 100000, decay: 133, recover: 333, dmgLow: 860, dmgHigh: 1100, speedLow: 930, speedHigh: 1050, contact: { snow: -4000, sprout: 750 },
         // 불쏘시개: 적이 쓰러지면 둘레 radius 칸의 불꽃 병사가 최대 체력의 (permille × 쓰러진 적의 값 / 100)‰ 를 되찾는다. 한 번에 cap‰ 까지.
         // 쓰러진 몸의 진영에 따라 다르다(bodyPermille ‰, 없으면 1000): 눈사람은 젖어서 덜 탄다. 새싹 몸은 1400 이었다가 상성의 피해 차등으로 옮기며 1000 이 됐다
         kindle: { radius: 4, permille: 160, cap: 200, bodyPermille: { sprout: 1000, snow: 600 } },
