@@ -54,18 +54,31 @@
       [['sporer', 4], ['stump', 12], ['pea', 22], ['waterer', 8]],
       [['elderTree', 3], ['stump', 9], ['pea', 19], ['waterer', 4], ['sporer', 3]],
       [['frogRider', 16], ['pea', 27], ['waterer', 7]],
-      [['stump', 13], ['pea', 28], ['beeKeeper', 4], ['waterer', 5]]
+      [['stump', 13], ['pea', 28], ['beeKeeper', 4], ['waterer', 5]],
+      [['stump', 10], ['sproutling', 9], ['pea', 24], ['waterer', 4], ['elderTree', 2]],
+      [['stump', 6], ['spearman', 9], ['pea', 28], ['waterer', 4], ['elderTree', 2]],
+      [['stump', 10], ['ant', 9], ['pea', 23], ['waterer', 4], ['elderTree', 2]],
+      [['stump', 6], ['bramble', 7], ['pea', 28], ['waterer', 4], ['elderTree', 2]],
+      [['stump', 12], ['pea', 20], ['reedPiper', 5], ['waterer', 4], ['sporer', 4]]
     ],
     fire: [
-      [['emberKid', 25], ['matcher', 15], ['logger', 4], ['fireGoblin', 2], ['lanterner', 4]],
-      [['matcher', 30], ['emberKid', 12], ['logger', 4], ['fireGoblin', 2], ['lanterner', 2]],
+      [['emberKid', 25], ['matcher', 11], ['logger', 5], ['fireGoblin', 4], ['lanterner', 5]],
+      [['matcher', 30], ['emberKid', 8], ['logger', 4], ['fireGoblin', 3], ['lanterner', 5]],
       [['foxRider', 16], ['matcher', 21], ['logger', 4], ['fireGoblin', 2]],
-      [['matcher', 34], ['coalGuard', 7], ['logger', 5], ['fireGoblin', 2], ['lanterner', 2]]
+      [['matcher', 34], ['coalGuard', 7], ['logger', 5], ['fireGoblin', 2], ['lanterner', 2]],
+      [['moth', 21], ['matcher', 16], ['logger', 4], ['fireGoblin', 4], ['lanterner', 5]],
+      [['emberKid', 29], ['rocketeer', 9], ['logger', 4], ['fireGoblin', 3], ['lanterner', 5]],
+      [['emberKid', 32], ['fireworkCart', 5], ['logger', 4], ['fireGoblin', 3], ['lanterner', 5]]
     ],
     human: [
-      [['boss', 8], ['kid', 25], ['cocoa', 4], ['bigSling', 4], ['plow', 2]],
-      [['kid', 33], ['boss', 8], ['cocoa', 5], ['plow', 2]],
-      [['sledBros', 12], ['kid', 26], ['boss', 6], ['cocoa', 4], ['bigSling', 2]],
+      [['boss', 8], ['kid', 25], ['cocoa', 4], ['hopper', 8], ['plow', 2]],
+      [['kid', 23], ['hopper', 8], ['boss', 8], ['cocoa', 5], ['plow', 2]],
+      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['hopper', 4]],
+      [['slinger', 5], ['hopper', 10], ['boss', 11], ['cocoa', 5], ['plow', 2]],
+      [['pusher', 5], ['hopper', 10], ['boss', 12], ['cocoa', 5], ['plow', 2]],
+      [['tuho', 4], ['hopper', 10], ['boss', 13], ['cocoa', 4], ['plow', 2]],
+      [['yutGran', 4], ['hopper', 10], ['boss', 13], ['cocoa', 5], ['plow', 2]],
+      [['spinner', 8], ['hopper', 10], ['boss', 10], ['cocoa', 5], ['plow', 2]],
       [['hatHero', 1], ['kid', 21], ['boss', 4], ['cocoa', 4]]
     ]
   };
