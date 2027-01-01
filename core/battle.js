@@ -2002,10 +2002,11 @@
       const R = this.R;
       if (!this.opt.fog || this.fogOpen() || this.starT[team] > this.now) return true;
       for (const f of this.flares) if (f.team === team && len(f.x - x, f.y - y) <= f.r) return true;
-      const hill = this.hillAt(x, y);
+      const hill = this.hillAt(x, y), bush = this.field.bushes.length ? this.bushAt(x, y) : -1;
       for (const o of this.live) {
         if (o.team !== team) continue;
-        const s = hill >= 0 && o.hill !== hill ? Math.min(o.body.sight, R.hill.seeDist) : o.body.sight;
+        let s = hill >= 0 && o.hill !== hill ? Math.min(o.body.sight, R.hill.seeDist) : o.body.sight;
+        if (bush >= 0 && o.bush !== bush && s > R.bush.seeDist) s = R.bush.seeDist;
         if (len(o.x - x, o.y - y) <= s) return true;
       }
       return false;
