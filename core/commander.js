@@ -63,6 +63,8 @@
       this.goalKind = (opts && opts.goal) || 'center';
       this.on = Object.assign({}, LEVELS[level]);
       for (const k of (opts && opts.off) || []) this.on[k] = 0;
+      this.hands = (opts && opts.hands) || 0;   // 한 번 생각할 때 따로 다룰 수 있는 병사 수(0 이면 끝이 없음). 0.5 면 두 번에 한 명
+      this.purse = 0;
       if (this.goalKind === 'duel') this.on.retreat = 0;
       const d = opts && opts.delay !== undefined ? opts.delay : DELAY;
       this.delay = Array.isArray(d) ? d : [d, d];
@@ -129,7 +131,8 @@
       if (this.on.raid) this.raid(v, foes, army);
       if (this.on.spread) this.space(v, foes, army);
       if (this.on.skill) { this.drumsBack(v, foes, army); this.skills(v, foes, army); }
-      if (this.on.kite) this.kite(v, foes, army);
+      this.purse = this.hands ? Math.min(Math.max(1, this.hands), this.purse + this.hands) : Infinity;
+      if (this.on.kite) this.kite(v, foes, this.hands ? army.slice().sort(function (a, b) { return b.price - a.price || a.id - b.id; }) : army);   // 손이 모자라면 비싼 병사부터
       if (this.on.focus) { this.focus(v, foes, army); this.melee(v, foes, army); }
       if (spies.length) this.spy(v, foes, spies, army);
       return this.out;
@@ -299,14 +302,16 @@
           const s = len(dx, dy);
           if (s < 1e-6) continue;
           const to = this.inside(v, u, u.x + dx / s * 3, u.y + dy / s * 3);
-          if (!to) continue;
+          if (!to || this.purse < 1) continue;
+          this.purse--;
           this.say('move', [u], to);
           this.fleeing[u.id] = true;
           this.hold(v, u, 6);
           continue;
         }
         if (!this.fleeing[u.id]) continue;
-        if (u.cd > 4 && danger) continue;
+        if ((u.cd > 4 && danger) || this.purse < 1) continue;
+        this.purse--;
         this.fleeing[u.id] = false;
         this.say('stop', [u]);
         this.busy[u.id] = 0;
@@ -388,7 +393,8 @@
         }
         if (!best) { if (u.order.type === 'attack') { this.say('stop', [u]); } continue; }
         booked[best.id] = (booked[best.id] || 0) + dmg(u, best);
-        if (u.order.type === 'attack' && u.order.target === best.id) continue;
+        if ((u.order.type === 'attack' && u.order.target === best.id) || this.purse < 1) continue;
+        this.purse--;
         this.say('attack', [u], { target: best.id });
       }
     }
