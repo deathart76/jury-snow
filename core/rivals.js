@@ -129,7 +129,7 @@
         if (c.type === 'attack') return c.units.length >= 3 || c.units.some(function (id) { return own.get(id) && own.get(id).hero; });
         const u = own.get(c.units[0]), k = c.type === 'skill' && u && u.skills.find(function (q) { return q.id === c.skill; });
         return c.type !== 'skill' || (k && !k.auto);
-      }).sort(function (a, b) { return rank(a) - rank(b); });
+      }).sort(function (a, b) { return rank(a) - rank(b) || b.units.length - a.units.length; });   // 급한 정도가 같으면 많은 병사가 걸린 것부터
       const cmd = want[0];
       if (!cmd) return [];
       if (cmd.type !== 'skill') { last = cmd.type; doing = { cmd: cmd, aimed: true, end: v.now + time('order') }; return []; }
