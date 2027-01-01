@@ -12,8 +12,8 @@
   const LEVELS = [
     { id: 'idle', name: '허수아비', say: '가만히 서서 덤비면 싸워요', mind: 'idle', every: 30, delay: [12, 18], spend: 1 },
     { id: 'easy', name: '쉬움', say: '룬 없는 부대로 와서 가끔 스킬을 써요', mind: 'full', every: 30, delay: [24, 36], off: ['kite', 'focus', 'dodge', 'retreat', 'spread', 'spy', 'item', 'guide', 'raid'], spend: 1 },
-    { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 12, delay: [15, 24], off: ['kite', 'focus', 'raid'], spend: 1 },
-    { id: 'hard', name: '어려움', say: '잘 짠 부대로 치고 빠지고 한 명씩 노려요', mind: 'full', every: 6, delay: [12, 18], hands: 0.5, spend: 1 }
+    { id: 'normal', name: '보통', say: '스킬을 쓰고 물러날 줄 알아요', mind: 'full', every: 3, delay: [0, 0], off: ['kite', 'focus', 'raid'], hand: 1, spend: 1 },
+    { id: 'hard', name: '어려움', say: '손이 빠르고, 뒤에서 쏘는 병사부터 덮쳐요', mind: 'full', every: 3, delay: [0, 0], off: ['kite', 'focus', 'dodge'], hand: 0.25, spend: 1 }
   ];
   // [병종, 수, 묶음 번호(안 적으면 첫 추천 묶음, -1 이면 룬 없음)]
   const ARMIES = {
@@ -89,10 +89,48 @@
     const first = any(F.small), second = any(F.small.filter(function (q) { return q.color !== first.color; }));
     return { tribe: tribe, slots: slots, buff: buff, faction: { big: any(F.big.filter(function (f) { return f.id !== 'sneak' && (!f.tribe || f.tribe === tribe); })).id, small: [first.id, second.id] } };
   }
+  // 사람의 손: 하고 싶은 일 가운데 급한 것 하나씩만 한다. 알아보고 정하고 누르는 데 걸리는 시간이 지나야 명령이 나간다
+  // scale 은 보통 사람이 1. 저절로 쓰는 스킬은 손이 들지 않으므로 뺀다. 한두 명만 골라 치게 하지 않는다(영웅은 된다)
+  const HAND = { skill: [30, 48], aim: [12, 21], order: [24, 36], miss: 1 }, FIRST = { skill: 0, move: 1, stop: 2, attack: 3, amove: 4, spread: 5 };
+  function handed(mind, scale, rnd) {
+    const think = mind.think, time = function (k) { return Math.round((HAND[k][0] + rnd() * (HAND[k][1] - HAND[k][0])) * scale); };
+    const nearTo = function (v, c) { return v.foes.reduce(function (a, e) { const d = Math.hypot(e.x - c.x, e.y - c.y); return d < a.d ? { d: d, e: e } : a; }, { d: 4, e: null }).e; };
+    let doing = null, last = '';
+    mind.think = function (v) {
+      const own = new Map(v.own.map(function (u) { return [u.id, u]; })), seen = function (id) { return v.foes.find(function (e) { return e.id === id; }); };
+      if (doing) {
+        const c = doing.cmd;
+        if (!doing.aimed && v.now >= doing.look) {   // 겨누기 바로 앞에 다시 본다. 손은 조금 빗나간다
+          doing.aimed = true;
+          const e = doing.mark && seen(doing.mark.id);
+          if (e) { c.x = e.x + doing.mark.dx; c.y = e.y + doing.mark.dy; }
+          if (c.x !== undefined) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * HAND.miss; c.x += Math.cos(a) * r; c.y += Math.sin(a) * r; }
+        }
+        if (v.now < doing.end) return [];
+        doing = null;
+        c.units = c.units.filter(function (id) { return own.has(id); });
+        return !c.units.length || (c.target !== undefined && !seen(c.target) && !own.has(c.target)) ? [] : [c];
+      }
+      const rank = function (c) { return FIRST[c.type] + (c.type !== 'skill' && c.type === last ? 10 : 0); };   // 같은 부대 명령만 되풀이하지 않는다
+      const want = think.call(mind, v).filter(function (c) {
+        if (c.type === 'attack') return c.units.length >= 3 || c.units.some(function (id) { return own.get(id) && own.get(id).hero; });
+        const u = own.get(c.units[0]), k = c.type === 'skill' && u && u.skills.find(function (q) { return q.id === c.skill; });
+        return c.type !== 'skill' || (k && !k.auto);
+      }).sort(function (a, b) { return rank(a) - rank(b); });
+      const cmd = want[0];
+      if (!cmd) return [];
+      if (cmd.type !== 'skill') { last = cmd.type; doing = { cmd: cmd, aimed: true, end: v.now + time('order') }; return []; }
+      const aim = cmd.x !== undefined || cmd.target !== undefined, look = v.now + time('skill'), e = cmd.x !== undefined ? nearTo(v, cmd) : null;
+      doing = { cmd: cmd, aimed: !aim, look: look, end: look + (aim ? time('aim') : 0), mark: e && { id: e.id, dx: cmd.x - e.x, dy: cmd.y - e.y } };
+      return [];
+    };
+    return mind;
+  }
   // lead: 짝이 된 같은 편 사람의 번호. 주면 그 사람의 부대와 함께 움직인다
   function commander(id, player, seed, lead) {
     const L = level(id);
-    return { every: L.every, mind: C.create(player, L.mind, { goal: 'center', off: L.off, hands: L.hands, delay: L.delay, seed: seed + player * 7 + 1, prey: 1 + (seed >>> 0) % 3, lead: lead }) };
+    const mind = C.create(player, L.mind, { goal: 'center', off: L.off, delay: L.delay, seed: seed + player * 7 + 1, prey: 1 + (seed >>> 0) % 3, lead: lead });
+    return { every: L.every, mind: L.hand ? handed(mind, L.hand, B.mulberry32((seed * 31 + player * 977 + 5) >>> 0)) : mind };
   }
 
   const api = { LEVELS: LEVELS, ARMIES: ARMIES, army: army, commander: commander };
