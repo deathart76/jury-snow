@@ -214,6 +214,11 @@
     return Math.round(a.flight + (a.flightFar - a.flight) * Math.max(0, Math.min(1, (d - min) / (max - min))));
   }
   function edge(a, b) { return len(a.x - b.x, a.y - b.y) - a.r - b.r; }
+  // 높은 데서 던지면 더 멀리 닿는다: 던지고 쏘는 평타의 사거리에 더할 칸(올려 쏘면 음수). 몸이 아닌 것(눈벽, 미끼)에는 없다
+  function lift(R, u, t, atk) {
+    if (u.z === t.z || t.z === undefined || (atk.kind !== 'direct' && atk.kind !== 'lob')) return 0;
+    return Math.max(-R.hill.reachMax, Math.min(R.hill.reachMax, (u.z - t.z) * R.hill.reachPer));
+  }
   // 몸과 눈벽 위를 넘는 중인가. u.air 없이 넘는 뛰기(삭숭이)는 뜬 동안에도 맞는다
   function aloft(u) { return u.air || (u.forced !== null && u.forced.over === true); }
   // 이름 영웅 앉히기: 칸의 병종(자료의 seat)을 그 사람의 persona 병종으로 바꾼 칸들. 공개 전(draft)이면 drafts 일 때만 바꾼다. 바꿀 것이 없으면 받은 배열 그대로
@@ -508,12 +513,12 @@
   function makeField(R, field, playerCount) {
     const F = R.field;
     if (field && typeof field === 'object') {
-      return { w: field.w, h: field.h, camps: field.camps, flag: field.flag, rocks: field.rocks || [], itemSets: field.itemSets || null };
+      return { w: field.w, h: field.h, camps: field.camps, flag: field.flag, rocks: field.rocks || [], land: field.land || [], bushes: field.bushes || [], itemSets: field.itemSets || null };
     }
     const camps = F.camps.slice();
     // 3·4명 자리는 맵 단계에서 정한다. 지금은 시험용 임시 자리다
     if (playerCount > 2) camps.push([F.w / 2, 5], [F.w / 2, F.h - 5]);
-    const out = { w: F.w, h: F.h, camps: camps, flag: F.flag, rocks: [] };
+    const out = { w: F.w, h: F.h, camps: camps, flag: F.flag, rocks: [], land: [], bushes: [] };
     if (field === 'choke') {
       const top = F.flag[1] - F.chokeGap / 2, bottom = F.flag[1] + F.chokeGap / 2;
       out.rocks.push({ x0: F.flag[0] - 1, y0: 0, x1: F.flag[0] + 1, y1: top });
@@ -1231,7 +1236,7 @@
         get skillCd() { return this.cds.length ? this.cds[0] : 0; }, set skillCd(v) { if (this.cds.length) this.cds[0] = v; },
         phase: 0,   // 대상을 다시 고르는 박자. 전체 번호로 나누면 앞사람과 뒷사람의 박자가 달라져 한쪽이 유리하다(확인함)
         guide: false, inReserve: false, coming: false, again: false, wave: 0, gone: false, alive: true, x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0, r: B.radius, w: B.weight, hp: maxHp, maxHp: maxHp,
-        price: def.price, hill: -1,
+        price: def.price, hill: -1, z: 0, bush: -1,
         order: { type: 'idle' }, queue: [], pending: null, job: null, then: null, repos: null, homeX: 0, homeY: 0, wander: false, spread: false,
         target: -1, engX: 0, engY: 0, engT: 0, struck: -9999, hurtT: -9999, steer: false, side: 0, sideT: -9999, ignore: -1, ignoreT: 0, spot: null,
         skate: 0,
@@ -1282,7 +1287,24 @@
     settle(u) {
       this.keepInside(u);
       u.homeX = u.x; u.homeY = u.y; u.pgx = u.x; u.pgy = u.y; u.pgT = this.now;
+      this.footing(u);
+    }
+    // 선 자리의 땅: 캠프 언덕, 높이, 덤불
+    footing(u) {
       u.hill = this.hillAt(u.x, u.y);
+      if (this.field.land.length) u.z = this.heightAt(u.x, u.y);
+      if (this.field.bushes.length) u.bush = this.bushAt(u.x, u.y);
+    }
+    // 땅의 높이. 둥근 땅마다 위는 평평하고 둘레(skirt)는 곧은 비탈이다. 겹치면 더한다
+    heightAt(x, y) {
+      let z = 0;
+      for (const o of this.field.land) { const d = len(x - o.x, y - o.y) - o.r; if (d < o.skirt) z += d <= 0 ? o.h : o.h * (1 - d / o.skirt); }
+      return z;
+    }
+    bushAt(x, y) {
+      const L = this.field.bushes;
+      for (let i = 0; i < L.length; i++) { const dx = x - L[i].x, dy = y - L[i].y; if (dx * dx + dy * dy <= L[i].r * L[i].r) return i; }
+      return -1;
     }
 
     refreshLive() {
@@ -1923,7 +1945,7 @@
 
     look() {
       const R = this.R, L = this.live;
-      for (const u of L) u.hill = this.hillAt(u.x, u.y);
+      for (const u of L) this.footing(u);
       for (let t = 0; t < this.teams; t++) {
         const seen = this.seen[t], shown = this.shown[t], known = this.known[t], ghosts = this.ghosts[t];
         for (const e of L) {
@@ -1965,6 +1987,7 @@
         let s = o.body.sight;
         if (hidden) s = Math.max(this.detects(o) || R.vision.hiddenSeeDist, e.dug > 0 ? e.dugP.seeDist : 0);
         if (e.hill >= 0 && o.hill !== e.hill && s > R.hill.seeDist) s = R.hill.seeDist;
+        if (e.bush >= 0 && o.bush !== e.bush && s > R.bush.seeDist) s = R.bush.seeDist;
         s += e.r;
         if (dx * dx + dy * dy <= s * s) return true;
       }
@@ -2235,17 +2258,17 @@
       for (let i = 0; i < list.length; i++) {
         const e = list[i];
         if (e.team === team || e.id === u.ignore) continue;
-        const dx = e.x - u.x, dy = e.y - u.y, reach = max + u.r + e.r;
+        const up = lift(this.R, u, e, atk), dx = e.x - u.x, dy = e.y - u.y, reach = Math.max(0, max + up + u.r + e.r);
         const d2 = dx * dx + dy * dy;
         if (d2 > reach * reach || !this.visible(team, e)) continue;
-        const d = Math.sqrt(d2) - u.r - e.r;
-        if (d < min || (atk.kind === 'direct' && this.smoked(u, e))) continue;
+        const gap = Math.sqrt(d2) - u.r - e.r, d = gap - up;   // d: 높이까지 친 거리
+        if (gap < min || (atk.kind === 'direct' && this.smoked(u, e))) continue;
         if (leash > 0 && len(e.x - u.homeX, e.y - u.homeY) - e.r - u.r - (reachOf(atk) || 0) > leash) continue;
         if (e.guide) { if (d < gd && atk.kind !== 'ram' && atk.kind !== 'explode') { gd = d; guide = e; } continue; }
         if (pend) {
-          let gap = Infinity;
-          for (const p of pend) gap = Math.min(gap, len(p.x - e.x, p.y - e.y));
-          if (gap <= 1.5) { if (gap > fallGap) { fallGap = gap; fall = e; } continue; }
+          let near = Infinity;
+          for (const p of pend) near = Math.min(near, len(p.x - e.x, p.y - e.y));
+          if (near <= 1.5) { if (near > fallGap) { fallGap = near; fall = e; } continue; }
         }
         const k = prefer === 'big' ? SIZE_RANK[e.body.size] : prefer === 'cluster' ? this.crowd(e) : prefer === 'back' ? (e.body.line === 2 ? 1 : 0) : 0;
         if (!best || k > bk || (k === bk && (d < bd - 1e-9 || (d <= bd + 1e-9 && e.hp * best.maxHp < best.hp * e.maxHp)))) { best = e; bk = k; bd = d; }
@@ -2289,12 +2312,12 @@
       if (t && (!t.alive || t.id === u.ignore || !this.visible(u.team, t) || edge(u, t) < min || (atk.kind === 'direct' && this.smoked(u, t)))) { t = null; u.target = -1; }
       const held = HOOKS.prey.length ? this.preyOf(u, atk, hold) : null;
       if (held && held !== t) { if (!t) { u.engX = u.x; u.engY = u.y; u.engT = this.now; } t = held; u.target = held.id; u.spot = null; }
-      let d = t ? edge(u, t) : 0;
+      let d = t ? edge(u, t) - lift(this.R, u, t, atk) : 0;
       if (!held && (!t || ((this.now + u.phase) % A.retargetEvery === 0 && d > reach))) {
         const e = this.pickTarget(u, atk, atk.prefer, hold ? reach : atk.acquire, min, mode === 'idle' ? A.leash : 0);
-        if (e && e !== t && (!t || edge(u, e) < d - A.switchNearer)) {
+        if (e && e !== t && (!t || edge(u, e) - lift(this.R, u, e, atk) < d - A.switchNearer)) {
           if (!t) { u.engX = u.x; u.engY = u.y; u.engT = this.now; }
-          t = e; u.target = e.id; u.spot = null; d = edge(u, t);
+          t = e; u.target = e.id; u.spot = null; d = edge(u, t) - lift(this.R, u, t, atk);
         }
       }
       const doll = this.snowmen.length || this.decoys.length ? this.dollFor(u, atk, t, d, hold) : null;
@@ -2318,7 +2341,7 @@
       for (const h of HOOKS.prey) {
         const t = h(this, u);
         if (!t || !t.alive || !this.visible(u.team, t) || (atk.minRange && edge(u, t) < atk.minRange) || (atk.kind === 'direct' && this.smoked(u, t))) continue;
-        if (hold && (edge(u, t) > reachOf(atk) || this.rockBetween(u, t, atk))) continue;
+        if (hold && (edge(u, t) - lift(this.R, u, t, atk) > reachOf(atk) || this.rockBetween(u, t, atk))) continue;
         return t;
       }
       return null;
@@ -2743,7 +2766,7 @@
       const d = edge(u, t);
       this.joinFight(u);
       if (atk.minRange && d < atk.minRange) return;
-      if (d <= reachOf(atk) && !this.rockBetween(u, t, atk)) { this.start(u, t, which); return; }
+      if (d - lift(this.R, u, t, atk) <= reachOf(atk) && !this.rockBetween(u, t, atk)) { this.start(u, t, which); return; }
       this.chase(u, t, atk, d);
     }
 
@@ -3828,7 +3851,7 @@
         u.struck = this.now;
         return;
       }
-      if (d > atk.range + A.rangeSlack || (atk.minRange && d < atk.minRange - 0.5)) {
+      if (d - lift(this.R, u, t, atk) > atk.range + A.rangeSlack || (atk.minRange && d < atk.minRange - 0.5)) {
         this.toBack(u, atk.backswing); u.cd = Math.floor(atk.cooldown / 2);
         this.ev({ k: 'whiff', id: u.id });
         return;
@@ -4066,7 +4089,7 @@
     lob(u, t, atk) {
       const far = !!atk.flightFar, flight = flightOf(atk, atk.minRange, atk.range, edge(u, t));
       let x = t.x + t.vx * flight / SPS, y = t.y + t.vy * flight / SPS;
-      const dx = x - u.x, dy = y - u.y, d = len(dx, dy), max = atk.range + u.r + t.r;
+      const dx = x - u.x, dy = y - u.y, d = len(dx, dy), max = atk.range + lift(this.R, u, t, atk) + u.r + t.r;
       if (d > max) { x = u.x + dx / d * max; y = u.y + dy / d * max; }
       this.shells.push({ id: this.nextShot++, kind: far ? 'boulder' : 'shell', open: far, x: x, y: y, sx: u.x, sy: u.y, t: flight, dur: flight, rIn: atk.rIn, rOut: atk.rOut, owner: u.owner, team: u.team, src: u.id,
         type: u.type, base: atk.damage, dtype: atk.dtype, buff: this.dmgBuff(u), low: u.hill < 0, hit: atk.onHit, lock: far ? LOCK.boulder : LOCK.shell, fn: 0, fd: 1, wallMult: atk.wallMult || 1, leave: atk.leave });
@@ -5118,7 +5141,7 @@
         if (u.team === team) { if (!u.guide) (u.owner === player ? own : allies).push(u); continue; }
         if (!this.visible(team, u)) continue;
         foes.push({ id: u.id, type: u.type, x: u.x, y: u.y, vx: u.vx, vy: u.vy, r: u.r, hp: u.hp, maxHp: u.maxHp, size: u.body.size, armor: u.body.armor, price: u.price, kind: u.atk.kind, range: u.atk.range, speed: u.body.speed,
-          hero: !!u.hero, guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, w: u.w, line: u.body.line,
+          hero: !!u.hero, guide: u.guide, stun: u.stun, immune: u.immune, tired: u.tired, dread: u.dread, dreadN: u.dreadN, brace: u.braceT, coat: u.coat, hill: u.hill, z: u.z, bush: u.bush, w: u.w, line: u.body.line,
           skills: u.skills.length, cast: u.act === 'windup' && u.actKind === 'skill' ? u.actT : 0, beat: u.beat, mute: u.muteBar > this.now });
         for (const h of HOOKS.observe) h(this, u, foes[foes.length - 1]);
       }
