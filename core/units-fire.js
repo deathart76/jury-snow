@@ -13,7 +13,7 @@
     {
       id: 'emberKid', no: 201, name: '불씨 꼬마', tier: 1, price: 25, hand: 1, tribe: 'fire', group: 'front',
       body: { size: 'M', radius: 0.34, weight: 1, hp: 34, armor: 0, speed: 5.3, accel: 20, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 4.05, range: 0.4, cooldown: 18, windup: 3, backswing: 4,
+      attack: { kind: 'melee', dtype: 'impact', damage: 4.05, range: 0.4, cooldown: 20, windup: 3, backswing: 4,
         acquire: 6, prefer: 'near', onHit: { ember: 1 } },
       onFall: { flame: 25000, radius: 2.5, count: 2 },   // 쓰러질 때 가까운 아군 둘의 불길이 25% 오른다
       skillSlots: 1, equipped: ['rush'],
@@ -35,11 +35,11 @@
     {
       id: 'matcher', no: 202, name: '성냥 던지기꾼', tier: 1, price: 40, hand: 1, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.38, weight: 2, hp: 36, armor: 0, speed: 3.7, accel: 30, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 3.25, range: 4, cooldown: 20, windup: 3, backswing: 4,
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.25, range: 4, cooldown: 22, windup: 3, backswing: 4,
         projSpeed: 16, acquire: 5, prefer: 'near', onHit: { ember: 1 }, kite: 3 },
       skillSlots: 1, equipped: ['matchbox'],
       runes: [
-        { id: 'longMatch', name: '긴 성냥', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 4.8, 'attack.acquire': 5.8, 'attack.cooldown': 23 } },
+        { id: 'longMatch', name: '긴 성냥', use: '더 멀리 던지고 더 뜸하게 던진다', good: '물러나며 싸우기, 근접 상대', bad: '맞서서 쏘는 싸움', set: { 'attack.range': 4.8, 'attack.acquire': 5.8, 'attack.cooldown': 26 } },
         { id: 'sulfurMatch', name: '유황 성냥', use: '불씨를 붙이지 않는 대신 한 발이 아프다', good: '눈사람(불씨가 약하게 탄다), 봄비를 쓰는 새싹, 작은 몸', bad: '큰 몸, 오래 끄는 싸움', set: { 'attack.onHit.ember': 0, 'attack.damage': ['x', 1.7] } }
       ],
       packs: [{ name: '불씨 겹겹이', skills: ['matchbox'], runes: [null] }, { name: '불 울타리', skills: ['fireLine'], runes: [null] }],
@@ -77,7 +77,7 @@
       id: 'lanterner', no: 204, name: '풍등지기', tier: 1, price: 110, hand: 2, tribe: 'fire', group: 'siege',
       body: { size: 'M', radius: 0.50, weight: 4, hp: 58, armor: 0, speed: 2.5, accel: 6, sight: 8, line: 2, slides: false },
       // 곡사의 폭발은 불씨를 붙이지 못한다(엔진이 폭발의 뒷일에 때린 쪽을 넘기지 않는다). 불씨는 남은 불밭이 붙인다
-      attack: { kind: 'lob', dtype: 'impact', damage: 12.3, range: 14, minRange: 5, cooldown: 108, windup: 30, backswing: 12,
+      attack: { kind: 'lob', dtype: 'impact', damage: 12.3, range: 14, minRange: 5, cooldown: 120, windup: 30, backswing: 12,
         flight: 105, rIn: 1.0, rOut: 2.0, acquire: 14, prefer: 'cluster', reveal: 60, kite: 5,
         leave: { zone: 'firebed', radius: 2.0, dur: 120 } },
       skillSlots: 1, equipped: ['bigLantern'],
@@ -96,7 +96,7 @@
     {
       id: 'foxRider', no: 205, name: '불여우 기수', tier: 1, price: 85, hand: 3, tribe: 'fire', group: 'move',
       body: { size: 'M', radius: 0.50, weight: 3, hp: 108, armor: 0, speed: 6.4, accel: 10, sight: 8, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 8.8, range: 0.5, cooldown: 20, windup: 4, backswing: 5,
+      attack: { kind: 'melee', dtype: 'impact', damage: 8.8, range: 0.5, cooldown: 22, windup: 4, backswing: 5,
         acquire: 7, prefer: 'back', onHit: { ember: 1 } },
       trail: { minSpeed: 4.0, every: 9, zone: 'trail', radius: 0.8, dur: 60 },   // 빠르게(4칸/초 이상) 달리면 자국이 남는다
       skillSlots: 1, equipped: ['foxLap'],
@@ -115,13 +115,13 @@
     {
       id: 'fireGoblin', no: 206, name: '불도깨비', tier: 1, price: 260, hand: 2, tribe: 'fire', group: 'own',
       body: { size: 'L', radius: 0.80, weight: 9, hp: 300, armor: 1, speed: 3.2, accel: 8, sight: 7, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 21, range: 0.6, cooldown: 34, windup: 12, backswing: 12,
+      attack: { kind: 'sweep', dtype: 'impact', damage: 21, range: 0.6, cooldown: 38, windup: 12, backswing: 12,
         radius: 1.3, acquire: 5, prefer: 'near', onHit: { knock: 0.6, stun: 6, ember: 1 } },
       gauge: { decayPermille: 600 },   // 불길이 남보다 천천히 준다
       onKill: { flame: 100000 },       // 적을 쓰러뜨리면 불길이 가득 찬다
       skillSlots: 1, equipped: ['wrestle'],
       runes: [
-        { id: 'bigClub', name: '큰 방망이', use: '더 넓게 휩쓸고 더 뜸하게 휘두른다', good: '작은 몸 떼', bad: '큰 몸 하나', set: { 'attack.radius': 1.8, 'attack.cooldown': 39 } },
+        { id: 'bigClub', name: '큰 방망이', use: '더 넓게 휩쓸고 더 뜸하게 휘두른다', good: '작은 몸 떼', bad: '큰 몸 하나', set: { 'attack.radius': 1.8, 'attack.cooldown': 43 } },
         { id: 'slam', name: '내려찍기', use: '좁게 세게 내려찍어 오래 멈칫하게 한다. 큰 적부터 노린다', good: '큰 몸, 영웅, 방패', bad: '작은 몸 떼', set: { 'attack.radius': 0.9, 'attack.damage': ['x', 1.25], 'attack.onHit.stun': 12, 'attack.prefer': 'big' } }
       ],
       packs: [{ name: '끌어내기', skills: ['wrestle'], runes: [null] }, { name: '줄 세워 치기', skills: ['quake'], runes: [null] }],
@@ -138,7 +138,7 @@
     {
       id: 'coalGuard', no: 207, name: '연탄 병정', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front',
       body: { size: 'M', radius: 0.52, weight: 6, hp: 115, armor: 0, speed: 3.4, accel: 10, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 6.5, range: 0.5, cooldown: 25, windup: 5, backswing: 6,
+      attack: { kind: 'melee', dtype: 'impact', damage: 6.5, range: 0.5, cooldown: 28, windup: 5, backswing: 6,
         acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       gauge: { decayPermille: 500 },   // 불길이 남의 절반 빠르기로 준다
       skillSlots: 1, equipped: ['ashCloud'],
@@ -156,7 +156,7 @@
       id: 'fanner', no: 208, name: '부채꾼', tier: 1, price: 60, hand: 2, tribe: 'fire', group: 'help',
       body: { size: 'S', radius: 0.40, weight: 2, hp: 52, armor: 0, speed: 3.6, accel: 18, sight: 8, line: 2, slides: false },
       // fan: 맞은 적에게 붙어 있던 불씨를 곁의 같은 편 한 명에게 한 겹 옮긴다(core/tribes.js 의 fanEmber). 제 손으로는 불씨를 붙이지 않는다
-      attack: { kind: 'direct', dtype: 'impact', damage: 4.2, range: 4.5, cooldown: 27, windup: 4, backswing: 5,
+      attack: { kind: 'direct', dtype: 'impact', damage: 4.2, range: 4.5, cooldown: 30, windup: 4, backswing: 5,
         projSpeed: 14, acquire: 5.5, prefer: 'near', onHit: { fan: 1 }, kite: 3 },   // 밀침은 뺐다: 엔진의 밀침은 멈칫과 함께일 때만 듣는다(멈칫 없는 knock 은 아무 일도 없다)
       skillSlots: 1, equipped: ['fanWind'],
       runes: [],
@@ -173,7 +173,7 @@
     {
       id: 'rocketeer', no: 209, name: '불꽃 쏘기꾼', tier: 1, price: 75, hand: 2, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.40, weight: 2, hp: 52, armor: 0, speed: 3.3, accel: 16, sight: 8, line: 1, slides: false },
-      attack: { kind: 'direct', dtype: 'impact', damage: 8.5, range: 5.5, cooldown: 54, windup: 10, backswing: 8,
+      attack: { kind: 'direct', dtype: 'impact', damage: 8.5, range: 5.5, cooldown: 60, windup: 10, backswing: 8,
         projSpeed: 16, acquire: 6.5, prefer: 'near', onHit: { ember: 1, pierce: { reach: 2.6, half: 0.45, permille: 600, ember: 1, max: 3 } }, kite: 4 },
       skillSlots: 1, equipped: ['bigRocket'],
       runes: [],
@@ -188,9 +188,9 @@
     {
       id: 'whirler', no: 210, name: '쥐불꾼', tier: 1, price: 80, hand: 2, tribe: 'fire', group: 'move',
       body: { size: 'M', radius: 0.46, weight: 4, hp: 105, armor: 0, speed: 4.0, accel: 14, sight: 7, line: 0, slides: false },
-      attack: { kind: 'sweep', dtype: 'impact', damage: 4.0, range: 0.5, cooldown: 32, windup: 6, backswing: 6,
+      attack: { kind: 'sweep', dtype: 'impact', damage: 4.0, range: 0.5, cooldown: 36, windup: 6, backswing: 6,
         radius: 1.2, acquire: 5, prefer: 'near', onHit: { ember: 1 } },
-      whirl: { per: 3, max: 6, rest: 75 },   // 평타를 칠 때마다 한 단(여섯 단까지), 단마다 다음 평타가 3스텝 빨리 나온다(32 → 14스텝. 2026-12-31 에 평타 간격을 36 에서 32 로 줄였고 단마다 빼는 3스텝은 그대로라, 여섯 단에서는 18 → 14 로 22% 준다). 2.5초 동안 못 치면 0 단
+      whirl: { per: 3, max: 6, rest: 75 },   // 평타를 칠 때마다 한 단(여섯 단까지), 단마다 다음 평타가 3스텝 빨리 나온다(36 → 18스텝). 2.5초 동안 못 치면 0 단
       skillSlots: 1, equipped: ['fireRing'],
       runes: [],
       packs: [{ name: '불 고리', skills: ['fireRing'], runes: [null] }],
@@ -205,7 +205,7 @@
     {
       id: 'torcher', no: 211, name: '횃불싸움꾼', tier: 1, price: 70, hand: 2, tribe: 'fire', group: 'front',
       body: { size: 'M', radius: 0.48, weight: 4, hp: 115, armor: 0, speed: 3.9, accel: 16, sight: 7, line: 0, slides: false },
-      attack: { kind: 'melee', dtype: 'impact', damage: 7, range: 0.5, cooldown: 22, windup: 5, backswing: 5,
+      attack: { kind: 'melee', dtype: 'impact', damage: 7, range: 0.5, cooldown: 24, windup: 5, backswing: 5,
         acquire: 5, prefer: 'near', onHit: { ember: 1 } },
       streak: { max: 4, dur: 300, cooldownPermille: 850, speedPermille: 1060 },   // 겹마다 평타 재사용 ×0.85, 걸음 ×1.06(곱). 10초 안에 또 쓰러뜨려야 이어진다
       skillSlots: 1, equipped: ['torchSwing'],
@@ -221,7 +221,7 @@
     {
       id: 'potatoSeller', no: 212, name: '군고구마 장수', tier: 1, price: 55, hand: 2, tribe: 'fire', group: 'shot',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 62, armor: 0, speed: 3.2, accel: 20, sight: 8, line: 2, slides: false },
-      attack: { kind: 'direct', dtype: 'impact', damage: 5.0, range: 5, cooldown: 41, windup: 5, backswing: 6,
+      attack: { kind: 'direct', dtype: 'impact', damage: 5.0, range: 5, cooldown: 45, windup: 5, backswing: 6,
         projSpeed: 13, acquire: 6, prefer: 'cluster', kite: 3, onHit: { ember: 1, pass: { n: 3, r: 1.3, steps: 20, permille: 700, body: { snow: 1 } } } },
       skillSlots: 1, equipped: ['bigPotato'],
       runes: [],
@@ -237,7 +237,7 @@
       id: 'fireworkCart', no: 213, name: '불꽃놀이 수레', tier: 1, price: 120, hand: 2, tribe: 'fire', group: 'siege',
       body: { size: 'L', radius: 0.70, weight: 9, hp: 150, armor: 0, speed: 2.0, accel: 6, sight: 8, line: 2, slides: false },
       // 곡사의 폭발은 엔진이 때린 쪽을 넘기지 않아 뒷일의 ember 가 안 듣는다. core/skills-fire.js 의 land 걸이가 폭발 원 안의 적에게 붙인다
-      attack: { kind: 'lob', dtype: 'impact', damage: 9, range: 9, minRange: 4, cooldown: 99, windup: 30, backswing: 12,
+      attack: { kind: 'lob', dtype: 'impact', damage: 9, range: 9, minRange: 4, cooldown: 110, windup: 30, backswing: 12,
         flight: 45, rIn: 0.6, rOut: 1.4, acquire: 9, prefer: 'cluster', reveal: 60, onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['barrage'],
       runes: [],
@@ -251,7 +251,7 @@
     {
       id: 'beaconKeeper', no: 214, name: '봉화지기', tier: 1, price: 65, hand: 2, tribe: 'fire', group: 'help',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 68, armor: 0, speed: 3.0, accel: 15, sight: 8, line: 2, slides: false },
-      attack: { kind: 'direct', dtype: 'snow', damage: 3.1, range: 4, cooldown: 27, windup: 4, backswing: 6,
+      attack: { kind: 'direct', dtype: 'snow', damage: 3.1, range: 4, cooldown: 30, windup: 4, backswing: 6,
         projSpeed: 15, acquire: 5, prefer: 'near', kite: 3, onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['signalFire'],
       runes: [],
@@ -272,7 +272,7 @@
     {
       id: 'willOWisp', no: 215, name: '도깨비불', tier: 1, price: 70, hand: 3, tribe: 'fire', group: 'move',
       body: { size: 'S', radius: 0.36, weight: 1, hp: 62, armor: 0, speed: 6.2, accel: 30, sight: 9, line: 0, slides: false },
-      attack: { kind: 'direct', dtype: 'impact', damage: 4.0, range: 3, cooldown: 22, windup: 3, backswing: 3,
+      attack: { kind: 'direct', dtype: 'impact', damage: 4.0, range: 3, cooldown: 24, windup: 3, backswing: 3,
         projSpeed: 16, acquire: 6, prefer: 'back', onHit: { ember: 1 } },
       skillSlots: 1, equipped: ['lure'],
       runes: [],
@@ -303,7 +303,7 @@
     {
       id: 'sootThrower', no: 217, name: '숯검댕이', tier: 1, price: 65, hand: 1, tribe: 'fire', group: 'help',
       body: { size: 'S', radius: 0.42, weight: 3, hp: 60, armor: 0, speed: 3.2, accel: 16, sight: 8, line: 2, slides: false },
-      attack: { kind: 'direct', dtype: 'impact', damage: 4.5, range: 4.5, cooldown: 32, windup: 5, backswing: 6,
+      attack: { kind: 'direct', dtype: 'impact', damage: 4.5, range: 4.5, cooldown: 36, windup: 5, backswing: 6,
         projSpeed: 13, acquire: 6, prefer: 'near', kite: 3, onHit: { chill: 120, soot: 120, ember: 1 } },
       skillSlots: 1, equipped: ['sootCloud'],
       runes: [],
