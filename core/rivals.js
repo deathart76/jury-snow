@@ -131,7 +131,7 @@
         if (lead(c)) return false;
         if (c.type === 'attack') return c.units.length >= 3 || c.units.some(function (id) { return own.get(id) && own.get(id).hero; });
         const u = own.get(c.units[0]), k = c.type === 'skill' && u && u.skills.find(function (q) { return q.id === c.skill; });
-        return c.type !== 'skill' || (k && !k.auto);
+        return c.type !== 'skill' || (k && (!k.auto || !!u.stealth));   // 숨어 다니는 병사는 공격 이동을 안 하므로 저절로 쓰지 못한다. 손으로 보낸다
       }).sort(function (a, b) { return rank(a) - rank(b) || b.units.length - a.units.length; });   // 급한 정도가 같으면 많은 병사가 걸린 것부터
       const cmd = want[0];
       if (!cmd) return free;
