@@ -3,9 +3,9 @@
 // - 읽히는 순간 SnowBattle.extend 로 걸이와 메서드를 등록한다. 눈사람이 아닌 진영의 사람이 있는 판은 이 파일이 읽혀 있어야 만들 수 있다
 // - 수치는 모두 RULES.tribe(core/units.js)나 병종 자료에 있다. 정수 사칙연산과 제곱근만 쓴다
 // - 병종 자료로 움직이는 장치(자료에 적기만 하면 된다): onHit.ember, leave(장판 남기기), root(뿌리내림), trail(지나간 자국), onFall, onKill, gauge, attack.healFlame, attack.buddy(짝이 곁에 있으면 빨리), attack.warm(고치며 방해 풀기), toss(달리며 던지기), clears(적의 장판과 벽 치우기). 장판 종류는 SnowTribes.addZoneKinds 로 자료로 더한다
-// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비), { k: 'buddy', what: 'on'|'off', id }, { k: 'warm', id, to, ids }(치유와 함께 방해가 풀림), { k: 'plow', what: 'clear', id, x, y, zones, walls }
+// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'ember', what: 'douse', id, to, n }(찬 손: 눈붙이 id 가 고친 to 의 불씨가 꺼져 n 겹 남았다), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비), { k: 'buddy', what: 'on'|'off', id }, { k: 'warm', id, to, ids }(치유와 함께 방해가 풀림), { k: 'plow', what: 'clear', id, x, y, zones, walls }
 // - 병종 자료로 움직이는 장치(자료에 적기만 하면 된다): onHit.ember, leave(장판 남기기), root(뿌리내림), trail(지나간 자국), onFall, onKill, gauge, attack.healFlame, thorn(가시 몸), whirl(돌릴수록 빨라지는 평타), onHit.fan, onHit.pierce. 장판 종류는 SnowTribes.addZoneKinds 로 자료로 더한다
-// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비),
+// - 화면용 사건(판정과 hash 에는 닿지 않는다): { k: 'zone', what: 'on'|'end' }(end 에는 why 와 끝난 그때의 team, x, y, r), { k: 'root', what: 'on'|'off' }, { k: 'rise' }, { k: 'ember', what: 'spread', from, to }(불씨가 옮겨붙은 순간), { k: 'ember', what: 'douse', id, to, n }(찬 손: 눈붙이 id 가 고친 to 의 불씨가 꺼져 n 겹 남았다), { k: 'line', kind, id, x, y, dx, dy, r, w, ids }(한 줄 치기가 나간 순간. x, y 줄이 시작하는 자리, r 길이, w 반너비),
 //   { k: 'thorn', id, to }(가시 몸을 때린 to 가 찔렸다), { k: 'pierce', id, from, dx, dy, r, ids }(평타가 from 뒤의 ids 까지 꿰뚫었다), { k: 'whirl', what: 'up'|'drop', id, n, why }(회전 단이 오르거나 끊겼다)
 // - 스크립트 순서: units.js, units-tribes.js, battle.js, tribes.js, (진영별 skills-*.js), 지휘
 (function (root) {
@@ -224,6 +224,11 @@
     const n = u.atk.healFlame;
     if (n > 0 && v.gk === 'flame') addFlame(b, v, n);
     if (u.atk.warm) shareWarm(b, u, v, u.atk.warm);
+    // 찬 손: 고치는 쪽 진영에 ember.douse 가 있으면 기본 치유가 고친 아군의 불씨를 그 겹만큼 끈다. 겹이 남으면 남은 시간은 그대로다
+    const E = b.R.tribe ? b.R.tribe.ember : null, D = E ? E.douse : null, k = D ? D[u.tribe] : 0;
+    if (!(k > 0) || !(v.ember > 0)) return;
+    if (v.ember > k) v.ember -= k; else b.clearEmber(v);
+    b.ev({ k: 'ember', what: 'douse', id: u.id, to: v.id, n: v.ember });   // 화면용: 고친 병사 → 꺼진 병사, n 은 남은 겹
   }
   // 몸의 방해(불씨, 느려짐, 찬바람)를 푼다. 푼 것이 있으면 참
   function thaw(b, u) {

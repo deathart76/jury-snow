@@ -326,7 +326,7 @@
     b.ev({ k: 'dig', what: 'in', id: u.id, x: u.x, y: u.y });
   }
   function ambush(b, u) { return u.def.hide && b.now - u.hidT <= u.def.hide.fresh; }
-  // 찾았다!의 한 스텝: 처음 닿은 적을 덮치고 그 자리에 선다. 닿았거나 다 뛰었으면 둘레의 숨은 적을 드러낸다. 참이면 끝났다
+  // 찾았다!의 한 스텝: 처음 닿은 적을 덮치고 그 자리에 선다. 닿았거나 다 뛰었으면 둘레의 숨은 적(덤불 속 포함)을 드러내고 멈칫·느려짐을 건다. 참이면 끝났다
   function pounce(b, u, f) {
     const p = f.p, to = firstTouch(b, u, f, p.reach), on = !!u.forced && u.forced.name === 'foundYou', h = f.hidden ? p.hidden : null;
     if (!to && on) return false;
@@ -338,11 +338,14 @@
       u.struck = b.now;
     }
     const S = p.reveal, ids = [];
-    for (const w of b.nearMarks(u, S.radius)) b.damageWall(w, 1, u.id);   // 미끼도 들킨다
+    // 미끼도 들킨다. 덤불 속의 미끼는 멀리서 안 보이므로(marks) 보이는 것만 고르지 않고 둘레 안의 것을 모두 본다
+    for (const w of b.decoys.filter(function (w) { return w.team !== u.team && w.alive && b.broken.indexOf(w) < 0 && edge(u, w) <= S.radius; })) b.damageWall(w, 1, u.id);
     for (const e of b.bodies) {
-      if (e.team === u.team || edge(u, e) > S.radius || !((e.stealth && e.stealth.on) || e.dug > 0 || e.under > 0)) continue;
+      if (e.team === u.team || edge(u, e) > S.radius) continue;
+      // 숨은 적: 은신, 숨기, 땅속, 그리고 덤불 속에 있으면서 이 스킬을 쓴 순간 우리 편에게 보이지 않던 적(f.seen 에 없는 적)
+      if (!((e.stealth && e.stealth.on) || e.dug > 0 || e.under > 0 || (e.bush >= 0 && f.seen.indexOf(e.id) < 0))) continue;
       if (e.under > 0) b.digUp(e, u); else if (e.dug > 0) b.undig(e, 'found');
-      b.addEffects(e, { reveal: S.dur }, 0, 0, u);
+      b.addEffects(e, { reveal: S.dur, stun: S.stun, slow: S.slow, slowDur: S.slowDur }, 0, 0, u);   // 들킨 적은 놀라 멈칫하고 한동안 느려진다
       ids.push(e.id);
     }
     b.ev({ k: 'found', id: u.id, to: to ? to.id : -1, x: u.x, y: u.y, r: S.radius + u.r, hidden: !!h, ids: ids });
@@ -458,7 +461,7 @@
     if (b.hideOn) for (const u of b.units) if (u.def.hide) { add(u.stillN); add(u.hidT); }
     if (b.chaseOn) for (const u of b.units) { add(u.preyId); add(u.preyT); }
     if (b.yutOn) for (const u of b.units) { add(u.yut); add(u.yutSeed); add(u.yutT); add(u.yutN); }
-    if (b.finds) { add(b.finds.length); for (const f of b.finds) { add(f.id); add(f.hidden ? 1 : 0); } }
+    if (b.finds) { add(b.finds.length); for (const f of b.finds) { add(f.id); add(f.hidden ? 1 : 0); add(f.seen.length); } }
     if (b.dogs) { add(b.dogs.length); for (const f of b.dogs) { add(f.id); add(f.x); add(f.y); add(f.left); add(f.hits.length); } }
   }
   function onObserveThird(b, u, o) {
@@ -675,10 +678,12 @@
     foundYou: {
       fire(b, u, job, p) {
         b.face(u, job.x, job.y);
-        const dx = u.fx, dy = u.fy, hidden = ambush(b, u);
+        const dx = u.fx, dy = u.fy, hidden = ambush(b, u), seen = [];
+        // 쓴 순간 우리 편에게 보이던 적. 덤불 속의 적은 이때 안 보였어야 "찾은" 것이다(뛰어드는 동안 가까워져 보이게 된 적, 붙잡히며 드러난 적은 찾은 것)
+        for (const e of b.bodies) if (e.team !== u.team && b.visible(u.team, e)) seen.push(e.id);
         u.hidT = NEVER;
         b.dash(u, dx, dy, p, 'foundYou', true);
-        (b.finds || (b.finds = [])).push({ id: u.id, dx: dx, dy: dy, p: p, run: u.forced, hidden: hidden });
+        (b.finds || (b.finds = [])).push({ id: u.id, dx: dx, dy: dy, p: p, run: u.forced, hidden: hidden, seen: seen });
         b.shareSkill(u, 'foundYou', hidden ? p.hidden.share : p.share);
         b.expose(u);
       }

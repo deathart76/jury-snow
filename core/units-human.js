@@ -257,9 +257,9 @@
       runes: [],
       packs: [{ name: '찾았다!', skills: ['foundYou'], runes: [null] }],
       skills: [
-        // 손으로 겨눠 쓴다. 고른 쪽으로 뛰어 처음 닿은 적 하나를 덮친다. 숨어 있다가 쓰면 hidden 의 값으로 바뀐다. 닿은 자리(안 닿으면 멈춘 자리) 둘레의 숨은 적이 드러난다
-        { id: 'foundYou', name: '찾았다!', use: '고른 쪽으로 뛰어 처음 닿은 적을 붙잡고 둘레의 숨은 적을 드러낸다. 숨어 있다가 쓰면 훨씬 아프고 오래 붙잡는다. 숨은 곁으로 적이 지나갈 때', cast: 'dir', who: 'one', windup: 5, cooldown: 360, bot: { every: 200, line: { reach: 5, half: 0.4, least: 45 } },
-          p: { dist: 5, speed: 13, width: 0.8, reach: 0.35, dtype: 'impact', damage: 14, stun: 18, share: 60, hidden: { permille: 2000, stun: 30, share: 90 }, reveal: { radius: 5, dur: 150 } } }
+        // 손으로 겨눠 쓴다. 고른 쪽으로 뛰어 처음 닿은 적 하나를 덮친다. 숨어 있다가 쓰면 hidden 의 값으로 바뀐다. 닿은 자리(안 닿으면 멈춘 자리) 둘레 reveal.radius 칸의 숨은 적(은신, 숨기, 땅속, 쓴 순간 안 보이던 덤불 속)이 dur 스텝 드러나고 stun 스텝 멈칫, slowDur 스텝 동안 slow % 느려진다
+        { id: 'foundYou', name: '찾았다!', use: '고른 쪽으로 뛰어 처음 닿은 적을 붙잡고 둘레의 숨은 적을 드러낸다. 들킨 적은 놀라 멈칫하고 한동안 느려진다. 덤불 속의 적도 찾아낸다. 숨어 있다가 쓰면 훨씬 아프고 오래 붙잡는다. 숨은 곁으로 적이 지나갈 때, 수상한 덤불 앞에서', cast: 'dir', who: 'one', windup: 5, cooldown: 360, bot: { every: 200, line: { reach: 5, half: 0.4, least: 45 } },
+          p: { dist: 5, speed: 13, width: 0.8, reach: 0.35, dtype: 'impact', damage: 14, stun: 18, share: 60, hidden: { permille: 2000, stun: 30, share: 90 }, reveal: { radius: 5, dur: 150, stun: 9, slow: 30, slowDur: 75 } } }
       ]
     },
     // 기동: 큰 개가 움직이는 적을 보면 끌고 달려가 문다(늑대 기수와 닮은 몸)

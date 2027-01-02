@@ -314,7 +314,7 @@
       // 공용 틀(core/tribes.js)
       // 불씨: per 는 겹 하나가 한 번에 주는 피해(내부 정수, 보이는 값은 1/10. 9 면 한 번에 0.9, every 15 라 겹 하나가 초당 1.8). 맞는 몸의 진영에 따라 지속(bodyPermille)과 피해(hurtPermille)가 다르다(‰, 없으면 1000).
       // 냉기: 눈사람의 찬 몸에서는 불씨가 빨리 꺼지고 약하게 탄다(겹마다 9 → 7.92). 불꽃의 피해 수치를 내리지 않고 눈사람과 만났을 때만 듣게 한 것이다
-      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1000, snow: 750 }, hurtPermille: { snow: 880 }, fanR: 1.8 },   // fanR: 부채 바람이 불씨를 옮기는 거리(칸)
+      ember: { per: 9, every: 15, dur: 90, max: 5, spreadAt: 3, spreadR: 1.2, spreadLock: 30, bodyPermille: { sprout: 1000, snow: 750 }, hurtPermille: { snow: 880 }, fanR: 1.8, douse: { snow: 1 } },   // fanR: 부채 바람이 불씨를 옮기는 거리(칸). douse: 그 진영의 기본 치유가 고친 아군의 불씨를 이 겹만큼 끈다(찬 손. 정수. 새싹 꿀꺽의 p.douse 는 간격 스텝으로 다른 값이다)
       // 언 뿌리: 그 진영의 붙어서 때리는 병종(평타가 근접)이 몸으로 친 뿌리는 이 스텝 동안 뿌리로 낫지 못한다(진영: 스텝). 던진 눈에는 그대로 낫는다.
       // 삽꾼의 평타가 24스텝마다라 30 이면 한 명만 붙어도 뿌리 회복이 다 막힌다(12 일 때는 한 명이 반, 둘이 거의 다). 새싹에게 맞는 차등을 눈사람이 붙어서 받아치는 길이다
       rootCold: { snow: 30 },
