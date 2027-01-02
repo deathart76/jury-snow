@@ -86,6 +86,8 @@
   R.event = (e) => {
     if (!on || extra(e)) return;
     if (e.k === 'ember' && e.what === 'spread') { if (hops.length < 40) hops.push({ a: e.from, b: e.to, t: b.now / SPS }); return; }
+    // 찬 손: 눈붙이가 고친 병사의 불씨가 꺼지며 하얀 김이 조금 난다
+    if (e.k === 'ember' && e.what === 'douse') { const s = V.units.get(e.to); if (s && s.seen) V.puff(s.rx, s.ry, 0.9, 3, 0.35, 0.12, '#dff1fb', 0.5); return; }
     // 나무껍질: 불씨를 막을 때마다 판이 떨어져 나간다. 다 벗겨지거나 뿌리가 뽑히면 남은 판이 흩어진다
     if (e.k === 'bark') { bark(e); return; }
     // 눈사람이 붙어서 때려 뿌리가 얼었다: 녹을 때까지 뿌리가 얼음빛이고 회복이 멈춘다

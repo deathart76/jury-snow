@@ -12,7 +12,7 @@ window.SnowGame = window.SnowGame || {};
   const EDGE = 'healer>catapult healer>wolfRider sniper>captain thrower>healer wolfRider>sniper cannon>shovel shovel>sniper shovel>healer bomber>cannon shield>healer captain>shovel cannon>shield thrower>sniper shovel>thrower shield>thrower bomber>sniper healer>drummer fisher>catapult sled>sniper dogRider>healer catapult>shovel dogRider>thrower catapult>wolfRider thrower>trapper dogRider>trapper shield>dogRider captain>thrower bomber>thrower shovel>fisher catapult>drummer wolfRider>thrower fisher>blower sniper>drummer shield>shovel catapult>scout'.split(' ').map((q) => q.split('>'));
   const SAY = {
     thrower: '눈덩이를 던져요. 많이 모이면 세요', shovel: '빨리 달려가 삽으로 때려요', shield: '튼튼한 벽. 앞에 세워요',
-    cannon: '멀리 쏴서 펑! 붙으면 못 쏴요', sniper: '큰 적을 멀리서 콕 맞혀요', healer: '다친 친구에게 눈을 붙여 고쳐요',
+    cannon: '멀리 쏴서 펑! 붙으면 못 쏴요', sniper: '큰 적을 멀리서 콕 맞혀요', healer: '다친 친구에게 눈을 붙여 고쳐요. 고친 친구의 불씨도 조금씩 꺼 줘요',
     sled: '멀리서 달려와 쾅 들이받아요', scout: '숨어들어 시한폭탄을 묻어요', bomber: '달려가 뻥 터져요. 한 번뿐이에요',
     blower: '찬바람으로 느리게, 치유도 막아요', trapper: '걸으면서 숨은 구덩이를 파요', captain: '크고 튼튼해요. 앞을 크게 쓸어요',
     fisher: '갈고리로 적을 끌어와요', drummer: '북을 쳐서 부대를 확 몰아붙여요', dogRider: '달리면서 눈덩이를 던져요',

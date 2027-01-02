@@ -7,7 +7,7 @@ window.SnowArmies = [
   { id: 'rush', name: '우르르 돌격', say: '그냥 달려가면 돼요', hand: 1, flag: { big: 'vanguard', small: ['firstSnow', 'iceShell'] }, slots: [['shovel', 22, undefined, ['shovelSlide']], ['thrower', 4], ['healer', 4], ['wolfRider', 20]] },
   { id: 'cannon', name: '쿵! 대포 부대', say: '멀리서 크게 터뜨려요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['cannon', 9], ['shield', 6], ['thrower', 18], ['shovel', 13], ['healer', 4]] },
   { id: 'sniper', name: '고드름 저격대', say: '막아 두고 콕콕 맞혀요', hand: 2, flag: { big: 'sneak', small: ['firstSnow', 'iceShell'] }, slots: [['sniper', 6], ['shield', 8], ['thrower', 21], ['healer', 5], ['shovel', 9]] },
-  { id: 'sled', name: '썰매 폭주', say: '던지는 사이 썰매가 들이받아요', hand: 2, flag: { big: 'vanguard', small: ['firstSnow', 'iceShell'] }, slots: [['sled', 14, undefined, ['spur']], ['thrower', 24], ['shield', 6], ['healer', 6]] },
+  { id: 'sled', name: '썰매 폭주', say: '던지는 사이 썰매가 들이받아요', hand: 2, flag: { big: 'vanguard', small: ['firstSnow', 'iceShell'] }, slots: [['sled', 14, undefined, ['spur']], ['thrower', 19], ['shield', 6], ['healer', 6], ['blower', 2]] },
   { id: 'spy', name: '몰래 폭탄', say: '숨어들어 진형을 흔들어요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['scout', 5], ['shovel', 8, undefined, ['shovelSlide']], ['thrower', 18], ['healer', 5], ['shield', 14]] },
   { id: 'hero', name: '눈토끼 대장', say: '토끼 영웅이 뛰어들어 휩쓸어요', hand: 3, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['rabbitHero', 1, ['hopSlam', 'ballKick', 'earSpin']], ['thrower', 18], ['shield', 4], ['healer', 4], ['shovel', 6]] }
 ];
