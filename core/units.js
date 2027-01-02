@@ -148,19 +148,20 @@
       minSpeed10: 30,         // 속도 3.0 미만은 충돌이 아니다
       dmgDiv: 10,             // 기본 피해 = 충격량 ÷ 10
       blockDmgDiv: 20,        // 막혔을 때 상대가 받는 기본 피해 = 충격량 ÷ 20
-      passKnockMul: 2,        // 뚫을 때 밀림 = 2 × 충격량 ÷ 무게 ÷ 100 칸
+      passKnockMul: 5,        // 뚫을 때 밀림 = 이 값 × 충격량 ÷ 무게 ÷ 100 칸
       knockDiv: 100,
-      knockMax: 4,            // 밀림 최대 4칸
+      knockMax: 7,            // 밀림 최대(칸)
       passStunDiv: 5,         // 뚫을 때 멈칫 = 충격량 ÷ (5 × 무게)
       blockStunDiv: 10,       // 막혔을 때 상대 멈칫 = 충격량 ÷ (10 × 무게)
       stunMax: 30,
       noAccelSteps: 15,       // 충돌 뒤 이 스텝 동안 가속 0
-      window: 45,             // 첫 충돌부터 이 스텝 동안만 더 들이받을 수 있다
-      floorSpeed: 2.4,        // 뚫는 동안 속도는 이 아래로 떨어지지 않는다(빠져나갈 힘)
+      dragPer: 200,           // 뚫을 때 상대의 무게가 썰매를 늦추는 정도(‰). 낮을수록 줄을 깊이 뚫는다
+      window: 75,             // 첫 충돌부터 이 스텝 동안만 더 들이받을 수 있다
+      floorSpeed: 3.5,        // 뚫는 동안 속도는 이 아래로 떨어지지 않는다(빠져나갈 힘)
       clearSteps: 90,         // 첫 충돌 뒤 헤치고 나갈 수 있는 최대 시간
-      tiredSteps: 240,        // 지침: 이 스텝 동안 충돌 불가·속도 제한
+      tiredSteps: 140,        // 지침: 이 스텝 동안 충돌 불가·속도 제한
       tiredSpeed: 3.3,        // 지친 썰매의 최고 속도
-      exitDist: 6,            // 마지막으로 닿은 적을 지나 이만큼 더 나아간 뒤 돈다
+      exitDist: 9,            // 마지막으로 닿은 적을 지나 이만큼 더 나아간 뒤 돈다
       lockDist: 3,            // 대상에 이만큼 다가가면 돌격 방향이 굳는다
       minRun: 3.5,            // 자동 돌격은 이 거리 이상 떨어진 적을 고른다
       bounceDiv: 300,         // 막혔을 때 썰매가 튕기는 거리 = 충격량 ÷ 300 칸
@@ -168,6 +169,11 @@
       selfStunMax: 30,
       selfDmgDiv: 30,         // 막혔을 때 썰매가 받는 피해 = 충격량 ÷ 30
       bumpMinKnock: 1.0,      // 예정 밀림이 이 이상인 눈사람이 뒤 아군에 닿으면 부딪힘
+      partPer: 1000,          // 가르기: 밀림의 방향에 섞는 옆쪽 몫(‰). 클수록 줄이 양옆으로 갈라져 길이 열린다
+      passOnPer: 900,         // 도미노: 밀려난 병사가 아군에 부딪히면 남은 밀림의 이만큼(‰)을 그 아군이 이어받는다. 무거운 몸은 덜 받는다
+      shrugStun: 12,          // 기세: 방향이 굳은 돌격과 뚫는 동안 이 스텝까지의 멈칫에는 서지 않는다
+      shrugKnock: 1,          // 기세: 이 칸까지의 밀림에도 서지 않는다
+      passOnMin: 0.3,         // 이어받는 밀림이 이보다 짧으면 거기서 그친다(칸)
       returnMargin: 5,        // 복귀 길은 적 무리 가장자리에서 이만큼 떨어져 돈다
       homeRadius: 2           // 돌아갈 자리에서 이 거리 안에 오면 멈춘다
     },
@@ -528,7 +534,7 @@
       skillSlots: 1, equipped: ['spur'],
       runes: [
         { id: 'steelSled', name: '쇠날 썰매', use: '무거워져 잘 뚫는다. 빨라지는 데 오래 걸린다', good: '방패 줄 뚫기, 큰 몸 밀기', bad: '짧은 거리, 구덩이', set: { 'body.weight': 6, 'body.accel': 2.2 } },
-        { id: 'lightSled', name: '가벼운 썰매', use: '금방 빨라지고 금방 다시 달린다. 가벼워서 잘 막힌다', good: '뒷줄을 여러 번 찌르기', bad: '방패 줄', set: { 'body.weight': 4.5, 'body.accel': 4.5, 'tiredSteps': 150 } }
+        { id: 'lightSled', name: '가벼운 썰매', use: '금방 빨라지고 금방 다시 달린다. 가벼워서 잘 막힌다', good: '뒷줄을 여러 번 찌르기', bad: '방패 줄', set: { 'body.weight': 4.5, 'body.accel': 4.5, 'tiredSteps': 90 } }
       ],
       packs: [{ name: '한 방에 뚫기', skills: ['spur'], runes: ['steelSled'] }, { name: '여러 번 찌르기', skills: ['spur'], runes: ['lightSled'] }],
       skills: [

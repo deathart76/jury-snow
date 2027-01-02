@@ -291,6 +291,8 @@
   const AIMED = { bigIcicle: 1, weakIcicle: 1, deepThorn: 1, gunslinger: 1 };   // 적을 찍어 곧게 쏘는 스킬(연막에 막힌다)
   const SONG = { chargeDrum: 1, holdDrum: 1 };   // 가락(치는 동안 둘레 아군이 받는 것)
   // 돌격 가락을 받은 병사는 밀림·멈칫이 없다. 버팀 가락은 받는 순간 풀어 줄 뿐이다
+  // 기세: 방향이 굳은 돌격과 뚫기. 이 동안 썰매는 작은 멈칫과 작은 밀림에 서지 않는다(12.3절)
+  function rushing(u) { return !!u.ramHits && (u.plow || u.rp === 'line'); }
   function steady(u) { return u.drumT > 0 && !u.drumP.cut; }
   const DRUM = { chargeDrum: 1, dreadDrum: 1, holdDrum: 1, offbeat: 1 };   // 북으로 치는 스킬. 저절로는 한 번에 하나씩
   // 저절로 쓰는 스킬이 나가는 때(builds.md 2.1절). 쓸 대상 번호(대상이 없는 스킬은 자기 번호)나 -1 을 돌려준다
@@ -3054,8 +3056,11 @@
       if (u.rp === 'return') {
         if (u.hT <= this.now) { const h = this.rally(u); u.hx = h ? h.x : u.rsx; u.hy = h ? h.y : u.rsy; u.hT = this.now + 30; }
         if (u.way && len(u.way.x - u.x, u.way.y - u.y) <= 2) u.way = null;
-        if (spent && u.way) { this.goTo(u, u.way.x, u.way.y, false); return true; }
-        if (spent && len(u.hx - u.x, u.hy - u.y) > Q.homeRadius) { this.goTo(u, u.hx, u.hy, true); return true; }
+        // 다 쉬었어도 찍어 준 적이 달릴 거리보다 가까우면 더 물러난다. 적 속에 서서 박치기만 하지 않게
+        const foe = !spent && mode === 'attack' ? this.foeOf(u.order.type === 'wall' ? u.order.wall : u.order.target) : null;
+        const back = spent || !!foe && foe.alive && edge(u, foe) < Q.minRun;
+        if (back && u.way) { this.goTo(u, u.way.x, u.way.y, false); return true; }
+        if (back && len(u.hx - u.x, u.hy - u.y) > Q.homeRadius) { this.goTo(u, u.hx, u.hy, true); return true; }
         u.rp = 'rest';
       }
       if (u.rp === 'rest') {
@@ -3151,10 +3156,11 @@
           if (v10 < Q.minSpeed10) continue;
           const P = u.body.weight * v10, stop = e.w >= u.body.weight;
           u.ramHits.set(e.id, this.now);
-          out.push({ u: u, e: e, P: P, nx: nx, ny: ny, stop: stop });
+          const side = wx * ny - wy * nx >= 0 ? 1 : -1, w = len(wx, wy) || 1;   // 달리는 쪽의 왼편과 오른편 가운데 그 적이 있는 편
+          out.push({ u: u, e: e, P: P, nx: nx, ny: ny, sx: -wy / w * side, sy: wx / w * side, stop: stop });
           this.markRam(u, e, wx, wy);
           if (stop) { blocked = true; this.ramStop(u, P, nx, ny); break; }
-          const k = u.body.weight / (u.body.weight + e.w);
+          const k = u.body.weight / (u.body.weight + e.w * Q.dragPer / 1000);
           u.vx *= k; u.vy *= k; u.noAccel = Q.noAccelSteps;
         }
         if (blocked) continue;
@@ -3181,10 +3187,10 @@
     ramStop(u, P, nx, ny) {
       const Q = this.R.ram;
       u.vx = u.vy = 0; u.plow = false; u.tiredNext = true;
+      if (u.rp === 'line' || u.rp === 'run') this.sledBack(u);   // 먼저 돌격을 접어야 튕겨 난다(기세에 막히지 않게)
       this.setStun(u, Math.min(Q.selfStunMax, Math.floor(P / Q.selfStunDiv)), true);
       this.push(u, -nx, -ny, P / Q.bounceDiv);
       u.pd += Math.floor(P / Q.selfDmgDiv) * 10;
-      if (u.rp === 'line' || u.rp === 'run') this.sledBack(u);
       this.ev({ k: 'ramStop', id: u.id, P: P });
     }
 
@@ -3213,8 +3219,8 @@
         const knock = Math.min(Q.knockMax, (h.stop ? 1 : Q.passKnockMul) * P / e.w / Q.knockDiv);
         const stun = Math.min(Q.stunMax, Math.floor(P / ((h.stop ? Q.blockStunDiv : Q.passStunDiv) * e.w)));
         this.setStun(e, stun, false);
-        this.push(e, h.nx, h.ny, knock);
-        if (knock >= Q.bumpMinKnock) e.forced.bump = { base: base / 2, stun: Math.floor(stun / 2), src: u };
+        this.push(e, h.nx + h.sx * Q.partPer / 1000, h.ny + h.sy * Q.partPer / 1000, knock);
+        if (knock >= Q.bumpMinKnock) e.forced.bump = { base: base / 2, stun: Math.floor(stun / 2), src: u, pass: Q.passOnPer };
       }
     }
 
@@ -3316,16 +3322,20 @@
     }
     // 미끄러지다 닿았는지는 모두 움직인 다음에 한꺼번에 본다. 움직이는 대로 보면 나중에 움직이는 편이 늘 먼저 때린다
     endSlides() {
-      const L = this.slid;
+      const L = this.slid, pushes = [];
       this.slid = [];
       for (const o of L) if ((o.stop || o.f.left <= 0) && o.u.forced === o.f) o.f.done = true;   // 부딪힘을 보기 전에 먼저 적는다. 앞 차례의 부딪힘이 멈칫을 걸어도 병사 번호에 따라 달라지지 않게
       for (const o of L) {
         const u = o.u, f = o.f;
         let stop = o.stop;
-        if (!stop && f.bump) stop = this.bumpFriend(u, f);
+        if (!stop && f.bump) stop = this.bumpFriend(u, f, pushes);
         if (!stop && f.kind === 'slide') stop = this.slideHit(u, f);
         if ((stop || f.left <= 0) && u.forced === f) { f.done = true; u.forced = null; if (f.over) u.air = u.under > 0; }   // done: 엔진이 제 힘으로 끝낸 미끄러짐(다 갔거나 막혔다). 멈칫이나 밀림에 끊긴 것과 가릴 때 본다
       }
+      // 도미노: 부딪힌 아군이 남은 밀림을 이어받는다. 여럿이 한 병사를 밀면 가장 센 것만(병사 번호에 따라 달라지지 않게 한꺼번에)
+      const top = new Map();
+      for (const p of pushes) { const q = top.get(p.o); if (!q || p.dist > q.dist) top.set(p.o, p); }
+      for (const [o, p] of top) { if (!o.alive || o.forced) continue; this.push(o, p.dx, p.dy, p.dist); o.forced.bump = { base: 0, stun: 0, src: p.src, pass: p.pass }; this.ev({ k: 'domino', id: o.id, x: o.x, y: o.y }); }
     }
 
     landLeap(u, p) {
@@ -3358,13 +3368,17 @@
     }
 
     // 밀려나다 뒤 눈사람과 부딪힘(12.5절)
-    bumpFriend(u, f) {
+    bumpFriend(u, f, pushes) {
       for (const o of this.bodies) {
         if (o === u || o.team !== u.team || o.under > 0 || edge(u, o) > 0) continue;
         if ((o.x - u.x) * f.dx + (o.y - u.y) * f.dy <= 0) continue;
         const b = f.bump, s = b.src;
         if (b.base > 0) this.addDamage(o, this.harm(s, o, b.base, 'impact', this.dmgBuff(s), false, 1, 1), s, 'bump');
-        if (o.stun <= 0 && o.immune <= 0) this.setStun(o, b.stun, false);
+        if (b.pass > 0 && o.immune <= 0 && !steady(o) && !o.air) {
+          const dist = len(f.dx, f.dy) * f.left * b.pass / 1000 * Math.min(1, u.w / o.w);
+          if (dist >= this.R.ram.passOnMin) pushes.push({ o: o, dx: f.dx, dy: f.dy, dist: dist, src: s, pass: b.pass });
+        }
+        if (b.stun > 0 && o.stun <= 0 && o.immune <= 0) this.setStun(o, b.stun, false);
         return true;
       }
       return false;
@@ -4528,7 +4542,7 @@
     // ───────── 상태 효과(10절) ─────────
     setStun(v, n, force) {
       if (v.under > 0) return;
-      if (n <= 0 || (!force && ((v.air && v.forced && v.forced.kind === 'leap') || v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v)))) return;
+      if (n <= 0 || (!force && ((v.air && v.forced && v.forced.kind === 'leap') || v.stun > 0 || v.immune > 0 || v.bladeT > 0 || steady(v) || (rushing(v) && n <= this.R.ram.shrugStun)))) return;
       this.dropWindup(v, 'half');
       v.stun = n; v.stunLen = n; v.vx = v.vy = 0;
       if (v.forced && (v.forced.kind === 'slide' || v.forced.kind === 'leap')) { v.forced = null; v.air = false; }
@@ -4546,6 +4560,7 @@
     push(v, dx, dy, dist, steps) {
       if (v.under > 0) return;
       if (v.air && v.forced && v.forced.kind === 'leap') return;   // 높이 뛴 영웅은 땅에서 밀고 당기는 것에 안 걸린다
+      if (rushing(v) && dist <= this.R.ram.shrugKnock) return;
       const d = len(dx, dy) || 1, n = steps || this.R.status.knockSteps;
       v.air = false;
       v.forced = { kind: 'knock', dx: dx / d * dist / n, dy: dy / d * dist / n, left: n, bump: 0 };

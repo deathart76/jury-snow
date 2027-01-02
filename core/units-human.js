@@ -107,8 +107,8 @@
       packs: [{ name: '형제 돌진', skills: ['broDash'], runes: [null] }],
       skills: [
         // 손으로 겨눠 쓴다. 고른 쪽으로 dist 칸 밀고 나가며 닿은 적을 앞으로 밀친다(방패 밀기와 같은 길). 무게가 maxWeight 를 넘으면 멈춘다. 달리는 중이면 멈춘 뒤에 나간다
-        { id: 'broDash', name: '형제 돌진', use: '고른 쪽으로 다시 밀고 나가 적을 밀친다. 붙잡혀 섰을 때 뚫고 나가거나 사수에게 뛰어들 때', cast: 'dir', who: 'one', windup: 6, cooldown: 420, bot: { every: 300, line: { reach: 6, half: 0.8, least: 100 } },
-          p: { dist: 6, speed: 10, width: 1.6, dtype: 'impact', damage: 14, knock: 1.2, stun: 10, maxWeight: 5 } }   // width 는 화면이 겨누는 줄을 그릴 때 읽는다(판정은 몸으로 한다)
+        { id: 'broDash', name: '형제 돌진', use: '고른 쪽으로 다시 밀고 나가 적을 밀친다. 붙잡혀 섰을 때 뚫고 나가거나 사수에게 뛰어들 때', cast: 'dir', who: 'one', windup: 6, cooldown: 420, bot: { every: 300, line: { reach: 9, half: 0.8, least: 100 } },
+          p: { dist: 9, speed: 11, width: 1.6, dtype: 'impact', damage: 14, knock: 2.5, stun: 10, maxWeight: 5 } }   // width 는 화면이 겨누는 줄을 그릴 때 읽는다(판정은 몸으로 한다)
       ]
     },
     // 고유: 제설차. 닿는 적의 장판과 벽을 치우고 지나간 길에서 아군이 빨라진다(눈굴리기 대장과 닮은 값과 몸)
