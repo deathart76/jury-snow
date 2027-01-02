@@ -654,7 +654,7 @@
     for (let i = 0; i < 6; i++) { const c = i / 6 * PI * 2 + time * 0.35, w = (time * 0.6 + i / 6) % 1, s = 0.13 * Math.sin(w * PI); fx(tory ? 'cross' : 'ball', x + Math.cos(c) * radius * 0.82, 0.15 + w * 0.7, z + Math.sin(c) * radius * 0.82, tory ? s : s * 0.6, hex, [0, 90, 0]); }
   };
 
-  const BASE = { heroSakbi: { monkey: { type: 'heroSakbiMonkey', scale: 1.25 } }, heroTory: { mom: { type: 'heroToryMom', scale: 1.14 } } };
+  const BASE = { heroSakbi: { monkey: { type: 'heroSakbiMonkey', scale: 1.4 } }, heroTory: { mom: { type: 'heroToryMom', scale: 1.14 } } };
   const look = (type, heroOn) => (BASE[type] && BASE[type][heroOn]) || { type, scale: 1 };
   window.SnowHeroModels = {
     IDS: ['hatHero', 'heroUju', 'heroDanmi', 'heroBeji', 'heroSakbi', 'heroTory', 'heroKim'],

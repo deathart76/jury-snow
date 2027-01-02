@@ -51,16 +51,16 @@
     }),
     // 아주 빠르고 평타는 약하다. 맞아 주면서 비대위의 토끼로 되받아친다
     hero({
-      id: 'heroUju', no: 319, name: '우주리', persona: 'uju', body: { hp: 1200, speed: 7.2, accel: 40, line: 0 },
-      attack: { kind: 'melee', dtype: 'impact', damage: 35, range: 0.5, cooldown: 24, windup: 5, backswing: 6, acquire: 7, prefer: 'near', onHit: { knock: 0.2, stun: 4 } },
-      regen: { every: 30, permille: 7 },   // 1초마다 최대 체력의 0.7%. 새싹의 뿌리(6~10‰)와 봄비(18‰)보다 작다
+      id: 'heroUju', no: 319, name: '우주리', persona: 'uju', body: { hp: 1200, speed: 7.3, accel: 40, line: 0 },
+      attack: { kind: 'melee', dtype: 'impact', damage: 37, range: 0.5, cooldown: 24, windup: 5, backswing: 6, acquire: 7, prefer: 'near', onHit: { knock: 0.2, stun: 4 } },
+      regen: { every: 30, permille: 8 },   // 1초마다 최대 체력의 0.8%. 새싹의 뿌리(6~10‰)와 봄비(18‰)보다 작다
       // dur 동안 cut(‰) 만큼 덜 맞는다. 때린 적이 몸 가장자리에서 reach 칸 안이면 쉬지 않는 토끼 하나가 fly 스텝 뒤에 친다. 그 토끼는 rest 스텝을 쉰다
       skill: { id: 'escort', name: '비대위', use: '회색 토끼 여섯이 둘레를 지킨다. 덜 맞고, 가까이서 때린 적을 되받아친다. 적 한가운데서 맞아 줄 때', cast: 'instant', who: 'one', windup: 4, cooldown: 780, bot: { crowd: { radius: 3, reach: 3.5, least: 120 } },
-        p: { dur: 240, cut: 500, count: 6, reach: 3.5, rest: 50, fly: 6, dtype: 'impact', damage: 30, knock: 0.6, stun: 6 } },
+        p: { dur: 240, cut: 500, count: 6, reach: 5, rest: 46, fly: 6, dtype: 'impact', damage: 33, knock: 0.6, stun: 6 } },
       more: [
         // 용기의 물약: dur 동안 걸음 ×speedPermille, 공격 재사용이 haste(‰) 만큼 더 돌고, cut(‰) 만큼 덜 맞는다(dur 과 cut 은 사용자가 정한 값)
         { id: 'bravePotion', name: '용기의 물약', use: '파랗고 투명한 물약을 마셔 한동안 빨리 걷고 빨리 치고 덜 아프게 맞는다. 적 한가운데로 뛰어들기 앞서', cast: 'instant', who: 'one', windup: 9, cooldown: 750, bot: { crowd: { radius: 3, reach: 6, least: 120 } },
-          p: { dur: 300, speedPermille: 1250, haste: 350, cut: 200 } },
+          p: { dur: 300, speedPermille: 1400, haste: 380, cut: 200 } },
         // 안티프리즈: dur 동안 느려짐·시림·눈투성이가 안 걸리고(걸려 있던 것도 풀린다) 눈폭풍 속에서도 안 아프다
         { id: 'antifreeze', name: '안티프리즈', use: '한동안 추위를 타지 않는다. 느려지지도 얼지도 않고 눈보라 속도 걸어 다닌다. 눈보라로 돌아가 뒤를 칠 때', cast: 'instant', who: 'one', windup: 4, cooldown: 600, bot: { cold: true },
           p: { dur: 300 } }
@@ -69,10 +69,10 @@
     // 둘레 버프. 곁의 아군(자신 포함)이 늘 조금 세고 빠르다
     hero({
       id: 'heroDanmi', no: 320, name: '단미', persona: 'danmi', body: { hp: 1080, speed: 4 }, attack: ball(62, 6, 24),
-      aura: { radius: 5, give: 315, speedPermille: 1100 },
+      aura: { radius: 5.5, give: 350, speedPermille: 1110 },
       // 겨눈 쪽으로 길이 len, 너비 width 의 띠. lead 스텝 뒤부터 rows 줄이 every 스텝마다 앞에서 차례로, 한 줄에 양옆으로 side 칸 벌어진 둘씩 떨어진다. lock 스텝 안에는 한 적이 한 번만 맞는다
       skill: { id: 'chestnut', name: '단밤투하', use: '고른 쪽의 넓은 띠에 밤이 앞에서부터 차례로 떨어진다. 줄지어 오거나 자리 잡은 적에게', cast: 'dir', who: 'one', windup: 8, cooldown: 480, bot: { line: { reach: 16, half: 2.2, least: 160 } },
-        p: { len: 16, width: 4.8, lead: 18, rows: 9, every: 4, side: 1.1, rIn: 0.7, rOut: 1.3, lock: 9, dtype: 'impact', damage: 100, knock: 0.6, stun: 10, backswing: 10 } },
+        p: { len: 16, width: 4.8, lead: 18, rows: 9, every: 4, side: 1.1, rIn: 0.7, rOut: 1.3, lock: 9, dtype: 'impact', damage: 105, knock: 0.6, stun: 10, backswing: 10 } },
       more: [
         // 겉날개: 고른 자리로 초당 fly 칸씩 난다(병사·눈벽·바위를 넘는다). 나는 동안 이동 명령으로 방향을 바꿀 수 있고, 닿거나 dur 이 지나면 내려앉는다. 나는 동안은 던지지 못한다(dur 과 재사용은 사용자가 정한 값)
         { id: 'elytra', name: '겉날개', use: '등에 겉날개를 달고 아주 먼 자리까지 단숨에 날아간다. 나는 동안에도 이동 명령으로 방향을 바꾼다. 멀리 돌아가 뒷줄을 치거나 위험할 때 빠질 때', cast: 'point', who: 'one', range: 36, clamp: true, windup: 6, cooldown: 300, bot: { travel: { far: 12 } },
@@ -104,26 +104,26 @@
       id: 'heroSakbi', no: 322, name: '삭비', persona: 'sakbi', body: { hp: 1050, speed: 5.2, accel: 34, line: 0 }, attack: swing(62, 0.5, 22),
       // dur 동안 몸(size ‰)과 무게(weight ‰)와 피해(give ‰)가 커지고 걷기가 뛰기가 된다: hop 칸까지 flight 스텝에 뛰고 rest 스텝 쉰다. least 칸보다 가까우면 걷는다
       skill: { id: 'monkey', name: '삭숭이', use: '잠깐 몸이 커지고 세지며 깡충깡충 뛰어다닌다. 병사와 눈벽을 넘어 뒷줄로 뛰어들 때', cast: 'instant', who: 'one', windup: 4, cooldown: 360, bot: { crowd: { radius: 4, reach: 7, least: 110 } },
-        p: { dur: 180, give: 350, cut: 300, size: 1250, weight: 1500, hop: 3.4, least: 0.9, flight: 12, rest: 3 } },
+        p: { dur: 195, give: 500, cut: 320, size: 1400, weight: 1700, hop: 4.6, least: 0.9, flight: 12, rest: 3 } },
       more: [
         // 시그댄스: dur 동안 제자리에서 춤춘다(걷지도 치지도 않는다). 춤추는 동안 radius 칸 안에 있던 아군은 그 뒤로 heat 스텝 동안 공격 재사용이 haste(‰) 만큼 더 돈다(heat 은 사용자가 정한 값). 이동 명령이나 멈칫에 춤이 그친다
-        { id: 'sigDance', name: '시그댄스', use: '제자리에서 신나게 춤을 춰 둘레 아군을 후끈하게 만든다. 후끈한 아군은 춤이 끝난 뒤에도 한동안 더 빨리 던지고 친다. 우리 줄 한가운데에서', cast: 'instant', who: 'one', windup: 6, cooldown: 660, bot: { crowd: { radius: 6, reach: 9, least: 150, pals: 5 } },
+        { id: 'sigDance', name: '시그댄스', use: '제자리에서 신나게 춤을 춰 둘레 아군을 후끈하게 만든다. 후끈한 아군은 춤이 끝난 뒤에도 한동안 더 빨리 던지고 친다. 우리 줄 한가운데에서', cast: 'instant', who: 'one', windup: 6, cooldown: 620, bot: { crowd: { radius: 6, reach: 9, least: 150, pals: 5 } },
           p: { dur: 90, heat: 300, radius: 6.5, haste: 800 } },
         // 이끼야: 선 자리에 dur 동안 네잎클로버 밭(장판)을 깐다. 안의 아군은 give(‰) 만큼 더 아프게 친다
-        { id: 'cloverField', name: '이끼야', use: '둘레에 초록 네잎클로버 밭을 넓게 깐다. 밭 위의 아군은 더 아프게 친다. 싸울 자리를 정했을 때', cast: 'instant', who: 'one', windup: 9, cooldown: 660, bot: { crowd: { radius: 6, reach: 9, least: 150, pals: 5 } },
-          p: { radius: 6.5, dur: 300, give: 400, backswing: 6 } }
+        { id: 'cloverField', name: '이끼야', use: '둘레에 초록 네잎클로버 밭을 넓게 깐다. 밭 위의 아군은 더 아프게 친다. 싸울 자리를 정했을 때', cast: 'instant', who: 'one', windup: 9, cooldown: 620, bot: { crowd: { radius: 6, reach: 9, least: 150, pals: 5 } },
+          p: { radius: 6.5, dur: 300, give: 430, backswing: 6 } }
       ]
     }),
     // 둘레 아군이 늘 조금씩 낫는다
     hero({
       id: 'heroTory', no: 323, name: '토랴몽', persona: 'tory', body: { hp: 1080, speed: 4 }, attack: ball(38, 5.5, 24),
-      aura: { radius: 4.5, every: 30, healPermille: 14 },   // every 스텝마다 최대 체력의 healPermille(‰)
-      skill: { id: 'mom', name: '엄마', use: '일정 시간 더 아프게 치고 빨라지고 덜 맞는다. 앞에 나서서 버틸 때', cast: 'instant', who: 'one', windup: 4, cooldown: 810, bot: { crowd: { radius: 5, reach: 7, least: 150 } },
+      aura: { radius: 5.5, every: 30, healPermille: 16 },   // every 스텝마다 최대 체력의 healPermille(‰)
+      skill: { id: 'mom', name: '엄마', use: '일정 시간 더 아프게 치고 빨라지고 덜 맞는다. 앞에 나서서 버틸 때', cast: 'instant', who: 'one', windup: 4, cooldown: 750, bot: { crowd: { radius: 5, reach: 7, least: 150 } },
         p: { dur: 270, give: 450, cut: 350, speedPermille: 1300 } },
       more: [
         // 수박아: 수박이 dur 동안 커다란 아이가 되어 스스로 싸운다. 가까운 적에게 걸어가(speed) every 스텝마다 앞을 크게 휩쓴다(radius). 아이는 안 맞는다. 적이 없으면 토랴몽을 따라다닌다
         { id: 'melonKid', name: '수박아', use: '들고 있던 수박이 수박껍질 모자를 쓴 커다란 아이로 변해 한동안 함께 싸운다. 앞줄이 모자랄 때', cast: 'instant', who: 'one', windup: 12, cooldown: 900, bot: { crowd: { radius: 4, reach: 9, least: 120 } },
-          p: { dur: 300, speed: 4.4, size: 0.8, seek: 12, reach: 0.6, radius: 1.3, windup: 9, every: 30, dtype: 'impact', damage: 34, knock: 1.1, stun: 9, backswing: 6 } },
+          p: { dur: 300, speed: 5.4, size: 0.8, seek: 12, reach: 0.6, radius: 1.3, windup: 9, every: 30, dtype: 'impact', damage: 37, knock: 1.2, stun: 9, backswing: 6 } },
         // 언니같은 막내: dur 동안 늘 있는 치유(aura)의 넓이가 아홉 배(반지름 wide 배)가 된다(dur 과 아홉 배는 사용자가 정한 값)
         { id: 'wideCare', name: '언니같은 막내', use: '한동안 둘레를 낫게 하는 힘이 훨씬 멀리까지 닿는다. 아군이 넓게 퍼져 다쳤을 때', cast: 'instant', who: 'one', windup: 4, cooldown: 900, bot: { crowd: { radius: 6, reach: 12, least: 150, pals: 4 } },
           p: { dur: 450, wide: 3 } }

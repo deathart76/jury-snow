@@ -138,7 +138,7 @@
     // 고유: 걸어가 뿌리내리면 그 둘레가 작은 캠프가 된다(되살리기는 넣지 않았다)
     {
       id: 'elderTree', no: 106, name: '어미 나무', tier: 1, price: 260, hand: 2, tribe: 'sprout', group: 'own',
-      body: { size: 'L', radius: 0.85, weight: 12, hp: 546, armor: 1, speed: 1.44, accel: 5, sight: 7, line: 0, slides: false },
+      body: { size: 'L', radius: 0.85, weight: 12, hp: 464, armor: 1, speed: 1.44, accel: 5, sight: 7, line: 0, slides: false },   // 546 에서 15% 내렸다(같은 값의 부대보다 너무 세서. 한 그루·세 그루 512판에 승률 −8.6)
       attack: { kind: 'sweep', dtype: 'impact', damage: 18, range: 0.8, cooldown: 45, windup: 14, backswing: 12,
         radius: 1.4, acquire: 5, prefer: 'near', onHit: { knock: 0.8, stun: 8 } },
       root: { after: 45, weightMult: 8, regenEvery: 30, regenPermille: 6, uproot: 60, zone: { kind: 'grove', radius: 4 } },
