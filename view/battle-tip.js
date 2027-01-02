@@ -26,7 +26,7 @@
     box.style.left = `${G.clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)}px`; box.style.top = `${Math.max(6, Math.min(y, innerHeight - h - 6))}px`;
   }
   function over(target) {
-    const got = read(target); if (got && got[0] === on) return; hide(); if (!got || !got[1]) return; on = got[0]; const fight = !!on.closest('#hud'); // 싸우는 중에는 스쳐 지나갈 때 뜨지 않게 조금 기다린다
+    const got = read(target); if (got && got[0] === on) return; hide(); if (!got || !got[1]) return; on = got[0]; const ask = on.classList.contains('ask'), fight = !ask && !!on.closest('#hud'); /* 스킬 칸의 ? 는 설명을 보려고 가리킨 것이라 바로 뜬다 */ // 싸우는 중에는 스쳐 지나갈 때 뜨지 않게 조금 기다린다
     timer = setTimeout(() => { if (on === got[0] && on.isConnected && !(G.Input.aim && fight)) show(on, got[1]); }, fight ? 280 : 60);
   }
   // 가만히 둔 마우스 밑으로 단추가 온 것은 가리킨 것이 아니다
@@ -36,7 +36,7 @@
   });
   addEventListener('pointerover', (e) => { if (e.pointerType === 'touch' || (e.clientX === mx && e.clientY === my)) return; over(e.target); });
   addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches(':focus-visible') && !document.getElementById('setup').hidden) over(e.target); });
-  addEventListener('pointerdown', (e) => { mx = e.clientX; my = e.clientY; hide(); }, true); addEventListener('keydown', hide, true); addEventListener('blur', hide); document.addEventListener('scroll', hide, true); document.addEventListener('mouseleave', hide);
+  addEventListener('pointerdown', (e) => { mx = e.clientX; my = e.clientY; hide(); if (e.target.classList && e.target.classList.contains('ask')) over(e.target); }, true); addEventListener('keydown', hide, true); addEventListener('blur', hide); document.addEventListener('scroll', hide, true); document.addEventListener('mouseleave', hide);
   setInterval(() => { if (on && (!on.isConnected || on.hidden)) hide(); }, 200);
   // 단추가 아닌 것(땅에 놓인 선물): 그 자리에 세워 둔 빈 요소 e 의 설명을 같은 상자로 띄운다. null 이면 거둔다
   let spot = null; const point = (e) => { if (!e) { if (spot && on === spot) hide(); spot = null; return; } hide(); on = spot = e; timer = setTimeout(() => { if (on === e && !G.Input.aim) show(e, e.tip()); }, 280); };

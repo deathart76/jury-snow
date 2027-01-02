@@ -156,7 +156,7 @@
   const leave = (ids) => { for (const id of ids) stalks.delete(id); for (const [k, q] of runs) { for (const j of q.jobs) j.ids = j.ids.filter((id) => !ids.includes(id)); q.jobs = q.jobs.filter((j) => j.ids.length); if (!q.jobs.length) runs.delete(k); } }; // 다른 명령을 받은 사람은 줄에서 빠진다
   I.step = () => { if (!live()) return; for (const key of Array.from(runs.keys())) pump(key); creep(); march(); idle(); };
   // 단추: 왼쪽 = 글쇠와 같은 일, 오른쪽이나 구석의 '자동' 표시 = 저절로 쓰기 켬/끔
-  I.bindSkill = (el, n) => { el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') I.peek = n; }); el.addEventListener('pointerleave', () => { if (I.peek === n) I.peek = -1; }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); I.shift = e.shiftKey; if (e.button === 2 || (e.button === 0 && e.target.classList.contains('auto'))) auto(n); else if (e.button === 0) cast(n); }); };
+  I.bindSkill = (el, n) => { el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') I.peek = n; }); el.addEventListener('pointerleave', () => { if (I.peek === n) I.peek = -1; }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); I.shift = e.shiftKey; if (e.target.classList.contains('ask')) return; /* 설명만 본다(battle-tip.js). 스킬은 나가지 않는다 */ if (e.button === 2 || (e.button === 0 && e.target.classList.contains('auto'))) auto(n); else if (e.button === 0) cast(n); }); };
   // 북처럼 겨누지 않고 둘레에 듣는 스킬이 지금 닿는 데: 칠 사람(엔진과 같은 기준으로 고른다)과 걸릴 병사. 단추에 마우스를 올린 동안만 보인다
   // 북 곁에 아군이 있는데 모두 못 듣는 때인가: 한 병사는 한 번에 한 가락만 듣고, 끝난 뒤에도 잠깐 쉰다. 가장 먼저 들을 병사까지 남은 초(on: 아직 듣는 중), 아니면 null
   I.deaf = (id) => {
