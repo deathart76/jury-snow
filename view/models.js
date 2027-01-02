@@ -402,8 +402,12 @@ window.SnowModels = (() => {
     const group = new T.Group(); scene.add(group);
     const shared = { uHeight: { value: 800 }, uLine: { value: lineWidth }, uLineMax: { value: 0.05 } };
     // 지형: 둥근 땅(x, z, 반지름, 비탈 너비)과 높이. 바닥에 까는 면은 꼭짓점마다 이 높이를 더해 땅을 따라 눕는다(셰이더의 공통 조각). 병사와 효과는 end 에서 한 번에 올린다
-    const LANDS = 16, land = { N: LANDS, uniforms: { uLand: { value: Array.from({ length: LANDS }, () => new T.Vector4()) }, uLandH: { value: new Float32Array(LANDS) }, uLandN: { value: 0 } },
-      glsl: `uniform vec4 uLand[${LANDS}]; uniform float uLandH[${LANDS}]; uniform int uLandN; float landH(vec2 p) { float z = 0.0; for (int i = 0; i < ${LANDS}; i++) { if (i >= uLandN) break; float d = length(p - uLand[i].xy) - uLand[i].z; if (d < uLand[i].w) z += d <= 0.0 ? uLandH[i] : uLandH[i] * (1.0 - d / uLand[i].w); } return z; }\n` };
+    // 네모난 땅(고지대와 비탈)은 (x0, z0, x1, z1)과 (h0, h1, 오르는 쪽: 0 없음 1 x 2 z). 겹치면 높은 쪽이고 둥근 땅의 합에 더한다. 엔진의 heightAt 과 같은 셈이다
+    // cut: 벼랑에 걸친 면은 꼭짓점 사이가 비스듬히 늘어진다. 조각 셰이더가 그 자리의 진짜 높이와 다른 곳을 버린다(landCut)
+    const LANDS = 16, SLABS = 12, slab = `uniform vec4 uSlab[${SLABS}]; uniform vec3 uSlabH[${SLABS}]; uniform int uSlabN; varying float vSlab; float slabH(vec2 p) { float t = 0.0; for (int i = 0; i < ${SLABS}; i++) { if (i >= uSlabN) break; vec4 s = uSlab[i]; if (p.x < s.x || p.x > s.z || p.y < s.y || p.y > s.w) continue; vec3 q = uSlabH[i]; float k = q.z > 1.5 ? (p.y - s.y) / (s.w - s.y) : q.z > 0.5 ? (p.x - s.x) / (s.z - s.x) : 0.0; t = max(t, q.x + (q.y - q.x) * k); } return t; }\n`;
+    const land = { N: LANDS, S: SLABS, uniforms: { uLand: { value: Array.from({ length: LANDS }, () => new T.Vector4()) }, uLandH: { value: new Float32Array(LANDS) }, uLandN: { value: 0 }, uSlab: { value: Array.from({ length: SLABS }, () => new T.Vector4()) }, uSlabH: { value: Array.from({ length: SLABS }, () => new T.Vector3()) }, uSlabN: { value: 0 } },
+      glsl: slab + `uniform vec4 uLand[${LANDS}]; uniform float uLandH[${LANDS}]; uniform int uLandN; float landH(vec2 p) { float z = 0.0; for (int i = 0; i < ${LANDS}; i++) { if (i >= uLandN) break; float d = length(p - uLand[i].xy) - uLand[i].z; if (d < uLand[i].w) z += d <= 0.0 ? uLandH[i] : uLandH[i] * (1.0 - d / uLand[i].w); } vSlab = slabH(p); return z + vSlab; }\n`,
+      cut: slab + 'void landCut(vec2 p) { if (uSlabN > 0 && abs(slabH(p) - vSlab) > 0.3) discard; }\n' };
     const inst = (geo, mat, n, order = 0) => { const m = new T.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.renderOrder = order; m.instanceMatrix.setUsage(T.DynamicDrawUsage); group.add(m); return m; };
     const materials = (defines, uniforms) => [
       new T.ShaderMaterial({ defines, uniforms, vertexShader: BODY_V, fragmentShader: BODY_F }),
@@ -434,13 +438,13 @@ window.SnowModels = (() => {
       const data = new Float32Array(cap * 8), tex = new T.DataTexture(data, 2, cap, T.RGBAFormat, T.FloatType), n = { value: 0 }, plain = new T.PlaneGeometry(2, 2).rotateX(-PI / 2), fine = new T.PlaneGeometry(2, 2, cut, cut).rotateX(-PI / 2), mesh = inst(plain, new T.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { uData: { value: tex }, uN: n, ...land.uniforms },
         vertexShader: land.glsl + 'varying vec2 vP; varying vec3 vC; flat varying int vI; void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); w.y += landH(w.xz); vP = w.xz; vC = instanceColor; vI = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: /* glsl */`
+        fragmentShader: land.cut + /* glsl */`
           precision highp sampler2D; uniform sampler2D uData; uniform int uN; varying vec2 vP; varying vec3 vC; flat varying int vI;
           float shade(int i) { // a = 가운데 x, z, 반지름, 진하기. b = 앞쪽 방향 x, z, 부채 끝의 반 너비(0 이면 원), 원이 옅어지기 시작하는 곳(0 이면 0.42)
             vec4 a = texelFetch(uData, ivec2(0, i), 0); vec2 d = (vP - a.xy) / a.z; if (dot(d, d) >= 1.0) return 0.0; vec4 b = texelFetch(uData, ivec2(1, i), 0); if (b.z <= 0.0) return a.w * (1.0 - smoothstep(b.w > 0.0 ? b.w : 0.42, 1.0, length(d)));
             float u = dot(d, b.xy), w = abs(d.x * b.y - d.y * b.x) * a.z / (b.z * mix(0.16, 1.0, sqrt(clamp(u, 0.0, 1.0)))); return a.w * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.6, 1.0, u)) * (1.0 - smoothstep(0.45, 1.0, w));
           }
-          void main() { float me = shade(vI); if (me < 0.004) discard; for (int i = 0; i < uN; i++) { if (i == vI) continue; float o = shade(i); if (o > me || (o == me && i < vI)) discard; } gl_FragColor = vec4(vC, me); }`,
+          void main() { landCut(vP); float me = shade(vI); if (me < 0.004) discard; for (int i = 0; i < uN; i++) { if (i == vI) continue; float o = shade(i); if (o > me || (o == me && i < vI)) discard; } gl_FragColor = vec4(vC, me); }`,
       }), cap, order);
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(T.DynamicDrawUsage);
       mesh.lay = (x, z, r, a, dx, dz, half, c, firm = 0) => { const i = mesh.count; if (i >= cap) return; data.set([x, z, r, a, dx, dz, half, firm], i * 8); mesh.instanceColor.setXYZ(i, c[0], c[1], c[2]); put(mesh, x, 0.006, z, r, 1); }; mesh.seal = () => { n.value = mesh.count; tex.needsUpdate = true; }; mesh.drape = (on) => { mesh.geometry = on ? fine : plain; }; return mesh;
