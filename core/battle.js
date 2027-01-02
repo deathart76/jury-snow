@@ -3305,6 +3305,7 @@
       return v;
     }
     bareSpeed(u) {
+      if (u.urged) return u.body.speed * this.R.guide.steal.urgeSpeed / 1000;
       if (!u.stealth) return u.body.speed;
       const T = u.def.stealth;
       if (u.winded > 0) return T.windedSpeed;
@@ -4945,6 +4946,7 @@
       if (this.opt.reserve) this.runReserve();
       if (this.opt.guide) for (const p of this.players) this.revive(p, this.units[p.guide]);
       for (const f of this.banners) this.stepFlag(f);
+      if (this.banners.length) for (const p of this.players) this.urgeGuide(p);
       if (this.R.hero.respawn) for (const u of this.units) if (u.canReturn && !u.alive) this.revive(this.players[u.owner], u);
     }
 
@@ -4952,6 +4954,29 @@
     flagOf(u) { return this.banners.find(function (f) { return f.state === 'held' && f.by === u.id; }) || null; }
     // 이 사람이 꽂아 캠프처럼 쓰는 깃발들
     posts(owner) { return this.banners.filter(function (f) { return f.state === 'up' && f.at === owner; }); }
+    // 제 캠프를 쓸 수 있나: 제 깃발이 제자리에 있을 때만. 빼앗긴 동안에는 길잡이만 나온다
+    campOpen(p) { const f = this.banners[p.id]; return !f || f.state === 'home'; }
+    // 깃발을 빼앗긴 사람의 예비대와 다시 나온 영웅·길잡이가 나올 데: 부대의 뒤, 거기가 막혔으면 부대 한가운데 병사의 곁. 깃발이 제자리이거나 싸우는 이가 없으면 null
+    armySide(p) {
+      if (this.campOpen(p)) return null;
+      const all = this.bodies.filter(function (u) { return u.owner === p.id && !(u.stealth && u.stealth.on); }), men = all.filter(function (u) { return !u.hero; }), own = men.length ? men : all;
+      if (!own.length) return null;
+      const rear = this.rearOf(p), m = this.centroid(own);
+      if (rear) return rear;
+      let mid = own[0], bd = Infinity;
+      for (const u of own) { const d = len(u.x - m.x, u.y - m.y); if (d < bd) { bd = d; mid = u; } }
+      const dx = p.camp.x - mid.x, dy = p.camp.y - mid.y, d = len(dx, dy) || 1;
+      return { x: mid.x + dx / d * 1.5, y: mid.y + dy / d * 1.5, rear: true };
+    }
+    // 진영이 하나도 없는 사람의 길잡이는 빠르고 튼튼하다. 체력은 비율을 지키며 늘고 준다
+    urgeGuide(p) {
+      const g = this.units[p.guide], on = !this.campOpen(p) && !this.posts(p.id).length;
+      if (!g || !!g.urged === on) return;
+      g.urged = on;
+      const was = g.maxHp;
+      if (on) { g.plainHp = was; g.maxHp = Math.floor(was * this.R.guide.steal.urgeHp / 1000); } else g.maxHp = g.plainHp;
+      if (g.alive) g.hp = Math.max(1, Math.floor(g.hp * g.maxHp / was));
+    }
     // 꽂을 수 있는 자리인가: 맵 안쪽, 바위에서 조금 떨어진 곳, 모든 캠프와 다른 깃발에서 떨어진 곳
     flagRoom(x, y, own) {
       const F = this.field, far = this.R.guide.steal.apart;
@@ -5016,8 +5041,8 @@
       }
       return best;
     }
-    // 캠프나 꽂은 깃발 가운데 가장 가까운 것까지의 거리
-    homeDist(p, x, y) { return this.posts(p.id).reduce(function (m, f) { return Math.min(m, len(x - f.x, y - f.y)); }, len(x - p.camp.x, y - p.camp.y)); }
+    // 쓸 수 있는 캠프나 꽂은 깃발 가운데 가장 가까운 것까지의 거리. 하나도 없으면 무한대
+    homeDist(p, x, y) { return this.posts(p.id).reduce(function (m, f) { return Math.min(m, len(x - f.x, y - f.y)); }, this.campOpen(p) ? len(x - p.camp.x, y - p.camp.y) : Infinity); }
 
     regen() {
       const C = this.R.camp;
@@ -5053,7 +5078,7 @@
     }
     revive(p, g) {
       if (g.alive || this.now < g.respawn || this.standing[p.team] === 0) return;
-      const at = this.postFor(p) || (g.hero && this.inRing(p)) || p.camp; g.alive = true; g.hp = g.maxHp; g.x = at.x; g.y = at.y;
+      const at = this.armySide(p) || this.postFor(p) || (g.hero && this.inRing(p)) || p.camp; g.alive = true; g.hp = g.maxHp; g.x = at.x; g.y = at.y;
       this.freshen(g);
       this.replaceOrder(g, { type: 'idle' });
       this.settle(g);
@@ -5114,7 +5139,7 @@
           const to = this.whereToJoin(p);
           for (const u of c.list) { if (u.again) this.wake(u); else if (V.latePermille) u.hp = Math.floor(u.maxHp * V.latePermille / 1000); }
           for (const u of c.list) { u.alive = true; u.inReserve = false; u.coming = false; }
-          const side = this.postFor(p) || this.rearOf(p) || this.sideDoor(p) || this.inRing(p);
+          const side = this.armySide(p) || this.postFor(p) || this.rearOf(p) || this.sideDoor(p) || this.inRing(p);
           this.place(c.list, p, null, side);
           this.refreshLive();
           const kinds = this.bySlot(c.list);
@@ -5322,7 +5347,7 @@
         decoys: this.decoys.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, team: o.team, look: o.look, until: o.until, dread: o.dread, dreadN: o.dreadN, mute: o.muteT, as: o.as }; }),
         rollers: this.rollers.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, dx: o.dx, dy: o.dy, r: o.r, to: o.to, left: o.dist - o.gone, speed: o.speed, team: o.team }; }),
         aims: this.aims().filter(function (a) { return a.team === team || self.foeOf(a.target).team === team; }), reserves: this.reserves(player), slams: this.slams().filter(function (q) { return !q.bore || q.team === team || self.seesPoint(team, q.x, q.y); }), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
-        gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, posts: this.posts(player).map(function (f) { return { x: f.x, y: f.y }; }), pileLeft: this.piles[player],
+        gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, campOpen: this.campOpen(p), posts: this.posts(player).map(function (f) { return { x: f.x, y: f.y }; }), pileLeft: this.piles[player],
         // 깃발: 제 깃발은 어디 있든 안다. 남의 것은 제자리이거나 보일 때만
         banners: this.banners.filter(function (f) { return f.team === team || f.state === 'home' || (f.by >= 0 && self.units[f.by].team === team) || (f.at >= 0 && self.players[f.at].team === team) || self.seesPoint(team, f.x, f.y); }).map(function (f) { return { owner: f.owner, team: f.team, x: f.x, y: f.y, state: f.state, by: f.by, at: f.at, who: f.who, work: f.work, ours: f.at >= 0 && self.players[f.at].team === team }; }),
         foeCamps: this.players.filter(function (o) { return o.team !== team; }).map(function (o) { return o.camp; }), flag: { x: this.field.flag[0], y: this.field.flag[1] },

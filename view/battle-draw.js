@@ -172,7 +172,7 @@
       // 룬: 첫눈 공격과 얼음 껍질이 깨짐은 소리로만 알린다(battle-runefx.js 가 큰 몸의 것만 그린다)
       case 'hot': if (see) G.sound('thump', vol * 0.6); return;
       case 'shellBreak': if (see) G.sound('ice', vol * 0.5); return;
-      case 'appear': if (u.hero) s.drop = now; else if (see) s.appear = now; if (u.hero && u.owner === V.player) { G.UI.toast(`${u.def.name}${iga(u.def.name)} ${G.Flags.place(x, y) || '캠프에'} 돌아왔어요!`); G.UI.herald(u.type, u.slot, '돌아왔어요!'); G.sound('hero'); V.arrive = { x, y, t: wall }; V.note(x, y, true); } return;
+      case 'appear': if (u.hero) s.drop = now; else if (see) s.appear = now; if (u.hero && u.owner === V.player) { G.UI.toast(`${u.def.name}${iga(u.def.name)} ${b.campOpen(b.players[V.player]) ? G.Flags.place(x, y) || '캠프에' : '부대 곁에'} 돌아왔어요!`); G.UI.herald(u.type, u.slot, '돌아왔어요!'); G.sound('hero'); V.arrive = { x, y, t: wall }; V.note(x, y, true); } return;
       case 'lead': G.UI.lead(e); return;
       case 'reserve': { // 예비대가 왔다. 상대 것은 숨은 정보라 알리지 않는다
         for (const id of e.ids) if (b.units[id].hero) V.units.get(id).drop = now; // 영웅은 하늘에서 뛰어내린다. 상대 영웅은 우리에게 보일 때만 그려진다

@@ -10,8 +10,8 @@
   X.start = (battle) => { b = battle; me = b.players[V.player].team; gone.clear(); rung.clear(); };
   X.room = (p) => { const g = b.units[b.players[V.player].guide]; return b.flagRoom(p.x, p.y, g && b.flagOf(g)); };
   X.held = () => { const g = b && b.units[b.players[V.player].guide]; return g ? b.flagOf(g) : null; };
-  // 가장 가까운 내 진영(캠프와 꽂은 깃발). 눈폭풍에 먹힌 깃발은 뺀다
-  X.home = (x, y) => { const s = b.storm(), c = b.players[V.player].camp; let best = c, d = Math.hypot(c.x - x, c.y - y); for (const f of list()) { const k = Math.hypot(f.x - x, f.y - y); if (f.state === 'up' && f.at === V.player && k < d && Math.hypot(f.x - s.x, f.y - s.y) < (s.next ? s.next.r : s.r) - 3) { best = { x: f.x, y: f.y }; d = k; } } return best; };
+  // 가장 가까운 내 진영(빼앗기지 않은 캠프와 꽂은 깃발). 눈폭풍에 먹힌 깃발은 뺀다
+  X.home = (x, y) => { const s = b.storm(), p = b.players[V.player], c = p.camp; let best = c, d = b.campOpen(p) ? Math.hypot(c.x - x, c.y - y) : Infinity; for (const f of list()) { const k = Math.hypot(f.x - x, f.y - y); if (f.state === 'up' && f.at === V.player && k < d && Math.hypot(f.x - s.x, f.y - s.y) < (s.next ? s.next.r : s.r) - 3) { best = { x: f.x, y: f.y }; d = k; } } return best; };
   X.place = (x, y) => (list().some((f) => f.state === 'up' && f.at === V.player && Math.hypot(f.x - x, f.y - y) < 10) ? '깃발에' : '');
 
   X.event = (e) => {
@@ -20,10 +20,10 @@
     if (e.what === 'touch' && !mate(e.player)) { const last = rung.get(e.flag); if (last !== undefined && b.now - last < 300 && b.now >= last) return; if (ours || mate(e.at)) rung.set(e.flag, b.now); } // 맞고 떨어졌다 다시 붙기를 되풀이해도 10초에 한 번만 알린다
     if (mate(e.at) && !mate(e.player)) { if (e.what === 'touch') warn('꽂아 둔 깃발을 상대 길잡이가 뽑고 있어요!'); else warn('꽂아 둔 깃발을 잃었어요'); return; }
     if (e.what === 'touch') { if (ours && !mate(e.player)) warn(e.flag === V.player ? '상대 길잡이가 내 깃발을 뽑고 있어요!' : `${who(e.flag)} 깃발을 뽑고 있어요!`); return; }
-    if (e.what === 'take') { if (mine) { G.UI.toast(`깃발을 뽑았어요! ${G.Input.keyName.skill(1)} 를 누르고 꽂을 곳을 골라요`); G.sound('found'); V.say(e.x, e.y - 1, '뽑았다!', '#ffffff', 20); } else if (ours) warn(e.flag === V.player ? '내 깃발을 빼앗겼어요! 길잡이를 잡으면 떨어뜨려요' : `${who(e.flag)} 깃발을 빼앗겼어요!`); return; }
+    if (e.what === 'take') { if (mine) { G.UI.toast(`깃발을 뽑았어요! ${G.Input.keyName.skill(1)} 를 누르고 꽂을 곳을 골라요`); G.sound('found'); V.say(e.x, e.y - 1, '뽑았다!', '#ffffff', 20); } else if (ours) warn(e.flag === V.player ? `내 깃발을 빼앗겨 캠프에서 못 쉬어요! ${b.units[b.players[V.player].guide].urged ? '빨라진 ' : ''}길잡이로 5초 닿으면 되찾아요` : `${who(e.flag)} 깃발을 빼앗겼어요!`); return; }
     if (e.what === 'up') { if (G.noFog || mate(e.player) || ours || W.fog.at(e.x, e.y)) { V.puff(e.x, e.y, 0.2, 16, 1.6, 0.24); V.ring(e.x, e.y, G.D.RULES.camp.radius, tint(e.player), 0.9); } if (mine) { G.UI.toast('여기도 내 진영이에요! 곁에서 쉬면 낫고, 예비대가 이리로 와요'); G.sound('found'); } else if (ours && !mate(e.player)) warn('상대가 내 깃발을 꽂았어요! 길잡이로 5초 닿으면 되찾아요'); return; }
     if (e.what === 'drop') { if (mine) G.UI.toast('길잡이가 쓰러져 깃발을 떨어뜨렸어요', true); else if (ours) { G.UI.toast('깃발이 떨어졌어요! 길잡이로 5초 닿으면 되찾아요'); V.note(near.x, near.y, true); } return; }
-    if (e.what === 'home' && ours) { G.UI.toast('깃발이 제자리로 돌아왔어요'); G.sound('found'); }
+    if (e.what === 'home' && ours) { G.UI.toast(e.flag === V.player ? '깃발이 제자리로 돌아왔어요! 캠프에서 다시 쉴 수 있어요' : '깃발이 제자리로 돌아왔어요'); G.sound('found'); }
   };
 
   // 캠프 깃발(battle-world 가 만든 깃대와 천)을 지금 자리로 옮긴다. 든 깃발은 길잡이 등에 그린다

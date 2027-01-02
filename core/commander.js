@@ -353,16 +353,16 @@
           const c = mid(near), d = dist(u, c) || 1, to = this.inside(v, u, u.x + (u.x - c.x) / d * 4, u.y + (u.y - c.y) / d * 4);
           if (to) { this.say('move', [u], to); this.hold(v, u, 20); continue; }
         }
-        const heal = v.pileLeft > 0 && (!v.storm.next ? v.storm.r > dist(v.camp, v.flag) + 2 : v.now < v.R.storm.stages[0].from - 300);
+        const nest = this.nest(v, u, v.R.storm.stages[0].from - 300), heal = v.pileLeft > 0 && !!nest;
         const care = u.def.noReturn ? ONCE_CARE : HERO_CARE;
         if (u.hp < u.maxHp * care.back) this.heroBack[u.id] = true;
         if (u.def.noReturn && (army.length <= FEW || (foes.length && worth(army) > worth(foes) * WON))) this.heroBack[u.id] = false;
         if (!this.heroBack[u.id]) continue;
         if (u.hp >= u.maxHp * Math.min(care.full, v.R.camp.capPermille / 1000 - 0.02) || (!heal && !near.length)) { this.heroBack[u.id] = false; continue; }
         if (heal) {
-          const wing = dist(u, v.camp) > 8 && !u.job && u.stun <= 0 && u.skills.find(function (k, i) { return k.bot && k.bot.travel && u.cds[i] <= 0; });   // 단숨에 멀리 가는 스킬이 있으면 그것으로 빠진다
-          if (wing) this.say('skill', [u], { skill: wing.id, x: v.camp.x, y: v.camp.y });
-          else if (dist(u, v.camp) > 2 && u.order.type !== 'move') this.say('move', [u], { x: v.camp.x, y: v.camp.y });
+          const wing = dist(u, nest) > 8 && !u.job && u.stun <= 0 && u.skills.find(function (k, i) { return k.bot && k.bot.travel && u.cds[i] <= 0; });   // 단숨에 멀리 가는 스킬이 있으면 그것으로 빠진다
+          if (wing) this.say('skill', [u], { skill: wing.id, x: nest.x, y: nest.y });
+          else if (dist(u, nest) > 2 && u.order.type !== 'move') this.say('move', [u], { x: nest.x, y: nest.y });
           this.hold(v, u, 6); continue;
         }
         const c = mid(near), d = dist(u, c) || 1;
@@ -463,18 +463,25 @@
       }
     }
 
-    // ── 물러나 고치기: 지고 있고 캠프가 아직 안전할 때 ──
+    // 쉬러 갈 내 진영: 빼앗기지 않은 캠프와 꽂은 깃발 가운데 눈폭풍에 안전하고 가장 가까운 곳. 없으면 null
+    nest(v, u, until) {
+      const s = v.storm, l = v.posts.filter(function (f) { return dist(f, s) < (s.next ? s.next.r : s.r) - 3; });
+      if (v.campOpen && (!s.next ? s.r > dist(v.camp, v.flag) + 2 : v.now < until)) l.push(v.camp);
+      return l.length ? nearest(u, l) : null;
+    }
+
+    // ── 물러나 고치기: 지고 있고 내 진영이 아직 안전할 때 ──
     pullBack(v, foes, army) {
       const pile = v.pileLeft > 0;
       const time = v.R.storm.stages[0].from;
-      const campSafe = !v.storm.next ? v.storm.r > dist(v.camp, v.flag) + 2 : v.now < time - 300;
+      const camp = army.length ? this.nest(v, mid(army), time - 300) : null, campSafe = !!camp;
       if (this.home) {
         const hurt = army.filter(function (u) { return u.hp * 1000 < u.maxHp * (v.R.camp.capPermille - 10); });
-        const close = foes.filter(function (e) { return dist(e, v.camp) < 9; });
+        const close = camp ? foes.filter(function (e) { return dist(e, camp) < 9; }) : [];
         const danger = v.gauge.foe > v.R.flag.need * 0.6 && v.flagOn;
         if (close.length || !hurt.length || !pile || !campSafe || danger || v.now - this.homeT > HUNT) {
           this.home = false; this.contact = v.now - HUNT + 450; this.goal = v.flag;   // 15초 안에 못 만나면 찾아 나선다
-          const to = close.length ? nearest(v.camp, close) : v.flag;
+          const to = close.length ? nearest(camp, close) : v.flag;
           this.say('amove', v.own, { x: to.x, y: to.y });
         }
         return true;
@@ -487,7 +494,7 @@
       for (const u of army) { hp += u.hp; max += u.maxHp; }
       if (hp > max * 0.65 || worth(army) > worth(around) * 0.7 || army.length < 4) return false;
       this.home = true; this.homeT = v.now; this.trips++; this.fleeing = {}; this.isSpread = false;
-      this.say('move', v.own, { x: v.camp.x, y: v.camp.y });
+      this.say('move', v.own, { x: camp.x, y: camp.y });
       return true;
     }
 
@@ -857,10 +864,10 @@
         this.planted = (this.planted || 0) + 1;   // 막힌 자리면 다음에는 옆자리를 고른다
         this.say('skill', [g], { skill: 'plantFlag', x: g.x, y: g.y }); this.busy[g.id] = v.now + S.plantSteps + 15; return true;
       }
-      if (v.posts.some(function (f) { return safe(f.x, f.y, 3); })) return false;
+      if (v.campOpen && v.posts.some(function (f) { return safe(f.x, f.y, 3); })) return false;
       const l = v.banners.filter(function (f) { return f.state !== 'held' && !f.ours && (f.team !== v.team || f.state !== 'home') && !foes.some(function (e) { return dist(e, f) < 8; }); });
       if (!l.length) return false;
-      const f = nearest(g, l);
+      const f = l.find(function (o) { return o.owner === v.player; }) || nearest(g, l);   // 제 깃발을 되찾는 것이 먼저
       if (dist(g, f) > S.reach * 0.6) this.say('move', [g], { x: f.x, y: f.y });
       this.busy[g.id] = v.now + 15;
       return true;
