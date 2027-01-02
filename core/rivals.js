@@ -41,8 +41,8 @@
       [['sniper', 9], ['shield', 7], ['thrower', 24], ['healer', 5]],
       [['sled', 10], ['shield', 8], ['thrower', 20], ['healer', 5], ['cannon', 3]],
       [['cannon', 10], ['shield', 8], ['trapper', 9], ['shovel', 12], ['healer', 4]],
-      [['wolfRider', 13], ['shovel', 15], ['thrower', 15], ['healer', 6], ['drummer', 1]],
-      [['wolfRider', 9], ['shovel', 24], ['thrower', 13], ['healer', 4]],
+      [['scout', 5], ['shovel', 8], ['thrower', 18], ['healer', 5], ['shield', 14]],
+      [['cannon', 9], ['shield', 9], ['trapper', 7], ['shovel', 14], ['healer', 4]],
       [['captain', 2], ['shovel', 16], ['thrower', 25], ['healer', 5], ['drummer', 2]]
     ]
   };
@@ -90,9 +90,10 @@
     const L = level(id), r = B.mulberry32((seed * 7 + 13) >>> 0), tribe = !tribes || !tribes.length ? 'snow' : tribes.length > 1 ? tribes[Math.floor(r() * tribes.length)] : tribes[0], R = D.RULES.buff;
     const all = TRIBES[tribe] || ARMIES[L.id] || ARMIES.normal, list = L.id === 'easy' ? all.filter(function (p) { return !p.some(function (q) { return unit(q[0]).hero; }); }) : all;   // 쉬움은 영웅을 데려오지 않는다
     const few = TRIBES[tribe] && L.id === 'easy' ? 0.75 : 1, pick = list[Math.floor(r() * list.length)];
+    const most = pick.reduce(function (a, q) { return q[1] > a[1] ? q : a; }), less = L.id === 'normal' ? 1 : 0;   // 보통은 가장 많은 병종에서 한 명을 덜 데려온다
     const slots = pick.map(function (q) {
       const u = unit(q[0]), k = q[2] === -1 ? null : u.packs[q[2] || 0];
-      return { unit: q[0], count: Math.max(1, Math.floor(q[1] * few)), skills: k ? k.skills.slice() : u.equipped.slice(), runes: k ? k.runes.slice() : [null] };
+      return { unit: q[0], count: Math.max(1, Math.floor(q[1] * few) - (q === most ? less : 0)), skills: k ? k.skills.slice() : u.equipped.slice(), runes: k ? k.runes.slice() : [null] };
     });
     const cost = slots.reduce(function (s, q) { return s + q.count * unit(q.unit).price; }, 0);
     const tier = Math.max(0, Math.min(R.maxTier, Math.floor((D.RULES.army.seed * L.spend - cost) / Math.ceil(cost * R.tierCostPermille / 1000))));
