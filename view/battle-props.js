@@ -16,6 +16,12 @@
     for (let i = 0; i < n; i++) I.push(top * n + i, rings.length * n, top * n + (i + 1) % n);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g.toNonIndexed();
   }
+  // 층에 얹힌 눈 모자: 원뿔 겉면을 꼭대기부터 덮고 아랫단이 n 갈래로 물결친다. cover: 덮는 정도(0~1)
+  const CAPS = {}, cap = (n, cover) => {
+    const key = n + '/' + cover; if (CAPS[key]) return CAPS[key]; const P = [0, 0.5, 0], I = [], M = 28;
+    for (let i = 0; i < M; i++) { const a = i / M * PI * 2, f = Math.min(1, cover * (1 + 0.11 * Math.cos(a * n) + 0.04 * Math.cos(a * (n + 2) + 1))); P.push(f * Math.cos(a), 0.5 - f, f * Math.sin(a)); I.push(0, 1 + (i + 1) % M, 1 + i); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return (CAPS[key] = g.toNonIndexed());
+  };
   const GEO = { clump: new T.IcosahedronGeometry(1, 0), box: solid(new T.BoxGeometry(1, 1, 1)), rod: solid(new T.CylinderGeometry(1, 1, 1, 10)), lay: solid(new T.CylinderGeometry(1, 1, 1, 8).rotateZ(PI / 2)), hex: flat(new T.CylinderGeometry(0.8, 1.04, 1, 6)), cone: solid(new T.ConeGeometry(1, 1, 8)), ball: solid(new T.SphereGeometry(1, 10, 6)), stone: flat(new T.DodecahedronGeometry(1.06)), spike: flat(new T.ConeGeometry(1, 1, 4).rotateX(PI).translate(0, -0.5, 0)), roof: gable() };
 
   // 여러 모양을 색을 구워 한 그물로 합친다. at: 다음에 넣을 것들의 자리와 크기, add: 모양 하나(크기는 [x, y, z], a: 돌림)
@@ -37,27 +43,27 @@
 
   // ───────── 나무숲: 둥근 눈 둔덕 위에 크고 작은 전나무가 엉겨 선다. 가지가 네모를 0.2칸 넘게 나가지 않는다 ─────────
   // 초록은 들어가 숨는 덤불보다 짙게 한다(막힌 숲과 한눈에 갈리게)
-  const GREEN = ['#3b7a72', '#347066', '#438578'], FIR = [[1.05, 1.3, 1.0, 4], [0.82, 1.1, 1.75, 4], [0.55, 0.95, 2.4, 3]], DRIFT = '#e9f0fb';
+  const GREEN = ['#3b7a72', '#347066', '#438578'], FIR = [[1.05, 1.3, 1.0], [0.82, 1.1, 1.75], [0.55, 0.95, 2.4]], DRIFT = '#e9f0fb';
   function wood(group, o, r) {
     const upright = o.ht > o.hl, half = Math.max(o.hl, o.ht), wide = Math.min(o.hl, o.ht), big = Math.min(1.2, wide * 0.8), parts = Math.ceil(half / 4.5), len = half * 2 / parts, trees = [], xz = (at, side) => (upright ? [side, at] : [at, side]);
     for (let t = 0; t < 110; t++) { // 큰 것부터 자리를 잡고, 작은 것이 틈을 메운다
       const s = big * [1, 0.8, 0.6][t < 30 ? 0 : t < 70 ? 1 : 2] * (0.92 + r() * 0.16), at = (r() * 2 - 1) * Math.max(0, half - s * 0.85), side = (r() * 2 - 1) * Math.max(0, wide - s * 0.85);
-      if (!trees.some((q) => Math.hypot(q.at - at, q.side - side) < (q.s + s) * 0.6)) trees.push({ at, side, s, hue: GREEN[Math.floor(r() * 3)], tx: (r() - 0.5) * 0.2, tz: (r() - 0.5) * 0.2 });
+      if (!trees.some((q) => Math.hypot(q.at - at, q.side - side) < (q.s + s) * 0.6)) trees.push({ at, side, s, hue: GREEN[Math.floor(r() * 3)], tx: (r() - 0.5) * 0.2, tz: (r() - 0.5) * 0.2, bare: r() < 0.34 }); // bare: 눈이 적게 얹힌 나무
     }
     // 둔덕과 그 위의 낮은 것(작은 수풀, 그루터기)은 옅어지지 않는다
     const B = lump().at(0, 0).add(mound(o.hl, o.ht, 0.9), DRIFT, 0, 0, 0, 1, 0.7, 1);
     for (let i = 0; i < half * 1.6; i++) {
       const end = r() < 0.2, at = end ? (r() < 0.5 ? -1 : 1) * (half - 0.45) : (r() * 2 - 1) * (half - 0.6), side = end ? (r() * 2 - 1) * (wide - 0.6) : (r() < 0.75 ? 1 : -1) * (wide - 0.42), s = 0.8 + r() * 0.4; if (trees.some((q) => Math.hypot(q.at - at, q.side - side) < 0.42)) continue;
       B.at(...xz(at, side), s);
-      if (r() < 0.75) B.add(GEO.clump, '#2f6a60', 0, 0.3, 0, 0.3, 0.22, 0.3, r() * 3).add(GEO.clump, SNOW, 0.03, 0.46, -0.03, 0.2, 0.09, 0.2, r() * 3);
-      else B.add(GEO.rod, '#8a5f45', 0, 0.3, 0, 0.16, 0.3, 0.16).add(GEO.rod, '#ecc894', 0, 0.455, 0, 0.13, 0.02, 0.13).add(GEO.clump, SNOW, 0.05, 0.48, -0.04, 0.1, 0.05, 0.1);
+      if (r() < 0.75) B.add(GEO.clump, '#2f6a60', 0, 0.3, 0, 0.3, 0.22, 0.3, r() * 3).add(GEO.ball, SNOW, 0.03, 0.46, -0.03, 0.2, 0.09, 0.2);
+      else B.add(GEO.rod, '#8a5f45', 0, 0.3, 0, 0.16, 0.3, 0.16).add(GEO.rod, '#ecc894', 0, 0.455, 0, 0.13, 0.02, 0.13).add(GEO.ball, SNOW, 0.05, 0.48, -0.04, 0.1, 0.05, 0.1);
     }
     const m = B.mesh(o.x, W.high(o.x, o.y), o.y); m.material.transparent = false; group.add(m);
     for (let k = 0; k < parts; k++) { // 긴 숲은 토막마다 따로 옅어진다
       const mid = -half + len * (k + 0.5), L = lump(), own = trees.filter((t) => Math.min(parts - 1, Math.floor((t.at + half) / len)) === k); let top = 1; if (!own.length) continue;
       for (const t of own) {
-        L.at(...xz(t.at, t.side), t.s, t.s * 0.9, t.tx, t.tz).add(GEO.rod, '#8a5f45', 0, 0.6, 0, 0.17, 0.9, 0.17).add(GEO.cone, SNOW, 0, 2.67, 0, 0.3, 0.45, 0.3); top = Math.max(top, t.s * 2.7);
-        for (const [rad, high, y, n] of FIR) { L.add(GEO.cone, t.hue, 0, y, 0, rad, high, rad, r() * 3); const a0 = r() * 7; for (let i = 0; i < n; i++) { const a = a0 + i * PI * 2 / n + (r() - 0.5) * 0.5, f = 0.6 + r() * 0.16; L.add(GEO.clump, SNOW, Math.cos(a) * rad * f, y - high / 2 + high * (1 - f) + 0.05, Math.sin(a) * rad * f, rad * (0.2 + r() * 0.08), rad * 0.1, rad * 0.16, -a + PI / 2); } }
+        L.at(...xz(t.at, t.side), t.s, t.s * 0.9, t.tx, t.tz).add(GEO.rod, '#8a5f45', 0, 0.6, 0, 0.17, 0.9, 0.17); top = Math.max(top, t.s * 2.7);
+        for (const [rad, high, y] of FIR) { const up = y > 2, cover = (t.bare ? [0.6, 0.67] : [0.74, 0.82, 0.9])[Math.floor(r() * (t.bare ? 2 : 3))] - (up ? 0.24 : 0); /* 아래 두 층은 윗층에 가려 바깥쪽만 보이므로 더 넓게 덮는다 */ L.add(GEO.cone, t.hue, 0, y, 0, rad, high, rad, r() * 3).add(cap(3 + Math.floor(r() * 3), cover), SNOW, 0, y + 0.035, 0, rad * 1.07, high, rad * 1.07, r() * 7); }
       }
       const c = xz(mid, 0); rise(group, L, o, { x: o.x + c[0], y: o.y + c[1], hl: upright ? wide : len / 2, ht: upright ? len / 2 : wide }, top * 0.87);
     }
@@ -129,17 +135,18 @@
     logs: [[[-0.27, 0.27], [0.27, 0.27], [0, 0.72]].flatMap(([x, y]) => [['lay', plank, x, y, 0, 0.26, 0.26, 1.6], ['lay', pale, x, y, 0, 0.2, 0.2, 1.62]]), [['ball', SNOW, 0, 0.97, 0, 0.22, 0.07, 0.7]]].flat(),
     hay: [['cone', '#dcc27a', 0, 0.55, 0, 0.8, 1.1, 0.8], ['cone', SNOW, 0, 0.95, 0, 0.5, 0.55, 0.5]]
   };
-  const SETS = { village: ['fence', 'fence', 'lamp'], forest: ['stump', 'birdhouse', 'stump', 'logs'], pine: ['stump', 'birdhouse', 'cairn'], ruins: ['column', 'block', 'column'], river: ['hole', 'boat', 'hole'], mountain: ['cairn', 'sign', 'cairn'], canyon: ['logs', 'stump', 'cairn'], field: ['hay', 'fence', 'hay'] };
+  // 땅 담당(battle-ground.js)이 둘레에 놓는 것(산·협곡의 큰 바위, 유적의 부러진 기둥, 마을 울타리, 빽빽한 숲)과 두 겹이 되지 않게 그 맵에서는 종류를 줄이고 드물게 둔다(SPARSE: 간격의 배수)
+  const SETS = { village: ['lamp'], forest: ['stump', 'birdhouse', 'stump', 'logs'], pine: ['stump', 'birdhouse', 'cairn'], ruins: ['block'], river: ['hole', 'boat', 'hole'], mountain: ['sign'], canyon: ['logs', 'stump'], field: ['hay', 'fence', 'hay'] }, SPARSE = { village: 1.5, forest: 1.4, ruins: 2, mountain: 2.2, canyon: 2 };
   const SHAPE = { box: () => new T.BoxGeometry(1, 1, 1), rod: () => new T.CylinderGeometry(1, 1, 1, 10), lay: () => new T.CylinderGeometry(1, 1, 1, 8).rotateX(PI / 2), ball: () => new T.SphereGeometry(1, 10, 6), cone: () => new T.ConeGeometry(1, 1, 8), roof4: () => flat(new T.ConeGeometry(1, 1, 4).rotateY(PI / 4)), stone: () => new T.DodecahedronGeometry(1.06), tilt: () => new T.CylinderGeometry(1, 1, 1, 5).translate(0, 0.5, 0).rotateZ(0.7), hull: () => new T.SphereGeometry(1, 8, 3, 0, PI * 2, PI / 2, PI / 2) };
   function decor(b, many, r, group, theme) {
-    const F = b.field, kinds = SETS[theme] || SETS.field, put = {}, first = group.children.find((m) => m.isInstancedMesh), A = first ? first.instanceMatrix.array : [], trees = []; // 둘레 숲의 나무 밑동(battle-world.js 가 가장 먼저 넣는다)과 겹치지 않게 한다
-    for (let i = 0; first && i < first.count; i++) trees.push([A[i * 16 + 12], A[i * 16 + 14], A[i * 16]]);
+    const F = b.field, kinds = SETS[theme] || SETS.field, put = {}, gap = SPARSE[theme] || 1, taken = []; // taken: 전장 밖에 이미 놓인 것(둘레 숲의 나무, 땅 담당의 바위·기둥·울타리)의 [x, y, 반지름]. 겹치지 않게 피한다
+    for (const m of group.children) { if (!m.isInstancedMesh) continue; const A = m.instanceMatrix.array, rad = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius : 1; for (let i = 0; i < m.count; i++) { const x = A[i * 16 + 12], y = A[i * 16 + 14]; if (Math.max(-x, x - F.w, -y, y - F.h) > 1.4) taken.push([x, y, Math.min(2.6, Math.max(0.3, rad * Math.min(Math.hypot(A[i * 16], A[i * 16 + 2]), Math.hypot(A[i * 16 + 8], A[i * 16 + 10]))))]); } }
     const homes = F.camps.map(([x, y]) => { const side = Math.min(x, F.w - x) <= Math.min(y, F.h - y); return side ? [x < F.w / 2 ? -5 : F.w + 5, y] : [x, y < F.h / 2 ? -5 : F.h + 5]; });
     for (let e = 0; e < 4; e++) { // 위, 아래, 왼쪽, 오른쪽 끝을 따라
       const len = e < 2 ? F.w : F.h;
-      for (let t = 3 + r() * 5; t < len - 3; t += 6 + r() * 5) {
-        const kind = kinds[Math.floor(r() * kinds.length)], out = kind === 'fence' ? 2.5 : 2.6 + r() * 2.4, x = e < 2 ? t : e === 2 ? -out : F.w + out, y = e < 2 ? (e ? F.h + out : -out) : t, clear = kind === 'fence' ? 1.5 : 0.9;
-        if (homes.some((h) => Math.hypot(h[0] - x, h[1] - y) < 7.5) || trees.some((q) => Math.hypot(q[0] - x, q[1] - y) < clear + q[2])) continue;
+      for (let t = 3 + r() * 5 * gap; t < len - 3; t += (6 + r() * 5) * gap) {
+        const kind = kinds[Math.floor(r() * kinds.length)], out = kind === 'fence' ? 2.5 : kind === 'lamp' ? 3.7 + r() * 1.2 : 2.6 + r() * 2.4, x = e < 2 ? t : e === 2 ? -out : F.w + out, y = e < 2 ? (e ? F.h + out : -out) : t, clear = kind === 'fence' ? 1.4 : 0.7;
+        if (homes.some((h) => Math.hypot(h[0] - x, h[1] - y) < 7.5) || taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < clear + q[2])) continue;
         const a = kind === 'fence' ? (e < 2 ? 0 : PI / 2) : kind === 'sign' || kind === 'birdhouse' ? (r() - 0.5) * 0.7 : r() * 7, cos = Math.cos(a), sin = Math.sin(a);
         for (const [shape, hex, lx, h, lz, sx, sy, sz] of KIT[kind]) (put[shape + hex] = put[shape + hex] || { shape, hex, list: [] }).list.push({ x: x + cos * lx + sin * lz, y: y - sin * lx + cos * lz, h, s: [sx, sy, sz], a });
       }
