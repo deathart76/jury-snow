@@ -79,7 +79,7 @@
     {
       id: 'forks', name: '얼음 강', theme: 'river', desc: '언 강이 가운데를 가른다. 걸어서 건너는 곳은 셋뿐이지만 눈덩이는 강을 넘어간다. 가운데 넓은 다리와 위아래 얼음 여울.',
       field: plan(17, {
-        rocks: as('water', [rock(69, 0, 76, 10.5), rock(66, 21.5, 73, 34)]).concat(as('wood', [rock(36, 8, 42, 11), rock(52, 62, 55, 68), rock(36, 72, 43, 75)])),
+        rocks: as('water', [rock(71, 0, 77.5, 3.5), rock(69.5, 3.5, 76, 7), rock(68.5, 7, 75, 10.5), rock(66, 21.5, 72.5, 26), rock(67, 26, 74, 30), rock(66, 30, 72.5, 34)]).concat(as('wood', [rock(36, 8, 42, 11), rock(52, 62, 55, 68), rock(36, 72, 43, 75)])),
         mesas: [mesa(46, 22, 57, 33, 1.5, [['s', 51.5, 7, 4]])],
         bushes: [bush(59, 14, 3), bush(61, 75, 3), bush(41, 50, 2.5)], paces: [ice(71, 16, 5.5)]
       }),
@@ -168,7 +168,7 @@
       players: [4], teams: [[0, 1], [2, 3]],
       field: {
         w: 144, h: 86, camps: [[22, 16], [22, 70], [122, 16], [122, 70]], flag: [72, 43],
-        rocks: mirrored(144, 86, as('water', [rock(0, 40.5, 42, 45.5)]).concat(as('wood', [rock(70, 0, 74, 16)]), as('house', [rock(42, 20, 48, 25)]), as('pillar', [rock(48, 32, 50, 34)]))).concat(KEEP.rocks),
+        rocks: mirrored(144, 86, as('water', [rock(0, 40.5, 15, 45.5), rock(15, 39.75, 29, 46.25), rock(29, 40.5, 42, 45.5)]).concat(as('wood', [rock(70, 0, 74, 16)]), as('house', [rock(42, 20, 48, 25)]), as('pillar', [rock(48, 32, 50, 34)]))).concat(KEEP.rocks),
         slabs: KEEP.slabs, land: [], bushes: four(144, 86, bush(58, 20, 3)).concat(four(144, 86, bush(36, 33, 2.5))), paces: [ice(72, 43, 6)],
         itemSets: [[[72, 24], [72, 62]], [[50, 43], [94, 43]]]
       },
@@ -179,7 +179,7 @@
       players: [4], teams: [[0, 1], [2, 3]],
       field: {
         w: 116, h: 116, camps: [[18, 18], [98, 18], [98, 98], [18, 98]], flag: [58, 58],
-        rocks: spun(116, [rock(46, 16, 48, 40)].concat(as('wood', [rock(28, 36, 34, 39), rock(56, 12, 62, 15)]), as('pillar', [rock(36, 50, 38, 52)]), as('water', [rock(57, 24, 64, 29)]))),
+        rocks: spun(116, [rock(46, 16, 48, 40)].concat(as('wood', [rock(28, 36, 34, 39), rock(56, 12, 62, 15)]), as('pillar', [rock(36, 50, 38, 52)]), as('water', [rock(57, 25, 64, 28), rock(58.5, 23.5, 62.5, 25), rock(58.5, 28, 62.5, 29.5)]))),
         land: [land(58, 58, 9, 5, -1.2)], bushes: four90(116, bush(47, 8, 3)).concat(four90(116, bush(38, 26, 3))), paces: [ice(58, 58, 8)].concat(four90(116, deep(70, 8, 4.5))),
         itemSets: [[[58, 35], [81, 58], [58, 81], [35, 58]], [[58, 7.3], [108.8, 58], [58, 108.8], [7.3, 58]]]
       },
@@ -201,7 +201,7 @@
       players: [3],
       field: {
         w: 144, h: 86, camps: [[72, 10], [34, 76], [110, 76]], flag: [72, 54],
-        rocks: beside(144, as('water', [rock(24, 43, 57, 48)]).concat(as('wood', [rock(44, 24, 51, 27), rock(8, 56, 14, 59)]), as('pillar', [rock(50, 60, 52, 62)]))).concat(as('wood', [rock(70, 67, 74, 86)])),
+        rocks: beside(144, as('water', [rock(24, 43.75, 35, 48.75), rock(35, 43, 46, 48), rock(46, 42.25, 57, 47.25)]).concat(as('wood', [rock(44, 24, 51, 27), rock(8, 56, 14, 59)]), as('pillar', [rock(50, 60, 52, 62)]))).concat(as('wood', [rock(70, 67, 74, 86)])),
         land: [land(72, 54, 6, 4, 1)], bushes: [bush(62, 37, 3), bush(82, 37, 3), bush(60, 70, 2.5), bush(84, 70, 2.5), bush(40, 36, 3), bush(104, 36, 3)], paces: [deep(22, 34, 5), deep(122, 34, 5)],
         itemSets: [[[72, 63.6], [63.6, 49.2], [80.4, 49.2]]]
       },
@@ -212,7 +212,7 @@
       players: [3],
       field: {
         w: 134, h: 100, camps: [[67, 14.5], [24, 88], [110, 88]], flag: [67, 63],
-        rocks: [rock(62, 32, 72, 34)].concat(beside(134, [rock(43, 56, 45, 75)].concat(as('wood', [rock(36, 34, 43, 37), rock(20, 60, 26, 63), rock(46, 12, 49, 18)]), as('water', [rock(10, 40, 24, 46)])))),
+        rocks: [rock(62, 32, 72, 34)].concat(beside(134, [rock(43, 56, 45, 75)].concat(as('wood', [rock(36, 34, 43, 37), rock(20, 60, 26, 63), rock(46, 12, 49, 18)]), as('water', [rock(10, 41.25, 24, 44.75), rock(12, 40, 22, 41.25), rock(12, 44.75, 22, 46)])))),
         land: [land(67, 63, 9, 5, -1.2)], bushes: [bush(54, 42, 2.5), bush(80, 42, 2.5), bush(67, 88, 3), bush(33, 50, 3), bush(101, 50, 3), bush(52, 24, 2.5), bush(82, 24, 2.5)], paces: [ice(67, 63, 8)],
         itemSets: [[[67, 85.7], [46.7, 51], [87.3, 51]], [[67, 72], [57, 59], [77, 59]]]
       },
