@@ -832,7 +832,8 @@
       const g = v.guide;
       if (this.busy[g.id] > v.now) return;
       for (const b of v.balls) if (b.team !== v.team && b.t > 75 + dist(g, b) / 5 * 30) { this.say('move', [g], { x: b.x, y: b.y }); this.busy[g.id] = v.now + b.t; return; }
-      if (v.prints.length && g.skillCd <= 0) { const p = v.prints[v.prints.length - 1]; if (dist(g, p) < g.skill.range) this.say('skill', [g], { skill: 'flare', x: p.x, y: p.y }); }
+      const lamp = g.skillCd <= 0 ? this.flareSpot(v, g, foes, army) : null;
+      if (lamp) { this.say('skill', [g], { skill: 'flare', x: lamp.x, y: lamp.y }); this.busy[g.id] = v.now + 15; return; }   // 바로 다른 명령을 내려 쏘는 것을 지우지 않는다
       if (this.on.steal && this.stealFlag(v, foes, army)) return;
       const base = army.length ? mid(army) : v.camp;
       const to = foes.length ? nearest(base, foes) : (dist(base, v.flag) > 3 ? v.flag : v.foeCamps[0]);
@@ -840,6 +841,19 @@
       const x = base.x + (to.x - base.x) / d * k, y = base.y + (to.y - base.y) / d * k;
       const p = this.inside(v, g, x, y);
       if (p && dist(g, p) > 1.5) { this.say('move', [g], p); this.busy[g.id] = v.now + 12; }
+    }
+
+    // 조명 폭죽을 쏠 자리: 적의 발자국이 먼저, 보이는 적이 없으면 마지막으로 본 적의 자리, 그것도 없으면 부대가 갈 앞쪽의 안개. 쏠 데가 없으면 null
+    flareSpot(v, g, foes, army) {
+      const far = g.skill.range, track = v.prints[v.prints.length - 1];
+      if (track && dist(g, track) < far) return track;
+      if (foes.length || !army.length || v.banners.some(function (f) { return f.who === g.id || f.by === g.id; })) return null;
+      const base = mid(army), lit = g.body.sight, l = v.ghosts.filter(function (o) { return dist(g, o) < far && dist(base, o) > lit; });
+      if (l.length) return nearest(base, l);
+      const to = dist(base, v.flag) > lit ? v.flag : nearest(base, v.foeCamps), d = dist(base, to), k = Math.min(d, far - 4);
+      if (d <= lit) return null;
+      const p = { x: base.x + (to.x - base.x) / d * k, y: base.y + (to.y - base.y) / d * k };
+      return dist(g, p) < far ? p : null;
     }
 
     // 깃발 훔치기: 빈 상대 캠프의 깃발을 뽑아 와 부대 뒤, 다음 안전지대 안에 꽂는다. 쓸 만한 것이 하나 서 있으면 더 욕심내지 않고 정찰로 돌아간다
