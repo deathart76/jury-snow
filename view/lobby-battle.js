@@ -60,7 +60,7 @@
   // 사람과 봇의 모습. 색은 전투에서 볼 색이고, 어떤 부대인지는 알려 주지 않는다. 사람은 눈토끼(이름 이스터에그 여섯 가지면 그 차림새), 봇은 눈사람이다
   const HUE = { me: G.COLOR.me, pal: G.COLOR.pal, foe1: 0, foe2: 2, foe3: 3 };
   function portrait(kind, name, bot) { return G.V.face(bot || 'rabbitHero', HUE[kind], bot ? null : window.SnowLooks.lookFor(name), 340); }
-  G.lobby = window.SnowLobby.mount(box, { poster: poster, portrait: portrait, practice: function () { G.friends.close(); }, play: play, edit: edit, editEnd: function (keep) { G.UI.undress(!!keep && G.UI.ready()); }, clock: function (left) { G.UI.clock(left); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
+  G.lobby = window.SnowLobby.mount(box, { poster: poster, portrait: portrait, practice: function () { G.friends.close(); }, book: function () { G.Book.open(); }, play: play, edit: edit, editEnd: function (keep) { G.UI.undress(!!keep && G.UI.ready()); }, clock: function (left) { G.UI.clock(left); }, mates: function (list, note) { G.UI.mates(list, note); }, armies: armies, toast: function (t) { G.UI.toast(t); }, // 글로만 넣는다(toast 가 태그를 막는다)
     unit: function (id) { return G.V.face(id, G.COLOR.me); }
   });
 })(window.SnowGame);

@@ -61,7 +61,7 @@
       L.screen = id; const s = el('main', { className: (id === 'home' ? 'home' : 'sheet') + (small ? ' small' : '') }, kids); s.dataset.screen = id;
       const brand = el('div', { className: 'brand', innerHTML: BADGE + '<span>Jury Snow<i>!</i></span>' });
       for (const e of Array.from(box.children)) if (!e.matches('.toast,dialog')) e.remove();
-      box.prepend(el('header', { className: 'bar-top' }, [el('div', {}, [brand, act('book', '게임 방법', how, 'text')])]), s);
+      box.prepend(el('header', { className: 'bar-top' }, [el('div', {}, [brand, el('div', {}, [opt.book ? act('snow', '스킬 도감', opt.book, 'text') : null, act('book', '게임 방법', how, 'text')])])]), s);
       // 긴 이름은 자르지 않고 글자를 줄여 다 보인다
       for (const e of s.querySelectorAll('.nick')) for (let px = 14; e.scrollWidth > e.clientWidth && px >= 9; px--) e.style.fontSize = px + 'px';
       box.scrollTop = at; const e = was && like(was.k)[was.n]; if (e) e.focus({ preventScroll: true });

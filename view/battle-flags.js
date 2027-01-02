@@ -3,11 +3,11 @@
 (function (G) {
   'use strict';
   const T = window.THREE, V = G.V, W = G.W, PI = Math.PI, SPS = 30, X = {};
-  let b = null, me = 0, wall = 0; const gone = new Set(); // gone: 비어 있는 것을 우리가 눈으로 본 캠프. 못 본 일은 그림으로 새어 나가지 않는다
+  let b = null, me = 0, wall = 0; const rung = new Map(), gone = new Set(); // gone: 비어 있는 것을 우리가 눈으로 본 캠프. 못 본 일은 그림으로 새어 나가지 않는다
   const tint = (id) => G.M.TEAMS[G.hue(b, V.player, id)].color, who = (id) => G.friends.nameOf(id) || (b.players.length > 2 ? `${id + 1}번` : '상대'), list = () => b.banners || [];
   const sees = (f) => G.noFog || b.players[f.owner].team === me || (f.at >= 0 && b.players[f.at].team === me) || W.fog.at(f.x, f.y);
   const mate = (id) => id >= 0 && b.players[id].team === me;
-  X.start = (battle) => { b = battle; me = b.players[V.player].team; gone.clear(); };
+  X.start = (battle) => { b = battle; me = b.players[V.player].team; gone.clear(); rung.clear(); };
   X.room = (p) => { const g = b.units[b.players[V.player].guide]; return b.flagRoom(p.x, p.y, g && b.flagOf(g)); };
   X.held = () => { const g = b && b.units[b.players[V.player].guide]; return g ? b.flagOf(g) : null; };
   // 가장 가까운 내 진영(캠프와 꽂은 깃발). 눈폭풍에 먹힌 깃발은 뺀다
@@ -17,6 +17,7 @@
   X.event = (e) => {
     if (e.k !== 'banner') return; const mine = e.player === V.player, ours = mate(e.flag), near = { x: e.x, y: e.y };
     const warn = (msg) => { G.UI.toast(msg, true); G.sound('alarm'); V.note(near.x, near.y); };
+    if (e.what === 'touch' && !mate(e.player)) { const last = rung.get(e.flag); if (last !== undefined && b.now - last < 300 && b.now >= last) return; if (ours || mate(e.at)) rung.set(e.flag, b.now); } // 맞고 떨어졌다 다시 붙기를 되풀이해도 10초에 한 번만 알린다
     if (mate(e.at) && !mate(e.player)) { if (e.what === 'touch') warn('꽂아 둔 깃발을 상대 길잡이가 뽑고 있어요!'); else warn('꽂아 둔 깃발을 잃었어요'); return; }
     if (e.what === 'touch') { if (ours && !mate(e.player)) warn(e.flag === V.player ? '상대 길잡이가 내 깃발을 뽑고 있어요!' : `${who(e.flag)} 깃발을 뽑고 있어요!`); return; }
     if (e.what === 'take') { if (mine) { G.UI.toast(`깃발을 뽑았어요! ${G.Input.keyName.skill(1)} 를 누르고 꽂을 곳을 골라요`); G.sound('found'); V.say(e.x, e.y - 1, '뽑았다!', '#ffffff', 20); } else if (ours) warn(e.flag === V.player ? '내 깃발을 빼앗겼어요! 길잡이를 잡으면 떨어뜨려요' : `${who(e.flag)} 깃발을 빼앗겼어요!`); return; }
