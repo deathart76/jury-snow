@@ -1087,7 +1087,7 @@
       body: { size: 'S', radius: g.radius, weight: g.weight, hp: g.hp, armor: 0, speed: g.speed, accel: g.accel, sight: g.sight, line: 2, slides: true },
       attack: { kind: 'none', acquire: 0, prefer: 'near' }, skillSlots: steal ? 2 : 1, equipped: steal ? ['flare', 'plantFlag'] : ['flare'],
       skills: [{ id: 'flare', name: '조명 폭죽', cast: 'point', who: 'one', range: g.flareRange, windup: 0, cooldown: g.flareCooldown,
-        p: { radius: g.flareRadius, dur: g.flareDur } }].concat(steal ? [{ id: 'plantFlag', name: '깃발 꽂기', cast: 'point', who: 'one', range: g.steal.plantRange, windup: g.steal.plantSteps, cooldown: 0, p: {} }] : []) };
+        p: { radius: g.flareRadius, dur: g.flareDur } }].concat(steal ? [{ id: 'plantFlag', name: '진영 세우기', cast: 'point', who: 'one', range: g.steal.plantRange, windup: g.steal.plantSteps, cooldown: 0, p: {} }] : []) };
   }
   // 캠프 깃발이 서 있는 자리. 캠프의 바깥쪽(맵 끝 쪽)이라 병사들이 모이는 데를 비킨다
   function flagSpot(F, c) {
