@@ -27,19 +27,19 @@
     ],
     // 보통: 어느 추천 부대로도 비슷하게 어렵도록 시뮬레이션으로 고른 목록(balance-log.md)
     normal: [
-      [['thrower', 29], ['shield', 7], ['healer', 5], ['blower', 3], ['shovel', 6]],
+      [['thrower', 21], ['shield', 10], ['healer', 4], ['shovel', 11], ['sniper', 4]],
       [['cannon', 9], ['shield', 9], ['trapper', 7], ['shovel', 14], ['healer', 4]],
       [['captain', 3], ['shovel', 18], ['thrower', 22], ['healer', 7]],
-      [['wolfRider', 10], ['shovel', 20], ['thrower', 14], ['healer', 6]],
+      [['shovel', 22], ['thrower', 4], ['healer', 4], ['wolfRider', 20]],
       [['catapult', 3], ['shield', 8], ['thrower', 21], ['healer', 5], ['shovel', 13]],
-      [['sled', 13], ['shovel', 20], ['healer', 6], ['thrower', 11]],
-      [['shield', 6], ['shovel', 19], ['thrower', 19], ['healer', 4], ['drummer', 2]]
+      [['sled', 10], ['shield', 8], ['thrower', 20], ['healer', 5], ['cannon', 3]],
+      [['scout', 5], ['shovel', 8], ['thrower', 18], ['healer', 5], ['shield', 14]]
     ],
     // 어려움: 같은 방법으로 고른 더 센 목록
     hard: [
       [['thrower', 27], ['shield', 8], ['healer', 5], ['sniper', 5], ['shovel', 5]],
       [['sniper', 9], ['shield', 7], ['thrower', 24], ['healer', 5]],
-      [['sled', 10], ['shield', 6], ['healer', 6], ['thrower', 28]],
+      [['sled', 10], ['shield', 8], ['thrower', 20], ['healer', 5], ['cannon', 3]],
       [['cannon', 10], ['shield', 8], ['trapper', 9], ['shovel', 12], ['healer', 4]],
       [['wolfRider', 13], ['shovel', 15], ['thrower', 15], ['healer', 6], ['drummer', 1]],
       [['wolfRider', 9], ['shovel', 24], ['thrower', 13], ['healer', 4]],
@@ -52,7 +52,7 @@
     sprout: [
       [['stump', 14], ['pea', 32], ['waterer', 4]],
       [['sporer', 4], ['stump', 12], ['pea', 22], ['waterer', 8]],
-      [['elderTree', 3], ['stump', 9], ['pea', 19], ['waterer', 4], ['sporer', 3]],
+      [['elderTree', 2], ['stump', 10], ['pea', 22], ['waterer', 4], ['sporer', 3]],
       [['frogRider', 16], ['pea', 27], ['waterer', 7]],
       [['stump', 13], ['pea', 28], ['beeKeeper', 4], ['waterer', 5]],
       [['stump', 10], ['sproutling', 9], ['pea', 24], ['waterer', 4], ['elderTree', 2]],
@@ -64,7 +64,7 @@
     fire: [
       [['emberKid', 25], ['matcher', 11], ['logger', 5], ['fireGoblin', 4], ['lanterner', 5]],
       [['matcher', 30], ['emberKid', 8], ['logger', 4], ['fireGoblin', 3], ['lanterner', 5]],
-      [['foxRider', 16], ['matcher', 21], ['logger', 4], ['fireGoblin', 2]],
+      [['foxRider', 12], ['emberKid', 20], ['logger', 4], ['fireGoblin', 3], ['lanterner', 4]],
       [['matcher', 34], ['coalGuard', 7], ['logger', 5], ['fireGoblin', 2], ['lanterner', 2]],
       [['moth', 21], ['matcher', 16], ['logger', 4], ['fireGoblin', 4], ['lanterner', 5]],
       [['emberKid', 29], ['rocketeer', 9], ['logger', 4], ['fireGoblin', 3], ['lanterner', 5]],
@@ -72,8 +72,8 @@
     ],
     human: [
       [['boss', 8], ['kid', 25], ['cocoa', 4], ['hopper', 8], ['plow', 2]],
-      [['kid', 23], ['hopper', 8], ['boss', 8], ['cocoa', 5], ['plow', 2]],
-      [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['hopper', 4]],
+      [['hider', 4], ['hopper', 10], ['boss', 12], ['cocoa', 5], ['plow', 2]],
+      [['sledBros', 12], ['kid', 20], ['boss', 6], ['cocoa', 4], ['hopper', 8]],
       [['slinger', 5], ['hopper', 10], ['boss', 11], ['cocoa', 5], ['plow', 2]],
       [['pusher', 5], ['hopper', 10], ['boss', 12], ['cocoa', 5], ['plow', 2]],
       [['tuho', 4], ['hopper', 10], ['boss', 13], ['cocoa', 4], ['plow', 2]],
