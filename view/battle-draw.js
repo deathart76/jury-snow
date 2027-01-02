@@ -375,7 +375,7 @@
       else if (f.k === 'chip') { for (let i = 0; i < 9; i++) { const a = Math.atan2(-f.dy, -f.dx) + ((i * 5 % 9) / 8 - 0.5) * 2.6, h = 0.5 + ((i * 7 + f.s * 3) % 5) / 6; crowd.fx('block', f.x + Math.cos(a) * e * h * 1.15, Math.max(0.05, 0.75 + h * k * 2.2 - k * k * 3.4), f.y + Math.sin(a) * e * h * 1.15, 0.17 * h * (1 - k * 0.6), i % 3 ? '#ffffff' : '#5f86c4', [a * 50 + k * 400, i * 40, k * 300]); } }
       else if (f.k === 'blast') crowd.blast(f.x, f.y, k, f.r);
       else if (f.k === 'crash') crowd.crash({ x: f.x, z: f.y, k, radius: f.r });
-      else if (f.k === 'heal') { const s = V.units.get(f.id); for (let i = 0; i < 3; i++) if (i === 1 || busy(s.rx, s.ry) < 0.5) crowd.fx('cross', s.rx + (i - 1) * 0.28, 0.9 + k * 0.8 + i % 2 * 0.2, s.ry + 0.1, 0.12 * Math.sin(k * PI), '#22d6a0', [0, W.yaw * 180 / PI - 90, 0]); }
+      else if (f.k === 'heal') { const s = V.units.get(f.id), dry = b.units[f.id].parchT >= b.now; /* 마른 열기에 덜 낫는 중이면 작고 누런 표시 */ for (let i = 0; i < 3; i++) if (i === 1 || busy(s.rx, s.ry) < 0.5) crowd.fx('cross', s.rx + (i - 1) * 0.28, 0.9 + k * 0.8 + i % 2 * 0.2, s.ry + 0.1, (dry ? 0.075 : 0.12) * Math.sin(k * PI), dry ? '#c8a24a' : '#22d6a0', [0, W.yaw * 180 / PI - 90, 0]); }
       else if (f.k === 'ring') floor.lay(f.x, f.y, f.r * (0.4 + 0.6 * e), f.hex, 0.6 * (1 - k), 0.019);
       else if (f.k === 'streak') { const d = Math.hypot(f.x2 - f.x, f.y2 - f.y), q = Math.min(1, k * 3), yaw = Math.atan2(-(f.y2 - f.y), f.x2 - f.x) * 180 / PI, w = (f.big ? 0.16 : 0.08) * (1 - k); crowd.fx('rope', (f.x + f.x2) / 2, 0.62, (f.y + f.y2) / 2, [d, w, w], '#cdf3ff', [0, yaw, 0]); if (q < 1) crowd.fx('shard', lerp(f.x, f.x2, q), 0.62, lerp(f.y, f.y2, q), f.big ? 0.7 : 0.45, '#86e2ff', [0, yaw, 0]); }
     }

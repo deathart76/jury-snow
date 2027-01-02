@@ -175,9 +175,17 @@
     const live = new Set(); for (const z of b.patches) { live.add(z.id); const q = zones.get(z.id) || { t: b.now / SPS }; if (z.team === me || seen(z.x, z.y)) { q.z = z; q.x = z.x; q.y = z.y; } zones.set(z.id, q); }
     for (const [id, q] of zones) if (!live.has(id)) { if (!q.end) q.end = b.now / SPS; else if (b.now / SPS - q.end > 0.4) zones.delete(id); }
   };
+  // 불여우의 마른 열기: 늘 켜져 있는 둘레. 옅은 노란 바닥빛 위로 더운 물결이 안에서 바깥으로 번진다. 테두리는 없다
+  function parch(floor, t) {
+    for (const u of b.live) {
+      const p = u.def.parch, s = p && V.units.get(u.id); if (!s || !(u.team === me || G.noFog || b.visible(me, u))) continue;
+      floor.lay(s.rx, s.ry, p.radius, GLOW, 0.13, 0.008);
+      for (let i = 0; i < 2; i++) { const k = (t / 2.2 + i / 2) % 1; floor.lay(s.rx, s.ry, p.radius * (0.25 + 0.75 * k), GLOW, 0.14 * Math.sin(k * PI), 0.0085); }
+    }
+  }
   R.frame = (floor, t) => {
     if (!on) return;
-    extras(floor, t);
+    extras(floor, t); parch(floor, t);
     for (const q of zones.values()) {
       const z = q.z; if (!z || !(z.team === me || seen(z.x, z.y))) continue; const a = clamp((t - q.t) / 0.35, 0, 1) * (q.end ? clamp(1 - (t - q.end) / 0.4, 0, 1) : clamp((z.until / SPS - t) / 0.8, 0.25, 1)); if (a <= 0) continue;
       floor.lay(z.x, z.y, z.r, HEX[z.kind] || '#ffffff', 0.34 * a, 0.009); if (BURNS.has(z.kind) && z.team !== me) V.hatch(z.x, z.y, z.r, '#ff3d1f', 0.26 * a, 0.012); // 밟으면 안 되는 상대의 불과 벌 떼에는 붉은 빗금이 깔린다
