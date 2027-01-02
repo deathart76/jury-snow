@@ -46,8 +46,8 @@
   function mid(list) { let x = 0, y = 0; for (const u of list) { x += u.x; y += u.y; } return { x: x / list.length, y: y / list.length }; }
   // 싸움에서의 값. 멀쩡한 영웅은 잡기 어렵고 다시 나오므로 낮게 보고, 약해지면 제값을 다 쳐서 마무리한다
   const HERO_WEAK = 0.3;
-  // 우리 영웅이 물러나는 체력(back)과 다시 나서는 체력(full). 부활하지 않는 영웅은 35~45% 에서 물러나면 자리를 비우는 손해가 더 커서(같은 부대끼리 140판에 56~62판) 늦게 물러나고 덜 찬 채로 나선다
-  const HERO_CARE = { back: 0.35, full: 0.9 }, ONCE_CARE = { back: 0.2, full: 0.6 };
+  // 우리 영웅이 물러나는 체력(back)과 다시 나서는 체력(full). 다시 나오는 영웅은 물러나지 않는다(back 0. 같은 부대끼리 384판에서 35% 에 빼는 쪽을 60% 이겼다). 부활하지 않는 영웅은 35~45% 에서 물러나면 자리를 비우는 손해가 더 커서(같은 부대끼리 140판에 56~62판) 늦게 물러나고 덜 찬 채로 나선다
+  const HERO_CARE = { back: 0, full: 0.9 }, ONCE_CARE = { back: 0.2, full: 0.6 };
   const WON = 2.5, FEW = 3;   // 부활하지 않는 영웅이 물러나지 않는 때: 보이는 적보다 우리 값이 WON 배 넘게 많거나, 곁을 지킬 병사가 FEW 명도 안 남았거나(영웅만 남으면 진다)
   const HURTS = { bonfire: 1, firebed: 1, trail: 1, mothfire: 1, top: 1, kingTop: 1, thunder: 1 }, OUT_REST = 45;   // 밟고 서 있으면 아픈 적의 장판. 한 번 비켜선 병사는 OUT_REST 스텝 동안 다시 비키지 않는다(불길이 이어지면 춤만 추다 진다)
   const DRUM_NEAR = 5;   // 북치기가 적과 두려는 거리(몸 가장자리에서)
