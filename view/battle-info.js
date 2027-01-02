@@ -29,7 +29,7 @@ window.SnowGame = window.SnowGame || {};
     digIn: '눈 속에 숨었다가 적이 다가오면 튀어나와 터져요', tickBoulder: '누른 자리에 시한폭탄 바위를 던져요. 조금 뒤 크게 터져요', rescue: '줄을 던져 처음 닿은 친구를 끌어와요', snowTail: '달리는 뒤로 {dur} 눈을 뿌려 쫓아오는 적을 느리게 해요',
     packed: '단단한 눈덩이를 다 함께 던져요', shovelSlide: '앞으로 쭉 미끄러져 들어가요', snowWall: '누른 자리에 눈벽을 세워요', bigBall: '누른 자리에 아주 큰 눈뭉치를 쏴요',
     bigIcicle: '고른 적에게 큰 고드름을 쏴요', sprinkle: '함박눈을 내려 다친 친구들을 {dur} 고쳐요', spur: '썰매가 확 빨라져요', tickBall: '숨어들어 시한폭탄을 묻고 와요',
-    lightFuse: '적 곁에 있는 폭죽을 바로 터뜨려요', blizzard: '앞쪽 넓은 띠에 {dur} 찬바람을 뿜어요. 느려지고 치유도 막혀요', flare: '누른 자리를 {dur} 밝혀요',
+    lightFuse: '적 곁에 있는 폭죽을 바로 터뜨려요', blizzard: '앞쪽 넓은 띠에 {dur} 찬바람을 뿜어요. 느려지고 치유도 막혀요', flare: '누른 자리를 {dur} 밝혀요', plantFlag: '뽑아 온 깃발을 꽂아 내 진영으로 써요. 곁에서 쉬면 낫고, 예비대와 쓰러진 영웅이 이리로 와요',
     weakIcicle: '적 하나의 약한 곳을 찔러요', dreadDrum: '가까운 적 모두의 기를 꺾어요. 여러 번 치면 쌓여요', pierce: '한 줄로 선 적을 모두 꿰뚫어요', pit: '지금 발밑에 숨은 구덩이를 파요', roll: '눈덩이를 굴려 길 위의 적을 밀어내요', longLine: '멀리 있는 적을 낚아 끌어와요',
     chargeDrum: '둘레 친구들이 {dur} {twice}빨리 때리고 빨리 달려요. 치는 동안 북치기는 서 있어요', lap: '썰매개가 {dur} 확 빨라져요', pounce: '가까운 적에게 훌쩍 뛰어들어요', bigBoulder: '먼 곳에 아주 큰 눈바위를 던져요', hopSlam: '누른 자리로 뛰어 넓게 내려찍어요', ballKick: '눈덩이를 뻥 차요. 처음 맞은 적이 밀려나요', hindKick: '곁의 적 하나를 뒷발로 날려 보내요',
     bounce: '맞은 눈덩이가 곁의 적에게 또 튀어요', brace: '{dur} 자리를 지키며 뒤 친구 대신 맞아요', tripleShot: '작은 포탄 셋을 한 줄로 떨어뜨려요', iceArmor: '많이 맞은 친구들에게 {dur} 얼음 갑옷을 입혀요', shareSnow: '내 눈을 떼어 다친 친구 하나를 바로 고쳐요. 눈붙이는 그만큼 다쳐요',

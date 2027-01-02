@@ -125,17 +125,20 @@
         return !c.units.length || (c.target !== undefined && !seen(c.target) && !own.has(c.target)) ? [] : [c];
       }
       const rank = function (c) { return FIRST[c.type] + (c.type !== 'skill' && c.type === last ? 10 : 0); };   // 같은 부대 명령만 되풀이하지 않는다
-      const want = think.call(mind, v).filter(function (c) {
+      const all = think.call(mind, v), lead = function (c) { return !!v.guide && c.units[0] === v.guide.id; };
+      const free = all.filter(lead);   // 길잡이: 사람의 길잡이도 저절로 부대를 따라다니고, 깃발 심부름은 한두 번 누르면 된다. 손이 드는 것으로 치지 않는다
+      const want = all.filter(function (c) {
+        if (lead(c)) return false;
         if (c.type === 'attack') return c.units.length >= 3 || c.units.some(function (id) { return own.get(id) && own.get(id).hero; });
         const u = own.get(c.units[0]), k = c.type === 'skill' && u && u.skills.find(function (q) { return q.id === c.skill; });
         return c.type !== 'skill' || (k && !k.auto);
       }).sort(function (a, b) { return rank(a) - rank(b) || b.units.length - a.units.length; });   // 급한 정도가 같으면 많은 병사가 걸린 것부터
       const cmd = want[0];
-      if (!cmd) return [];
-      if (cmd.type !== 'skill') { last = cmd.type; doing = { cmd: cmd, aimed: true, end: v.now + time('order') }; return []; }
+      if (!cmd) return free;
+      if (cmd.type !== 'skill') { last = cmd.type; doing = { cmd: cmd, aimed: true, end: v.now + time('order') }; return free; }
       const aim = cmd.x !== undefined || cmd.target !== undefined, look = v.now + time('skill'), e = cmd.x !== undefined ? nearTo(v, cmd) : null;
       doing = { cmd: cmd, aimed: !aim, look: look, end: look + (aim ? time('aim') : 0), mark: e && { id: e.id, dx: cmd.x - e.x, dy: cmd.y - e.y } };
-      return [];
+      return free;
     };
     return mind;
   }

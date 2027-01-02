@@ -33,11 +33,12 @@
   // 넷이 모두 "내 다음 번호"를 치면 한 방향으로 돌며 빈집에만 닿아 첫 싸움이 1분 가까이 늦어진다. 셋은 짝을 지을 수 없어 차례로 돈다
   const firstFoe = (me, players, prey) => (players === 4 ? me ^ 1 : (me + 1 + (prey - 1) % (players - 1)) % players);
   const HUNT = 750;   // 이만큼(25초) 적을 못 보면 기다리지 않고 찾아 나선다. 상대가 캠프에서 버텨도 빈 시간이 길지 않게
+  const TURNS = [[1, 0], [0.76, 0.65], [0.76, -0.65], [0.17, 0.985], [0.17, -0.985]];   // 깃발 꽂을 자리를 살피는 방향들: 곧장 뒤, 좌우 40도, 80도의 코사인과 사인
   const LEVELS = {
     idle: {}, turtle: {}, runner: {},
     amove: { push: 1, hunt: 1 },
     kite: { push: 1, hunt: 1, kite: 1 },
-    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1, item: 1, raid: 1 }
+    full: { push: 1, hunt: 1, kite: 1, focus: 1, skill: 1, spread: 1, dodge: 1, spy: 1, guide: 1, retreat: 1, storm: 1, item: 1, raid: 1, steal: 1 }
   };
   function len(x, y) { return Math.sqrt(x * x + y * y); }
   function dist(a, b) { return len(a.x - b.x, a.y - b.y); }
@@ -825,12 +826,44 @@
       if (this.busy[g.id] > v.now) return;
       for (const b of v.balls) if (b.team !== v.team && b.t > 75 + dist(g, b) / 5 * 30) { this.say('move', [g], { x: b.x, y: b.y }); this.busy[g.id] = v.now + b.t; return; }
       if (v.prints.length && g.skillCd <= 0) { const p = v.prints[v.prints.length - 1]; if (dist(g, p) < 12) this.say('skill', [g], { skill: 'flare', x: p.x, y: p.y }); }
+      if (this.on.steal && this.stealFlag(v, foes, army)) return;
       const base = army.length ? mid(army) : v.camp;
       const to = foes.length ? nearest(base, foes) : (dist(base, v.flag) > 3 ? v.flag : v.foeCamps[0]);
       const d = dist(base, to) || 1, k = foes.length ? -1 : Math.min(8, d);
       const x = base.x + (to.x - base.x) / d * k, y = base.y + (to.y - base.y) / d * k;
       const p = this.inside(v, g, x, y);
       if (p && dist(g, p) > 1.5) { this.say('move', [g], p); this.busy[g.id] = v.now + 12; }
+    }
+
+    // 깃발 훔치기: 빈 상대 캠프의 깃발을 뽑아 와 부대 뒤, 다음 안전지대 안에 꽂는다. 쓸 만한 것이 하나 서 있으면 더 욕심내지 않고 정찰로 돌아간다
+    stealFlag(v, foes, army) {
+      if (!v.banners.length || v.now < 90) return false;
+      const g = v.guide, S = v.R.guide.steal, held = v.banners.find(function (f) { return f.by === g.id; }), base = army.length ? mid(army) : v.camp, ring = v.storm.next || v.storm;
+      const safe = function (x, y, gapTo) { return len(x - v.storm.x, y - v.storm.y) < ring.r - gapTo; };
+      const near = foes.filter(function (e) { return dist(e, g) < 5; });
+      if (near.length) {   // 쫓기면 물러난다. 손대던 것은 놓는다
+        const e = nearest(g, near), d = dist(g, e) || 1, to = this.inside(v, g, g.x + (g.x - e.x) / d * 5, g.y + (g.y - e.y) / d * 5) || base;
+        this.say('move', [g], to); this.busy[g.id] = v.now + 15; return true;
+      }
+      if (held) {
+        const back = dist(base, v.camp) || 1, spots = [];
+        for (const k of [7, 10, 4]) for (const t of TURNS) {
+          const ux = (v.camp.x - base.x) / back, uy = (v.camp.y - base.y) / back, x = base.x + (ux * t[0] - uy * t[1]) * k, y = base.y + (uy * t[0] + ux * t[1]) * k;
+          if (!safe(x, y, 5) || dist({ x: x, y: y }, v.camp) < S.apart + 1 || v.foeCamps.concat(v.banners.filter(function (f) { return f !== held; })).some(function (o) { return len(o.x - x, o.y - y) < S.apart + 1; })) continue;
+          const to = this.inside(v, g, x, y); if (to) spots.push(to);
+        }
+        const to = spots[this.planted ? this.planted % spots.length : 0] || (safe(base.x, base.y, 5) ? base : { x: v.storm.x, y: v.storm.y });
+        if (dist(g, to) > 1.2) { this.say('move', [g], to); this.busy[g.id] = v.now + 15; return true; }
+        this.planted = (this.planted || 0) + 1;   // 막힌 자리면 다음에는 옆자리를 고른다
+        this.say('skill', [g], { skill: 'plantFlag', x: g.x, y: g.y }); this.busy[g.id] = v.now + S.plantSteps + 15; return true;
+      }
+      if (v.posts.some(function (f) { return safe(f.x, f.y, 3); })) return false;
+      const l = v.banners.filter(function (f) { return f.state !== 'held' && !f.ours && (f.team !== v.team || f.state !== 'home') && !foes.some(function (e) { return dist(e, f) < 8; }); });
+      if (!l.length) return false;
+      const f = nearest(g, l);
+      if (dist(g, f) > S.reach * 0.6) this.say('move', [g], { x: f.x, y: f.y });
+      this.busy[g.id] = v.now + 15;
+      return true;
     }
 
     // ── 규칙 시험용 ──

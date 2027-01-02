@@ -10,7 +10,7 @@
 //       { team: 1, slots: [...], persona: 'uju' }   // persona: 기본 영웅(hatHero) 칸을 이름 영웅으로 바꿔 앉힌다(core/units-heroes.js). 모르는 값이면 기본 영웅
 //     ],
 //     field: 'open' | 'choke' | { w, h, camps: [[x,y]...], flag: [x,y], rocks: [{x0,y0,x1,y1}] },
-//     rules: { storm, flag, guide, reserve, autoReserve, fog, pile, hill, lastStand, matchSteps, items },  // 켜고 끄기. 안 적으면 units.js 의 기본값
+//     rules: { storm, flag, guide, steal, reserve, autoReserve, fog, pile, hill, lastStand, matchSteps, items },  // 켜고 끄기. 안 적으면 units.js 의 기본값
 //     army: 'small' | { seed, maxUnits, slots },   // 부대 제한. 안 적으면 기본(3000눈, 50명, 5칸). 'small' = 1000눈, 30명, 3칸
 //     jitter: 시드(정수),       // 시작 자리를 조금 흔든다(시험용). 없으면 안 흔든다
 //     data: { RULES, UNITS },   // 수치를 바꿔 시험할 때만
@@ -1074,16 +1074,26 @@
         b.flares.push({ x: job.x, y: job.y, r: p.radius, team: u.team, until: b.now + p.dur });
         b.ev({ k: 'flare', x: job.x, y: job.y });
       }
+    },
+    plantFlag: {
+      canStart(b, u, job) { return !!b.flagOf(u) && (!job || b.flagRoom(job.x, job.y, b.flagOf(u))); },
+      fire(b, u, job) { b.raiseFlag(u, job.x, job.y); }
     }
   };
 
-  function guideDef(R) {
+  function guideDef(R, steal) {
     const g = R.guide;
     return { id: 'guide', no: 0, name: '길잡이 펭귄', tier: 0, price: 0, hand: 1,
       body: { size: 'S', radius: g.radius, weight: g.weight, hp: g.hp, armor: 0, speed: g.speed, accel: g.accel, sight: g.sight, line: 2, slides: true },
-      attack: { kind: 'none', acquire: 0, prefer: 'near' }, equipped: ['flare'],
+      attack: { kind: 'none', acquire: 0, prefer: 'near' }, skillSlots: steal ? 2 : 1, equipped: steal ? ['flare', 'plantFlag'] : ['flare'],
       skills: [{ id: 'flare', name: '조명 폭죽', cast: 'point', who: 'one', range: g.flareRange, windup: 0, cooldown: g.flareCooldown,
-        p: { radius: g.flareRadius, dur: g.flareDur } }] };
+        p: { radius: g.flareRadius, dur: g.flareDur } }].concat(steal ? [{ id: 'plantFlag', name: '깃발 꽂기', cast: 'point', who: 'one', range: g.steal.plantRange, windup: g.steal.plantSteps, cooldown: 0, p: {} }] : []) };
+  }
+  // 캠프 깃발이 서 있는 자리. 캠프의 바깥쪽(맵 끝 쪽)이라 병사들이 모이는 데를 비킨다
+  function flagSpot(F, c) {
+    const x = c[0], y = c[1], side = Math.min(x, F.w - x) <= Math.min(y, F.h - y);
+    const k = (side ? x < F.w / 2 : y < F.h / 2) ? -1 : 1;   // 맵을 180도 돌려도 같은 자리가 되게 옆으로 비키는 쪽도 함께 뒤집는다
+    return side ? { x: x + 4.4 * k, y: y + 3 * k } : { x: x - 3 * k, y: y + 4.4 * k };
   }
 
   // 기술로 던진 것과 기술로 터뜨린 것(보통 공격과 가른다). view/battle-hits.js 의 표와 같다
@@ -1096,7 +1106,7 @@
       const rules = cfg.rules || {};
       const pick = function (k, d) { return rules[k] === undefined ? d : rules[k]; };
       this.opt = {
-        storm: pick('storm', R.storm.enabled), flag: pick('flag', R.flag.enabled), guide: pick('guide', R.guide.enabled), reserve: pick('reserve', R.reserve.enabled), autoReserve: pick('autoReserve', R.reserve.auto),
+        storm: pick('storm', R.storm.enabled), flag: pick('flag', R.flag.enabled), guide: pick('guide', R.guide.enabled), steal: pick('guide', R.guide.enabled) && pick('steal', R.guide.steal.enabled), reserve: pick('reserve', R.reserve.enabled), autoReserve: pick('autoReserve', R.reserve.auto),
         fog: pick('fog', true), pile: pick('pile', true), hill: pick('hill', true), lastStand: pick('lastStand', true), matchSteps: pick('matchSteps', R.time.matchSteps),
         items: pick('items', R.items.enabled && cfg.jitter !== undefined && cfg.jitter !== null),   // 시드가 없는 판(시험장)에는 안 나온다
         events: cfg.events !== false
@@ -1118,7 +1128,7 @@
       this.rocks = this.field.rocks.map(boxOfRock);
       this.tall = this.rocks.filter(function (o) { return !o.low; });   // 눈덩이를 막는 것
       this.hilly = this.field.land.length > 0 || this.field.slabs.length > 0;
-      this.walls = []; this.shots = []; this.hopped = []; this.bracers = []; this.heaps = []; this.shells = []; this.balls = []; this.flares = []; this.prints = []; this.blasts = [];
+      this.walls = []; this.shots = []; this.hopped = []; this.bracers = []; this.heaps = []; this.shells = []; this.balls = []; this.flares = []; this.banners = []; this.prints = []; this.blasts = [];
       this.pits = []; this.rollers = []; this.lines = []; this.nextPit = 1; this.ropes = []; this.fences = []; this.smokes = []; this.decoys = []; this.mutes = [];
       this.nextShot = 1; this.nextWall = 1; this.nextGroup = 1;
       this.events = []; this.log = []; this.inbox = [];
@@ -1195,12 +1205,14 @@
         if (p.positions) mine.forEach(function (u, k) { if (p.positions[k]) { u.x = p.positions[k][0]; u.y = p.positions[k][1]; self.settle(u); } });
       });
       if (!this.opt.guide) return;
-      const gd = guideDef(R);
+      const gd = guideDef(R, this.opt.steal);
       for (const p of this.players) {
         const u = this.makeUnit(p, -1, gd);
         u.guide = true; u.x = p.camp.x; u.y = p.camp.y; p.guide = u.id;
         this.settle(u);
       }
+      // 깃발: 주인(owner)은 늘 그대로다. state home 제자리 / held 길잡이 by 가 들고 있음 / drop 떨어짐 / up 사람 at 이 꽂음
+      if (this.opt.steal) for (const p of this.players) { const s = flagSpot(this.field, [p.camp.x, p.camp.y]); this.banners.push({ owner: p.id, team: p.team, hx: s.x, hy: s.y, x: s.x, y: s.y, state: 'home', by: -1, at: -1, who: -1, work: 0, since: 0 }); }
     }
 
     // 예비대로 남길 유닛을 정한다. 칸에 직접 적었으면(reserve) 그 수대로, 아니면 부대의 값으로 나눈다
@@ -2725,7 +2737,7 @@
         for (const v of this.bodies) {
           if (v.team !== o.team || v.hp >= v.maxHp || v.chill > 0 || v.heapT === this.now || Math.max(v.lastHurt, v.lastAct) > this.now - o.p.restSteps || len(v.x - o.x, v.y - o.y) - v.r > o.r) continue;
           v.heapT = this.now;   // 눈더미가 겹쳐도 한 번만
-          const n = Math.min(v.maxHp - v.hp, Math.floor(v.maxHp * (v.hero ? o.p.heroPermille : o.p.permille) / 1000)), by = this.units[o.src];
+          const n = Math.min(v.maxHp - v.hp, this.healed(v, Math.floor(v.maxHp * (v.hero ? o.p.heroPermille : o.p.permille) / 1000))), by = this.units[o.src];
           v.hp += n; this.count(by.owner, by.type, 'heal', n / 10);
         }
       }
@@ -4351,6 +4363,13 @@
     // 도운 병사의 장부에 적는다(결과표와 측정만 읽는다. 판정에는 쓰지 않는다)
     credit(id, key, n) { const o = this.units[id]; this.count(o.owner, o.type, key, n); }
     addHeal(v, n, src) { v.ph += n; v.healBy = src; }
+    // 마른 열기에 든 몸은 덜 낫는다. 나머지는 모아 두어 조금씩 나을 때도 정확히 그 비율이 된다
+    healed(u, n) {
+      if (!this.parchOn || !(u.parchT >= this.now)) return n;
+      const lost = n * u.parchP + u.parchN;
+      u.parchN = lost % 1000;
+      return n - Math.floor(lost / 1000);
+    }
 
     moveShots() {
       if (!this.shots.length) return;
@@ -4804,7 +4823,7 @@
         if (!u.pd && !u.ph && !u.pStun && !u.pSlow && !u.pChill && !u.pPile && !u.pReveal && !u.pPull && !u.pDread) continue;
         if (u.pd > 0) u.hurtT = this.now;
         if (u.ph > 0 && u.chill <= 0) {
-          const h = Math.min(u.ph, u.maxHp - (u.hp - u.pd));
+          const h = Math.min(this.healed(u, u.ph), u.maxHp - (u.hp - u.pd));
           u.hp += h;
           if (u.healBy) this.count(u.healBy.owner, u.healBy.type, 'heal', h / 10);
           this.ev({ k: 'heal', id: u.id, by: u.healBy ? u.healBy.id : -1, n: h });
@@ -4925,18 +4944,90 @@
       if (this.opt.flag) this.holdFlag();
       if (this.opt.reserve) this.runReserve();
       if (this.opt.guide) for (const p of this.players) this.revive(p, this.units[p.guide]);
+      for (const f of this.banners) this.stepFlag(f);
       if (this.R.hero.respawn) for (const u of this.units) if (u.canReturn && !u.alive) this.revive(this.players[u.owner], u);
     }
+
+    // ───────── 깃발 훔치기(5.9절) ─────────
+    flagOf(u) { return this.banners.find(function (f) { return f.state === 'held' && f.by === u.id; }) || null; }
+    // 이 사람이 꽂아 캠프처럼 쓰는 깃발들
+    posts(owner) { return this.banners.filter(function (f) { return f.state === 'up' && f.at === owner; }); }
+    // 꽂을 수 있는 자리인가: 맵 안쪽, 바위에서 조금 떨어진 곳, 모든 캠프와 다른 깃발에서 떨어진 곳
+    flagRoom(x, y, own) {
+      const F = this.field, far = this.R.guide.steal.apart;
+      if (x < 4 || y < 4 || x > F.w - 4 || y > F.h - 4 || this.rocks.some(function (o) { return boxDist(o, x, y) < 1; })) return false;
+      return !this.players.some(function (p) { return len(p.camp.x - x, p.camp.y - y) < far; }) && !this.banners.some(function (f) { return f !== own && f.state !== 'held' && len(f.x - x, f.y - y) < far; });
+    }
+    raiseFlag(u, x, y) {
+      const f = this.flagOf(u);
+      if (!f) return;
+      f.state = 'up'; f.at = u.owner; f.by = -1; f.x = x; f.y = y; f.who = -1; f.work = 0;
+      this.ev({ k: 'banner', what: 'up', flag: f.owner, player: u.owner, x: x, y: y });
+    }
+    sendFlagHome(f, player) {
+      const at = f.at;   // 사건의 at: 그때까지 그 깃발을 꽂아 쓰던 사람(없으면 -1)
+      f.state = 'home'; f.by = f.at = f.who = -1; f.work = 0; f.x = f.hx; f.y = f.hy;
+      this.ev({ k: 'banner', what: 'home', flag: f.owner, player: player, at: at, x: f.x, y: f.y });
+    }
+    stepFlag(f) {
+      const S = this.R.guide.steal;
+      if (f.state === 'held') {
+        const g = this.units[f.by];
+        if (g.alive) { f.x = g.x; f.y = g.y; return; }
+        f.state = 'drop'; f.by = f.who = -1; f.work = 0; f.since = this.now; f.x = g.x; f.y = g.y;
+        this.ev({ k: 'banner', what: 'drop', flag: f.owner, player: g.owner, x: f.x, y: f.y });
+        return;
+      }
+      if (f.state === 'drop' && f.who < 0 && this.now - f.since >= S.homeSteps) { this.sendFlagHome(f, -1); return; }
+      // 손대는 길잡이: 하던 이가 먼저, 없으면 가장 가까운 이. 제 깃발은 집에 없을 때만(되찾기), 제 편이 꽂은 것은 건드리지 않는다
+      let who = null, bd = Infinity;
+      for (const p of this.players) {
+        const g = p.guide >= 0 ? this.units[p.guide] : null;
+        if (!g || !g.alive || (p.team === f.team && f.state === 'home') || (f.state === 'up' && this.players[f.at].team === p.team)) continue;
+        if (p.team !== f.team && this.flagOf(g)) continue;   // 드는 것은 한 번에 하나
+        const d = len(g.x - f.x, g.y - f.y) - g.r;
+        if (d > S.reach) continue;
+        const k = g.id === f.who ? -1 : d;
+        if (k < bd) { bd = k; who = g; }
+      }
+      if (!who) { if (f.who >= 0) { f.who = -1; f.work = 0; f.since = this.now; } return; }
+      if (who.id !== f.who || who.hurtT === this.now) {   // 새로 손댔거나 맞았다. 처음부터
+        if (who.id !== f.who) this.ev({ k: 'banner', what: 'touch', flag: f.owner, player: who.owner, at: f.at, x: f.x, y: f.y });
+        f.who = who.id; f.work = 0;
+        return;
+      }
+      if (++f.work < S.steps) return;
+      if (who.team === f.team) { this.sendFlagHome(f, who.owner); return; }
+      const at = f.at;
+      f.state = 'held'; f.by = who.id; f.at = f.who = -1; f.work = 0;
+      this.ev({ k: 'banner', what: 'take', flag: f.owner, player: who.owner, at: at, x: f.x, y: f.y });
+    }
+    // 예비대와 다시 나온 영웅·길잡이가 나올, 꽂은 깃발 자리. 눈폭풍 안전지대이고 적이 차지하지 않은 곳 가운데 본대에 가장 가까운 것. 없으면 null
+    postFor(p) {
+      const l = this.posts(p.id);
+      if (!l.length) return null;
+      const V = this.R.reserve, s = this.storm(), safe = this.opt.storm ? (s.next ? s.next.r : s.r) - 3 : Infinity, self = this;
+      const own = this.bodies.filter(function (u) { return u.owner === p.id; }), m = own.length ? this.centroid(own) : p.camp;
+      let best = null, bd = Infinity;
+      for (const f of l) {
+        if (len(f.x - s.x, f.y - s.y) > safe || this.bodies.filter(function (e) { return e.team !== p.team && len(e.x - f.x, e.y - f.y) <= V.dangerDist; }).length >= V.dangerCount) continue;
+        const d = len(f.x - m.x, f.y - m.y);
+        if (d < bd) { bd = d; best = { x: f.x, y: f.y, post: true }; }
+      }
+      return best;
+    }
+    // 캠프나 꽂은 깃발 가운데 가장 가까운 것까지의 거리
+    homeDist(p, x, y) { return this.posts(p.id).reduce(function (m, f) { return Math.min(m, len(x - f.x, y - f.y)); }, len(x - p.camp.x, y - p.camp.y)); }
 
     regen() {
       const C = this.R.camp;
       for (const u of this.bodies) {
         const p = this.players[u.owner];
         if (this.piles[u.owner] <= 0 || u.chill > 0 || Math.max(u.lastHurt, u.lastAct) > this.now - C.restSteps) continue;
-        if (len(u.x - p.camp.x, u.y - p.camp.y) - u.r > C.radius) continue;
+        if (this.homeDist(p, u.x, u.y) - u.r > C.radius) continue;
         const top = Math.floor(u.maxHp * C.capPermille / 1000);
         if (u.hp >= top) continue;
-        const n = Math.min(top - u.hp, Math.floor(u.maxHp * C.regenPermille / 1000), this.piles[u.owner]);
+        const n = Math.min(top - u.hp, this.healed(u, Math.floor(u.maxHp * C.regenPermille / 1000)), this.piles[u.owner]);
         u.hp += n; this.piles[u.owner] -= n;
       }
     }
@@ -4962,7 +5053,7 @@
     }
     revive(p, g) {
       if (g.alive || this.now < g.respawn || this.standing[p.team] === 0) return;
-      const at = (g.hero && this.inRing(p)) || p.camp; g.alive = true; g.hp = g.maxHp; g.x = at.x; g.y = at.y;
+      const at = this.postFor(p) || (g.hero && this.inRing(p)) || p.camp; g.alive = true; g.hp = g.maxHp; g.x = at.x; g.y = at.y;
       this.freshen(g);
       this.replaceOrder(g, { type: 'idle' });
       this.settle(g);
@@ -5023,7 +5114,7 @@
           const to = this.whereToJoin(p);
           for (const u of c.list) { if (u.again) this.wake(u); else if (V.latePermille) u.hp = Math.floor(u.maxHp * V.latePermille / 1000); }
           for (const u of c.list) { u.alive = true; u.inReserve = false; u.coming = false; }
-          const side = this.rearOf(p) || this.sideDoor(p) || this.inRing(p);
+          const side = this.postFor(p) || this.rearOf(p) || this.sideDoor(p) || this.inRing(p);
           this.place(c.list, p, null, side);
           this.refreshLive();
           const kinds = this.bySlot(c.list);
@@ -5045,9 +5136,9 @@
         let mx = 0, my = 0, best = null, bd = Infinity;
         for (const s of spots) { mx += s.x / spots.length; my += s.y / spots.length; }
         for (const s of spots) { const d = len(s.x - mx, s.y - my); if (d < bd) { bd = d; best = s; } }
-        if (len(best.x - p.camp.x, best.y - p.camp.y) > this.R.reserve.joinDist) return best;
+        if (this.homeDist(p, best.x, best.y) > this.R.reserve.joinDist) return best;
       }
-      if (!this.opt.storm) return null;
+      if (!this.opt.storm || this.postFor(p)) return null;
       const s = this.storm(), r = Math.max(0, (s.next ? s.next.r : s.r) - 3), dx = p.camp.x - s.x, dy = p.camp.y - s.y, d = len(dx, dy);
       return d <= r ? null : { x: s.x + dx / d * r, y: s.y + dy / d * r };
     }
@@ -5231,7 +5322,9 @@
         decoys: this.decoys.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, team: o.team, look: o.look, until: o.until, dread: o.dread, dreadN: o.dreadN, mute: o.muteT, as: o.as }; }),
         rollers: this.rollers.filter(function (o) { return o.team === team || self.seesPoint(team, o.x, o.y); }).map(function (o) { return { id: o.id, x: o.x, y: o.y, dx: o.dx, dy: o.dy, r: o.r, to: o.to, left: o.dist - o.gone, speed: o.speed, team: o.team }; }),
         aims: this.aims().filter(function (a) { return a.team === team || self.foeOf(a.target).team === team; }), reserves: this.reserves(player), slams: this.slams().filter(function (q) { return !q.bore || q.team === team || self.seesPoint(team, q.x, q.y); }), shells: shells, balls: this.balls, walls: walls, prints: prints, items: this.items.map(function (o) { return { id: o.id, kind: o.kind, x: o.x, y: o.y, landAt: o.landAt, goneAt: o.goneAt, take: o.take ? { player: o.take.player, from: o.take.from } : null }; }), storm: this.storm(),
-        gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, pileLeft: this.piles[player],
+        gauge: { mine: this.gauge[team], foe: rival }, flagOn: this.opt.flag, camp: p.camp, posts: this.posts(player).map(function (f) { return { x: f.x, y: f.y }; }), pileLeft: this.piles[player],
+        // 깃발: 제 깃발은 어디 있든 안다. 남의 것은 제자리이거나 보일 때만
+        banners: this.banners.filter(function (f) { return f.team === team || f.state === 'home' || (f.by >= 0 && self.units[f.by].team === team) || (f.at >= 0 && self.players[f.at].team === team) || self.seesPoint(team, f.x, f.y); }).map(function (f) { return { owner: f.owner, team: f.team, x: f.x, y: f.y, state: f.state, by: f.by, at: f.at, who: f.who, work: f.work, ours: f.at >= 0 && self.players[f.at].team === team }; }),
         foeCamps: this.players.filter(function (o) { return o.team !== team; }).map(function (o) { return o.camp; }), flag: { x: this.field.flag[0], y: this.field.flag[1] },
         field: { w: this.field.w, h: this.field.h }, dust: function () { return self.dust(team); }
       };
@@ -5268,6 +5361,7 @@
       for (const p of this.players) add(p.lead);
       for (const u of this.units) { add(u.alive ? 1 : 0); add(u.x); add(u.y); add(u.vx); add(u.vy); add(u.hp); add(u.cd); for (const cd of u.cds) add(cd); add(u.stun); add(u.target); }
       for (const g of this.gauge) add(g);
+      for (const f of this.banners) { add(f.x); add(f.y); add(f.by); add(f.at); add(f.who); add(f.work); }
       add(this.shots.length); add(this.shells.length);
       for (const o of this.pits) { add(o.x); add(o.y); add(o.open ? 1 : 0); }
       for (const o of this.rollers) { add(o.x); add(o.y); }

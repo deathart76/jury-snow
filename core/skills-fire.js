@@ -499,12 +499,25 @@
   }
   function unit5(b, u, player, def) {
     u.lureT = NEVER5; u.lureBy = -1; u.sootT = NEVER5; u.blazeT = NEVER5; u.coolT = NEVER5; u.blazeP = null;
+    u.parchT = NEVER5; u.parchP = 0; u.parchN = 0;
+    if (def.parch) b.parchOn = true;
     if (def.moth) b.mothOn = true;
     if ((def.skills || []).some((k) => k.id === 'lure')) b.lureOn = true;
     if (def.attack && def.attack.onHit && def.attack.onHit.soot) b.sootOn = true;
     if ((def.skills || []).some((k) => k.id === 'blaze')) b.blazeOn = true;
   }
+  // 마른 열기: 둘레의 적에게 스텝마다 새로 건다. 벗어나면 바로 풀린다. 줄이는 셈은 엔진의 healed 가 한다
+  function parch(b, u, P) {
+    for (const v of b.live) {
+      if (v.team === u.team || v.guide || v.under > 0 || len(v.x - u.x, v.y - u.y) - v.r > P.radius) continue;
+      const own = P.tribeCut ? P.tribeCut[v.tribe] : undefined, cut = own === undefined ? P.cut : own;   // 상성에 따라 다르게. 0 이면 안 듣는다
+      if (!(cut > 0)) continue;
+      v.parchP = v.parchT > b.now ? Math.max(v.parchP, cut) : cut;   // 이번 스텝에 이미 걸렸으면 센 쪽만. 앞 스텝의 것은 새로 셈한다
+      v.parchT = b.now + 1;
+    }
+  }
   function tick5(b) {
+    if (b.parchOn) for (const u of b.live) if (u.def.parch && u.alive) parch(b, u, u.def.parch);
     if (b.sootOn) for (const u of b.live) if (u.sootT >= b.now && u.ember > 0 && b.now % 2 === 0) u.emberT++;   // 재가 묻은 몸의 불씨는 절반 빠르기로 닳는다
     if (!b.blazeOn) return;
     for (const u of b.units) {
@@ -573,11 +586,13 @@
   function hash5(b, add) {
     if (b.lureOn) for (const u of b.units) { add(u.lureT); add(u.lureBy); }
     if (b.sootOn) for (const u of b.units) add(u.sootT);
+    if (b.parchOn) for (const u of b.units) { add(u.parchT); add(u.parchP); add(u.parchN); }
     if (b.blazeOn) for (const u of b.units) { add(u.blazeT); add(u.coolT); }
   }
   function observe5(b, u, o) {
     if (b.lureOn && u.lureT >= b.now) { o.lured = u.lureT - b.now; if (b.teams < 3) o.lureBy = u.lureBy; }   // 편이 셋 이상이면 보는 편이 도깨비불을 못 볼 수 있어 번호를 싣지 않는다
     if (b.sootOn && u.sootT >= b.now) o.soot = u.sootT - b.now;
+    if (b.parchOn && u.parchT >= b.now) o.parched = true;   // 체력 회복이 줄어든 몸
     if (u.blazeT >= b.now) o.blaze = u.blazeT - b.now;
     else if (u.coolT >= b.now) o.cooled = u.coolT - b.now;
   }

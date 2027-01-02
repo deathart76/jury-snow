@@ -49,7 +49,7 @@
     HUMAN_ARMIES: [
       { id: 'alley', tribe: 'human', name: '골목 정석', say: '골목대장이 버티고 뒤에서 던져요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['boss', 8], ['kid', 25], ['cocoa', 4], ['hopper', 8], ['plow', 2]] },
       { id: 'snowfight', tribe: 'human', name: '눈싸움 대장', say: '꼬마들이 뭉쳐서 눈덩이를 퍼부어요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['kid', 23], ['hopper', 8], ['boss', 8], ['cocoa', 5], ['plow', 2]] },
-      { id: 'sleds', tribe: 'human', name: '눈썰매 돌격', say: '눈썰매로 뚫고 들어가 뒷줄을 흔들어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sledBros', 12], ['kid', 24], ['boss', 6], ['cocoa', 4], ['hopper', 4]] },
+      { id: 'sleds', tribe: 'human', name: '눈썰매 돌격', say: '눈썰매로 뚫고 들어가 뒷줄을 흔들어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['sledBros', 12], ['kid', 20], ['boss', 6], ['cocoa', 4], ['hopper', 8]] },
       { id: 'slingers', tribe: 'human', name: '새총 부대', say: '골목대장이 버티는 동안 새총으로 큰 적을 맞혀요', hand: 1, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['slinger', 5], ['hopper', 10], ['boss', 11], ['cocoa', 5], ['plow', 2]] },
       { id: 'hats', tribe: 'human', name: '모자 뺏기', say: '쓰러진 적의 모자를 모아 회오리로 휩쓸어요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['hatRider', 7], ['kid', 25], ['boss', 6], ['cocoa', 4], ['hopper', 4]] },
       { id: 'snowhero', tribe: 'human', name: '우리 동네 영웅', say: '영웅이 앞장서고 꼬마들이 뒤에서 던져요', hand: 2, flag: { big: 'regroup', small: ['firstSnow', 'iceShell'] }, slots: [['hatHero', 1], ['kid', 14], ['plow', 1], ['boss', 4], ['cocoa', 4]] },
@@ -127,7 +127,7 @@
       willOWisp: '반짝여서 적을 홀려요. 홀린 적은 도깨비불만 쫓아와요',
       moth: '아주 싸요. 날아가 붙어서 터져요. 한 번뿐이에요',
       sootThrower: '재를 뿌려요. 재가 묻은 적은 잠깐 치유를 못 받아요',
-      fireHero: '달려간 자리에 불이 남아요. 아주 빠르고 세요. 쓰러져도 돌아와요',
+      fireHero: '달려간 자리에 불이 남아요. 아주 빠르고 세요. 곁에 있는 적은 마른 열기에 체력이 덜 회복돼요. 쓰러져도 돌아와요',
       sproutling: '싸요. 쓰러져도 씨앗이 남아 8초 뒤 한 번 다시 돋아나요',
       mole: '땅속으로 파고들어 적의 뒷줄 밑에서 솟아요'
     },
@@ -189,7 +189,7 @@
       willOWisp: '몸이 약해요. 멀리서 쏘면 금방 꺼져요',
       moth: '몸이 아주 약해요. 닿기 전에 맞으면 작은 불만 남겨요',
       sootThrower: '아프게 하지는 못해요. 적이 치유를 안 하면 할 일이 적어요',
-      fireHero: '불타오른 뒤에는 한동안 식어서 약해요',
+      fireHero: '불타오른 뒤에는 한동안 식어서 약해요. 불여우에게서 떨어져 고치면 그대로 회복돼요',
       sproutling: '씨앗을 밟고 서거나 태우면 못 돋아나요',
       mole: '땅 위에서는 느려요. 흙무더기를 보고 비키면 헛쳐요'
     },

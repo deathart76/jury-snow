@@ -321,6 +321,8 @@
       attack: { kind: 'sweep', dtype: 'impact', damage: 30, range: 0.6, cooldown: 26, windup: 8, backswing: 8,
         radius: 1.2, acquire: 6, prefer: 'near', onHit: { knock: 0.4, stun: 4, ember: 2 } },
       trail: { minSpeed: 4.0, every: 6, zone: 'trail', radius: 0.8, dur: 60 },
+      // 마른 열기: 늘 켜져 있다. 몸에서 radius 칸 안의 적은 체력 회복이 cut ‰(tribeCut 에 적힌 진영은 그 값) 만큼 줄어든다(치유, 뿌리, 삼키기 가리지 않고). 여우가 둘이어도 겹치지 않는다
+      parch: { radius: 4.5, cut: 250, tribeCut: { sprout: 500, snow: 125 } },
       skillSlots: 3, equipped: ['blaze'],
       runes: [],
       packs: [{ name: '재빠른 불여우', skills: ['blaze', 'tailDash', 'foxFire'], runes: [null] }],
