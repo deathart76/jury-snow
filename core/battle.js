@@ -3219,8 +3219,8 @@
         const knock = Math.min(Q.knockMax, (h.stop ? 1 : Q.passKnockMul) * P / e.w / Q.knockDiv);
         const stun = Math.min(Q.stunMax, Math.floor(P / ((h.stop ? Q.blockStunDiv : Q.passStunDiv) * e.w)));
         this.setStun(e, stun, false);
-        this.push(e, h.nx + h.sx * Q.partPer / 1000, h.ny + h.sy * Q.partPer / 1000, knock);
-        if (knock >= Q.bumpMinKnock) e.forced.bump = { base: base / 2, stun: Math.floor(stun / 2), src: u, pass: Q.passOnPer };
+        const moved = this.push(e, h.nx + h.sx * Q.partPer / 1000, h.ny + h.sy * Q.partPer / 1000, knock);
+        if (moved && knock >= Q.bumpMinKnock) e.forced.bump = { base: base / 2, stun: Math.floor(stun / 2), src: u, pass: Q.passOnPer };
       }
     }
 
@@ -3335,7 +3335,7 @@
       // 도미노: 부딪힌 아군이 남은 밀림을 이어받는다. 여럿이 한 병사를 밀면 가장 센 것만(병사 번호에 따라 달라지지 않게 한꺼번에)
       const top = new Map();
       for (const p of pushes) { const q = top.get(p.o); if (!q || p.dist > q.dist) top.set(p.o, p); }
-      for (const [o, p] of top) { if (!o.alive || o.forced) continue; this.push(o, p.dx, p.dy, p.dist); o.forced.bump = { base: 0, stun: 0, src: p.src, pass: p.pass }; this.ev({ k: 'domino', id: o.id, x: o.x, y: o.y }); }
+      for (const [o, p] of top) { if (!o.alive || o.forced || !this.push(o, p.dx, p.dy, p.dist)) continue; o.forced.bump = { base: 0, stun: 0, src: p.src, pass: p.pass }; this.ev({ k: 'domino', id: o.id, x: o.x, y: o.y }); }
     }
 
     landLeap(u, p) {
@@ -4557,13 +4557,15 @@
       if (u.ramT >= 0 && u.tired <= 0) { if (u.stun > 0) u.tiredNext = true; else this.tire(u); if (charging) this.sledBack(u); return; }   // 멈칫에 안 걸리는 썰매는 바로 지친다
       if (charging) { u.rp = ''; u.target = -1; }
     }
+    // 밀리지 않는 몸이면 거짓을 돌려준다. 밀림에 무엇을 더 붙일 때는 꼭 참인지 보고 붙인다
     push(v, dx, dy, dist, steps) {
-      if (v.under > 0) return;
-      if (v.air && v.forced && v.forced.kind === 'leap') return;   // 높이 뛴 영웅은 땅에서 밀고 당기는 것에 안 걸린다
-      if (rushing(v) && dist <= this.R.ram.shrugKnock) return;
+      if (v.under > 0) return false;
+      if (v.air && v.forced && v.forced.kind === 'leap') return false;   // 높이 뛴 영웅은 땅에서 밀고 당기는 것에 안 걸린다
+      if (rushing(v) && dist <= this.R.ram.shrugKnock) return false;
       const d = len(dx, dy) || 1, n = steps || this.R.status.knockSteps;
       v.air = false;
       v.forced = { kind: 'knock', dx: dx / d * dist / n, dy: dy / d * dist / n, left: n, bump: 0 };
+      return true;
     }
 
     // ───────── 눈폭풍(15.6절) ─────────
@@ -4898,7 +4900,7 @@
         if (from >= 0) this.credit(from, 'hold', u.stun);
         if (mark && mark.stun) this.runeSum(mark.stun, 'stun', u.pStun);
         if (mark && mark.push && u.pKnock && !u.pPull) this.runeSum(mark.push, 'push', 1);
-        if (u.pPull) { this.push(u, u.pPull.dx, u.pPull.dy, u.pPull.dist, u.pPull.steps); if (u.pPull.bump) u.forced.bump = u.pPull.bump; }
+        if (u.pPull) { const moved = this.push(u, u.pPull.dx, u.pPull.dy, u.pPull.dist, u.pPull.steps); if (moved && u.pPull.bump) u.forced.bump = u.pPull.bump; }
         else if (u.pKnock) this.push(u, u.pkx, u.pky, u.pKnock * S.knockRefWeight / u.w);
       }
       u.pStun = 0; u.pKnock = 0; u.pPull = null;
