@@ -832,7 +832,7 @@
       const g = v.guide;
       if (this.busy[g.id] > v.now) return;
       for (const b of v.balls) if (b.team !== v.team && b.t > 75 + dist(g, b) / 5 * 30) { this.say('move', [g], { x: b.x, y: b.y }); this.busy[g.id] = v.now + b.t; return; }
-      if (v.prints.length && g.skillCd <= 0) { const p = v.prints[v.prints.length - 1]; if (dist(g, p) < 12) this.say('skill', [g], { skill: 'flare', x: p.x, y: p.y }); }
+      if (v.prints.length && g.skillCd <= 0) { const p = v.prints[v.prints.length - 1]; if (dist(g, p) < g.skill.range) this.say('skill', [g], { skill: 'flare', x: p.x, y: p.y }); }
       if (this.on.steal && this.stealFlag(v, foes, army)) return;
       const base = army.length ? mid(army) : v.camp;
       const to = foes.length ? nearest(base, foes) : (dist(base, v.flag) > 3 ? v.flag : v.foeCamps[0]);

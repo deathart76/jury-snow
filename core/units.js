@@ -373,7 +373,7 @@
       respawnSteps: 600,      // 쓰러지면 20초 뒤 캠프에서 다시 나온다
       detect: 5,              // 이 거리 안의 숨은 적·덫을 드러낸다
       defuseSteps: 60,        // 째깍 눈덩이를 해체하는 데 걸리는 시간(스파이는 20)
-      flareRange: 12, flareRadius: 6, flareDur: 180, flareCooldown: 600, // 조명 폭죽
+      flareRange: 24, flareRadius: 9, flareDur: 180, flareCooldown: 600, // 조명 폭죽
       // 깃발 훔치기: 남의 캠프 깃발에 맞지 않고 steps 스텝 닿아 있으면 뽑아 든다. 한 번에 하나. 꽂은 자리는 제 캠프처럼 쓴다
       steal: {
         enabled: true, steps: 150, reach: 1.2,
