@@ -216,7 +216,7 @@
   }
   U.battle = () => {
     leadOpen = null; leadKey = ''; $('wave').onclick = () => { if ($('wave').classList.contains('pick')) leadOpen = $('lead').hidden; }; $('wave').tip = '<div><strong>오는 중인 예비대</strong><p>누르면 다음에 누구를 먼저 부를지 골라요</p></div>';
-    banners(); G.Flag.raise(G.battle, V.player); hush(); warned = 0; might = G.battle.stormMight(V.player); fallen = []; leaned = ''; for (const k in saidAt) delete saidAt[k]; calm(); waveKey = ''; $('waveKing').replaceChildren(); killKey = ''; spellKey = ''; fewSaid = false; told.clear(); shown = luck = null; $('hint').hidden = true; $('setup').hidden = $('result').hidden = $('picker').hidden = true; $('hud').hidden = false; $('hud').classList.remove('watch'); $('watch').hidden = true; cards = []; const box = $('squads'); box.replaceChildren(); const P = G.battle.players[V.player];
+    banners(); G.Flag.raise(G.battle, V.player); hush(); warned = 0; might = G.battle.stormMight(V.player); fallen = []; leaned = ''; for (const k in saidAt) delete saidAt[k]; calm(); waveKey = ''; $('waveKing').replaceChildren(); killKey = ''; spellKey = ''; told.clear(); shown = luck = null; $('hint').hidden = true; $('setup').hidden = $('result').hidden = $('picker').hidden = true; $('hud').hidden = false; $('hud').classList.remove('watch'); $('watch').hidden = true; cards = []; const box = $('squads'); box.replaceChildren(); const P = G.battle.players[V.player];
     const add = (slot, img, key, title) => { const s = el('div', 'squad'), c = quick('card', `${key ? `<span class="key">${key}</span>` : ''}${img}<svg class="guard" viewBox="0 0 24 24">${ICON.hold}</svg><span class="do"></span><span class="n num"></span><span class="more num"></span><span class="hp"><b></b></span>`, title, (e) => I.squad(slot, e.shiftKey ? 'flip' : undefined)); s.append(c); const o = { slot, s, c, n: c.querySelector('.n'), more: c.querySelector('.more'), do: c.querySelector('.do'), hp: c.querySelector('.hp b'), last: 0, hurt: -9999, began: -9999 }; cards.push(o); box.append(s); return o; };
     const dots = (o, slot) => { o.dots = I.skillsOf(slot).map((sk) => ({ sk, e: el('i') })); const d = el('span', 'lights'); d.append(...o.dots.map((q) => q.e)); o.c.append(d); }; // 스킬마다 점 하나. 켜지면 준비됐다
     add('all', `<svg viewBox="0 0 24 24" class="crowd">${ICON.all}</svg>`, I.keyName.all.replace('Ctrl+', '^'), `부대 전체 고르기 (${I.keyName.all}). 두 번 누르면 부대로 화면`);
@@ -255,7 +255,7 @@
     $('lead').replaceChildren(el('span', '', '먼저 부르기'), ...kinds.map((q) => { const e = el('button', '', `${face(q.unit)}${name(q.unit)}`); e.setAttribute('aria-pressed', q.k === p.lead); e.tip = `<div><strong>${name(q.unit)} 먼저</strong><p>다음 예비대에 ${name(q.unit)}부터 와요. 오는 때는 그대로예요</p><p class="how">남은 예비대 ${q.n}명</p></div>`; e.onclick = () => { leadOpen = null; G.command({ player: V.player, type: 'reserve', slot: q.k }); }; return e; }));
   }
   U.lead = (e) => { const b = G.battle; if (e.player !== V.player) return; const u = b.players[V.player].slots[e.slot].unit, q = b.reserves(V.player).find((r) => r.slot === e.slot && r.wave === b.players[V.player].reserveCall.length); U.toast(`다음 예비대에 ${name(u)} ${q ? q.count : 0}명이 와요`); };
-  let warned = 0, tags = null, waveKey = '', killKey = '', fewSaid = false;
+  let warned = 0, tags = null, waveKey = '', killKey = '';
   // 직접 지정한 부대의 번호표. 카드에 적힌 번호 그대로인 것은 카드가 대신한다. 누르면 그 부대를 부른다
   function groupTags(b) {
     const l = [...I.groups.keys()].sort((x, y) => (x || 10) - (y || 10)).filter((n) => !I.plain(n)).map((n) => { const ids = I.groupIds(n), kinds = [...new Set(ids.map((id) => (b.units[id].guide ? 'scout' : b.units[id].type)))], on = ids.length > 0 && ids.length === I.picked().length && ids.every((id) => G.sel.has(id)); return { n, c: ids.length, kinds, on }; }).filter((g) => g.c), key = JSON.stringify(l); if (key === tags) return; tags = key;
@@ -296,11 +296,11 @@
   let fallen = [], leaned = ''; const saidAt = {};
   U.fell = (e) => { const b = G.battle, q = b.units[e.id], me = b.players[V.player].team; if (q.guide) return; const by = e.by >= 0 && b.units[e.by]; if (by) { if (by.owner !== q.owner) G.tale.by[by.owner][q.owner]++; } else if (!e.self) G.tale.storm[q.owner]++;
     if (q.team !== me && b.players.length > 2 && !(by && by.owner === V.player)) return; fallen.push({ t: b.now, ours: q.owner === V.player, pal: q.team === me && q.owner !== V.player ? q.owner : -1, v: q.price }); };
-  // 영웅은 남아도 병사가 다 쓰러지면 진다. 다 잃고 나서 알면 억울하므로 셋 남았을 때 한 판에 한 번 알린다
+  // 영웅은 남아도 병사가 다 쓰러지면 진다. 다 잃고 나서 알면 억울하므로 셋 이하로 남았을 때 한 판에 한 번 알린다(글은 사용자가 정했다). 영웅이 이미 쓰러져 못 돌아오면 알리지 않는다
   let alone = null;
   function crown(b) {
-    if (alone === b || b.over) return; const side = b.players[V.player].team, ours = b.units.filter((u) => u.team === side && !u.guide), men = ours.filter((u) => !u.hero && (u.alive || u.inReserve)).length; if (men > 3 || !men || !ours.some((u) => u.hero && u.owner === V.player)) return; /* 승패처럼 편 전체로 센다 */
-    alone = b; U.toast(`우리 병사가 ${men}명 남았어요. 영웅만 남으면 져요!`, true, 3400);
+    if (alone === b || b.over) return; const side = b.players[V.player].team, ours = b.units.filter((u) => u.team === side && !u.guide), men = ours.filter((u) => !u.hero && (u.alive || u.inReserve)).length; if (men > 3 || !men || !ours.some((u) => u.hero && u.owner === V.player && (u.alive || u.inReserve || u.canReturn))) return; /* 승패처럼 편 전체로 센다 */
+    alone = b; U.toast('영웅은 홀로 승리할 수 없습니다. 병사를 보호하세요', true, 3400); G.sound('alarm');
   }
   function tide(b, waves) {
     crown(b);
@@ -349,7 +349,6 @@
     { // 영웅은 왕관과 제 남은 초를 따로 달아, 다음 무리가 아니어도 언제 오는지 보인다
       const troop = waves.filter((q) => !D.byId[q.unit].hero), first = troop.length ? Math.min(...troop.map((q) => q.wait)) : 0, l = troop.filter((q) => q.wait <= first + 30); $('wave').hidden = b.over || !waves.length; $('wave').classList.toggle('lone', !l.length); const k = $('waveKing'); k.hidden = !king; if (king) { if (!k.firstChild) k.innerHTML = `${CROWN}${face(king.unit)}<b></b>`; txt(k.lastChild, soon(king.wait)); } const left = b.bodies.filter((u) => u.owner === V.player && !u.hero && !u.guide).length, few = left > 0 && left <= 3 && first > 5 * SPS, key = `${few}/${l.map((q) => q.unit + q.count).join()}`; if (key !== waveKey) { waveKey = key; $('waveWho').innerHTML = l.slice(0, 5).map((q) => `${face(q.unit)}${q.count}`).join(' '); $('waveWho').previousElementSibling.innerHTML = few ? `${COMING}다 쓰러지면 바로 와요` : `${COMING}오는 중`; // 눈밭이 비면 엔진이 다음 무리를 곧바로 부른다
       } txt($('waveAt'), mmss(Math.ceil((first + G.Items.early()) / SPS))); leadRow(b, first); }
-    if ((hero || king) && !fewSaid && !b.over && !waves.some((q) => !D.byId[q.unit].hero)) { const troops = b.standing[team];  if (troops > 0 && troops <= 3) { fewSaid = true; U.toast(`영웅만 남으면 져요! 병사가 ${troops}명 남았어요`, true); G.sound('alarm'); } }
     if (b.over) hush(); // 끝난 뒤에는 할 일을 알리는 띠를 남기지 않는다
     tide(b, waves);
     const dead = b.units.filter((u) => !u.guide && (u.again || (!u.alive && !u.inReserve))).flatMap((u) => (u.again && !u.alive && !u.inReserve ? [u, u] : [u])); const tolls = `쓰러뜨림 <b class="num">${b.players.length > 2 ? Object.values(b.stats[V.player]).reduce((n, x) => n + (x.kills || 0), 0) : dead.filter((u) => u.team !== team).length}</b> · 잃음 <i class="num">${dead.filter((u) => u.owner === V.player).length}</i>`; if (tolls !== killKey) { killKey = tolls; $('kills').innerHTML = tolls; }
