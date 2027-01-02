@@ -61,7 +61,7 @@
     G.Ground.paint(c, b, spot); // 고지대와 비탈, 얼음판과 깊은 눈, 언 강
     for (const o of F.bushes || []) { spot(o.x + 0.35, o.y + 0.45, o.r * 1.25, o.r * 1.05, '#5c7cb2', 0.55); spot(o.x, o.y, o.r * 1.12, o.r * 1.12, '#86b5a8', 0.75); }
     for (const o of b.rocks) if ((F.rocks[o.id] || {}).pillar) spot(o.x + 1.1, o.y + 0.8, o.hl + 1.6, o.ht + 0.9, '#5c7cb2', 0.6, 0.5); // 키 큰 기둥의 긴 그늘
-    for (const o of b.rocks) { if (o.low) continue; c.fillStyle = 'rgba(84,112,164,0.5)'; c.fillRect(o.x - o.hl - 0.15, o.y - o.ht, o.hl * 2 + 0.6, o.ht * 2 + 0.45); }
+    for (const o of b.rocks) { if (o.low || G.Props.shade(c, b, o)) continue; c.fillStyle = 'rgba(84,112,164,0.5)'; c.fillRect(o.x - o.hl - 0.15, o.y - o.ht, o.hl * 2 + 0.6, o.ht * 2 + 0.45); }
     const map = new T.CanvasTexture(cv); map.anisotropy = 4; map.generateMipmaps = true;
     const draped = hb ? G.Ground.sheet(b, -GAP, F.w + GAP, -GAP, F.h + GAP) : null;
     const ground = new T.Mesh(draped || new T.PlaneGeometry(fw, fh).rotateX(-PI / 2), new T.ShaderMaterial({
